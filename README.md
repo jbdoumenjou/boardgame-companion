@@ -7,6 +7,10 @@ Helpers for our board game nights. Android only for now; iOS may come later.
   warrior; the cats fight with random spells until only the first player's
   cat is left standing. All drawings are made in code: no third-party assets.
 
+<p align="center">
+  <img src="docs/images/cat-battle.gif" alt="Four cats summoned around the screen fight with a fish slap and spells until the green cat is crowned" width="300">
+</p>
+
 ## Install on Android
 
 No Play Store needed. Takes two minutes, on any phone with Android 7 or newer.
