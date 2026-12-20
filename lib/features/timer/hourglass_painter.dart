@@ -5,11 +5,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../shared/arcane_tray.dart';
 import '../../shared/cat_art.dart';
 
-/// A golden hourglass guarded by a wizard cat. Instead of sand, tiny cats
-/// tumble through the neck, one every twelfth of the time, and pile up
-/// below. [left] of the sand is still on top, [spent] seconds have gone;
-/// the glass and its cat panic when [warning], and celebrate by [flash]
-/// once the time is up.
+/// A golden hourglass with a snail phone on top: a snail with a cat's
+/// face, a dial on its shell and a receiver on its back. Instead of sand,
+/// tiny cats tumble through the neck, one every twelfth of the time, and
+/// pile up below. [left] of the sand is still on top, [spent] seconds
+/// have gone; the glass and the snail fret when [warning], the glass
+/// glows by [flash] once the time is up, and the snail rings, then picks
+/// up, [ringing] seconds after.
 class HourglassPainter extends CustomPainter {
   HourglassPainter({
     required this.left,
@@ -18,6 +20,7 @@ class HourglassPainter extends CustomPainter {
     required this.running,
     this.warning = false,
     this.flash = 0,
+    this.ringing,
   });
 
   final double left;
@@ -27,18 +30,23 @@ class HourglassPainter extends CustomPainter {
   final bool warning;
   final double flash;
 
+  /// Seconds since the ring started; null until the time is up.
+  final double? ringing;
+
+  /// When the snail rings and picks up, in step with res/raw/ring.wav:
+  /// two "purupurupuru", then "gacha!".
+  static const rings = [(0.0, 0.82), (1.42, 2.22)];
+  static const pickUp = 2.62;
+
   /// Tiny cats dropped over a whole turn, whatever its length.
   static const tinyCats = 12;
-
-  /// The guardian on top: a wizard, of course.
-  static final guardian = CatLook.forIndex(25);
 
   static const _sand = Color(0xFFFFD36E);
   static const _wood = Color(0xFF6B3E26);
 
   @override
   void paint(Canvas canvas, Size size) {
-    // The guardian sits above the glass: a fifth of the height.
+    // The snail sits above the glass: a fifth of the height.
     final full = min(size.height, size.width * 1.8);
     final w = full / 1.8;
     final head = full * 0.2;
@@ -163,7 +171,7 @@ class HourglassPainter extends CustomPainter {
         );
     }
 
-    _guardian(canvas, w, head);
+    _snailPhone(canvas, w, head);
   }
 
   /// Cats that have fallen sit in rows on the floor; the one falling now
@@ -201,30 +209,238 @@ class HourglassPainter extends CustomPainter {
     }
   }
 
-  /// The wizard on top: calm, shaking in the last seconds, crowned and
-  /// bouncing at the end.
-  void _guardian(Canvas canvas, double w, double head) {
-    final size = head * 1.1;
-    var at = Offset(w / 2, -head * 0.35);
-    if (warning) at += Offset(sin(spent * 50) * 3, 0);
-    if (flash > 0) at -= Offset(0, flash * head * 0.25);
-    _cat(canvas, guardian, at, size, 0, crowned: flash > 0);
+  bool get _ringingNow =>
+      ringing != null && rings.any((r) => ringing! >= r.$1 && ringing! < r.$2);
+
+  bool get _pickedUp => ringing != null && ringing! >= pickUp;
+
+  /// The snail phone, lying on the top cap, its cat face to the right.
+  void _snailPhone(Canvas canvas, double w, double head) {
+    canvas.save();
+    // Shaking while it rings, fidgeting in the last seconds.
+    final shake = _ringingNow
+        ? sin(ringing! * 70) * w * 0.02
+        : warning
+        ? sin(spent * 50) * w * 0.008
+        : 0.0;
+    canvas.translate(shake, 0);
+    const ink = Color(0xFF212121);
+    final outline = Paint()
+      ..color = ink
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.5;
+
+    // The foot, a soft slug lying on the cap.
+    final body = Paint()..color = const Color(0xFFB39DDB);
+    final foot = RRect.fromRectAndRadius(
+      Rect.fromLTRB(w * 0.08, -head * 0.32, w * 0.86, 0),
+      Radius.circular(head * 0.16),
+    );
+    canvas
+      ..drawRRect(foot, body)
+      ..drawRRect(foot, outline);
+
+    // The head, a cat's, raised on the right.
+    final face = Offset(w * 0.76, -head * 0.52);
+    final r = head * 0.3;
+    for (final side in [-1.0, 1.0]) {
+      final ear = Path()
+        ..moveTo(face.dx + side * r * 0.85, face.dy - r * 0.35)
+        ..lineTo(face.dx + side * r * 0.75, face.dy - r * 1.25)
+        ..lineTo(face.dx + side * r * 0.15, face.dy - r * 0.85)
+        ..close();
+      canvas
+        ..drawPath(ear, body)
+        ..drawPath(ear, outline);
+    }
+    canvas
+      ..drawCircle(face, r, body)
+      ..drawCircle(face, r, outline);
+    final happy = _pickedUp;
+    for (final side in [-1.0, 1.0]) {
+      final eye = face + Offset(side * r * 0.4, -r * 0.1);
+      if (happy) {
+        // ^ ^
+        canvas.drawPath(
+          Path()
+            ..moveTo(eye.dx - r * 0.18, eye.dy + r * 0.06)
+            ..lineTo(eye.dx, eye.dy - r * 0.1)
+            ..lineTo(eye.dx + r * 0.18, eye.dy + r * 0.06),
+          outline,
+        );
+      } else {
+        // Almond eyes, pupils following the sand down.
+        final open = _ringingNow ? 1.3 : 1.0;
+        canvas
+          ..drawOval(
+            Rect.fromCenter(
+              center: eye,
+              width: r * 0.36,
+              height: r * 0.44 * open,
+            ),
+            Paint()..color = const Color(0xFFFFE082),
+          )
+          ..drawOval(
+            Rect.fromCenter(
+              center: eye + Offset(0, r * 0.08 * (1 - left.clamp(0.0, 1.0))),
+              width: r * 0.1,
+              height: r * 0.34 * open,
+            ),
+            Paint()..color = ink,
+          );
+      }
+      // Whiskers.
+      for (final dy in [0.0, 0.14]) {
+        canvas.drawLine(
+          face + Offset(side * r * 0.45, r * (0.25 + dy)),
+          face + Offset(side * r * 1.25, r * (0.18 + dy * 1.6)),
+          Paint()
+            ..color = ink
+            ..strokeWidth = 1.2,
+        );
+      }
+    }
+    canvas.drawCircle(
+      face + Offset(0, r * 0.2),
+      r * 0.07,
+      Paint()..color = const Color(0xFFF48FB1),
+    );
+    final mouth = face + Offset(0, r * 0.36);
+    if (happy || _ringingNow) {
+      canvas.drawOval(
+        Rect.fromCenter(center: mouth, width: r * 0.3, height: r * 0.24),
+        Paint()..color = const Color(0xFF8E2A3A),
+      );
+    } else {
+      // A little "w".
+      canvas.drawPath(
+        Path()
+          ..moveTo(mouth.dx - r * 0.18, mouth.dy - r * 0.04)
+          ..quadraticBezierTo(
+            mouth.dx - r * 0.09,
+            mouth.dy + r * 0.1,
+            mouth.dx,
+            mouth.dy - r * 0.02,
+          )
+          ..quadraticBezierTo(
+            mouth.dx + r * 0.09,
+            mouth.dy + r * 0.1,
+            mouth.dx + r * 0.18,
+            mouth.dy - r * 0.04,
+          ),
+        Paint()
+          ..color = ink
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5,
+      );
+    }
+
+    // The shell: a cream spiral with a dial.
+    final shell = Offset(w * 0.38, -head * 0.55);
+    final sr = head * 0.42;
+    canvas
+      ..drawCircle(shell, sr, Paint()..color = const Color(0xFFFFE0B2))
+      ..drawCircle(shell, sr, outline);
+    final spiral = Path();
+    for (var a = 0.0; a < pi * 4; a += 0.2) {
+      final rr = sr * (0.85 - a / (pi * 4) * 0.7);
+      final p = shell + Offset(cos(a) * rr, sin(a) * rr);
+      a == 0 ? spiral.moveTo(p.dx, p.dy) : spiral.lineTo(p.dx, p.dy);
+    }
+    canvas.drawPath(
+      spiral,
+      Paint()
+        ..color = const Color(0xFFD7A86E)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
+    );
+    for (var k = 0; k < 8; k++) {
+      final a = -pi * 0.9 + k * pi * 0.22;
+      canvas.drawCircle(
+        shell + Offset(cos(a) * sr * 0.62, sin(a) * sr * 0.62),
+        sr * 0.08,
+        Paint()..color = const Color(0xFF6B3E26),
+      );
+    }
+
+    // The receiver on top: it hops while ringing, and is lifted when
+    // picked up.
+    canvas.save();
+    final hop = _ringingNow ? (sin(ringing! * 40).abs()) * head * 0.08 : 0.0;
+    canvas.translate(shell.dx, shell.dy - sr - head * 0.02 - hop);
+    if (_pickedUp) {
+      final lift = Curves.easeOutBack.transform(
+        ((ringing! - pickUp) / 0.25).clamp(0.0, 1.0),
+      );
+      canvas
+        ..translate(w * 0.2 * lift, -head * 0.12 * lift)
+        ..rotate(-0.35 * lift);
+    }
+    final handset = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(
+            center: Offset.zero,
+            width: sr * 2.1,
+            height: sr * 0.3,
+          ),
+          Radius.circular(sr * 0.15),
+        ),
+      )
+      ..addOval(
+        Rect.fromCenter(
+          center: Offset(-sr * 0.9, sr * 0.1),
+          width: sr * 0.55,
+          height: sr * 0.4,
+        ),
+      )
+      ..addOval(
+        Rect.fromCenter(
+          center: Offset(sr * 0.9, sr * 0.1),
+          width: sr * 0.55,
+          height: sr * 0.4,
+        ),
+      );
+    canvas.drawPath(handset, Paint()..color = const Color(0xFF2B2B2B));
+    canvas.drawPath(
+      handset,
+      Paint()
+        ..color = arcaneGold
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5,
+    );
+    canvas.restore();
+
+    // Ring waves while it rings.
+    if (_ringingNow) {
+      final wave = Paint()
+        ..color = const Color(0xFFFFE9A8)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5
+        ..strokeCap = StrokeCap.round;
+      for (var k = 1; k <= 2; k++) {
+        final rr = sr * (1.1 + 0.35 * k + 0.15 * sin(ringing! * 20));
+        for (final side in [-1.0, 1.0]) {
+          canvas.drawArc(
+            Rect.fromCircle(center: shell, radius: rr),
+            side < 0 ? pi * 0.8 : -pi * 0.2,
+            pi * 0.4,
+            false,
+            wave,
+          );
+        }
+      }
+    }
+    canvas.restore();
   }
 
-  void _cat(
-    Canvas canvas,
-    CatLook look,
-    Offset at,
-    double size,
-    double angle, {
-    bool crowned = false,
-  }) {
+  void _cat(Canvas canvas, CatLook look, Offset at, double size, double angle) {
     canvas
       ..save()
       ..translate(at.dx, at.dy)
       ..rotate(angle)
       ..scale(size / (catRadius * 2.4));
-    paintCat(canvas, look, crowned: crowned);
+    paintCat(canvas, look);
     canvas.restore();
   }
 
@@ -267,5 +483,6 @@ class HourglassPainter extends CustomPainter {
       old.total != total ||
       old.running != running ||
       old.warning != warning ||
-      old.flash != flash;
+      old.flash != flash ||
+      old.ringing != ringing;
 }

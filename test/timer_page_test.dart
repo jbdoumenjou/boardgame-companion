@@ -1,4 +1,5 @@
 import 'package:boardgame_companion/features/timer/alarm.dart';
+import 'package:boardgame_companion/features/timer/hourglass_painter.dart';
 import 'package:boardgame_companion/features/timer/timer_page.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -247,5 +248,38 @@ void main() {
     await wait(tester, 31);
     expect(calls.where((c) => c.startsWith('music ')), isEmpty);
     expect(calls, contains('ring'));
+  });
+
+  testWidgets('the snail phone rings with the sound, then picks up', (
+    tester,
+  ) async {
+    await open(tester);
+    HourglassPainter glass() =>
+        tester
+                .widget<CustomPaint>(
+                  find.byWidgetPredicate(
+                    (w) => w is CustomPaint && w.painter is HourglassPainter,
+                  ),
+                )
+                .painter!
+            as HourglassPainter;
+
+    await tester.tap(find.text('30 s'));
+    await tester.tap(find.text('Start'));
+    await wait(tester, 10);
+    expect(glass().ringing, isNull);
+    await wait(tester, 20);
+    await tester.pump(const Duration(milliseconds: 400));
+    final first = HourglassPainter.rings.first;
+    expect(glass().ringing, inInclusiveRange(first.$1, first.$2));
+    await tester.pump(const Duration(seconds: 3));
+    expect(glass().ringing, greaterThan(HourglassPainter.pickUp));
+
+    // A new turn hangs up.
+    await tester.tap(find.text('Again'));
+    await tester.pump();
+    expect(glass().ringing, isNull);
+    await tester.tap(find.text('Pause'));
+    await tester.pump();
   });
 }

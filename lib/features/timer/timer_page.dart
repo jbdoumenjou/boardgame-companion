@@ -35,6 +35,11 @@ class _TimerPageState extends State<TimerPage> with TickerProviderStateMixin {
     vsync: this,
     duration: const Duration(milliseconds: 500),
   )..addListener(() => setState(() {}));
+  // The snail phone's ring, in step with the sound.
+  late final AnimationController _ringing = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 3200),
+  )..addListener(() => setState(() {}));
   int? _lastSecond;
   late final Store _store = StoreScope.of(context);
   late bool _music = _store.read(TimerPage.musicKey) != 'off';
@@ -44,6 +49,7 @@ class _TimerPageState extends State<TimerPage> with TickerProviderStateMixin {
     if (_timer.running) _quiet();
     _ticker.dispose();
     _flash.dispose();
+    _ringing.dispose();
     super.dispose();
   }
 
@@ -79,6 +85,7 @@ class _TimerPageState extends State<TimerPage> with TickerProviderStateMixin {
     HapticFeedback.heavyImpact();
     // Pulses a few times, then stays lit.
     _flash.repeat(reverse: true, count: 6);
+    _ringing.forward(from: 0);
   }
 
   void _toggle() {
@@ -89,6 +96,7 @@ class _TimerPageState extends State<TimerPage> with TickerProviderStateMixin {
     } else {
       _timer.start();
       _flash.reset();
+      _ringing.reset();
       _ticker
         ..stop()
         ..start();
@@ -103,6 +111,7 @@ class _TimerPageState extends State<TimerPage> with TickerProviderStateMixin {
     if (_timer.running) _quiet();
     _ticker.stop();
     _flash.reset();
+    _ringing.reset();
     setState(_timer.reset);
   }
 
@@ -115,6 +124,7 @@ class _TimerPageState extends State<TimerPage> with TickerProviderStateMixin {
 
   void _choose(int seconds) {
     _flash.reset();
+    _ringing.reset();
     setState(() => _timer.total = Duration(seconds: seconds));
   }
 
@@ -224,6 +234,11 @@ class _TimerPageState extends State<TimerPage> with TickerProviderStateMixin {
               running: _timer.running,
               warning: _warning,
               flash: _timer.done ? max(_flash.value, 0.3) : 0,
+              ringing: _timer.done
+                  ? _ringing.value *
+                        _ringing.duration!.inMicroseconds /
+                        Duration.microsecondsPerSecond
+                  : null,
             ),
           ),
         ),
