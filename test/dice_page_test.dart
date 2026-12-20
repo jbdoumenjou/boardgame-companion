@@ -162,6 +162,15 @@ void main() {
     // Twenty d4: both show up with this seed.
     expect(find.text('Critical success'), findsOneWidget);
     expect(find.text('Critical fail'), findsOneWidget);
+
+    // The criticals that just landed pop or shudder, then settle.
+    Iterable<Transform> scaled() => tester
+        .widgetList<Transform>(find.byType(Transform))
+        .where((t) => t.transform.getMaxScaleOnAxis() > 1.01);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(scaled(), isNotEmpty);
+    await tester.pump(const Duration(seconds: 1));
+    expect(scaled(), isEmpty);
   });
 
   testWidgets('no key without a critical', (tester) async {
@@ -186,8 +195,51 @@ void main() {
     );
     expect(find.text('Red: a 1, a critical fail.'), findsOneWidget);
 
+    expect(
+      find.text('Reset starts a new turn: the roll count goes back to zero.'),
+      findsOneWidget,
+    );
     await tester.tapAt(const Offset(20, 20));
     await tester.pumpAndSettle();
     expect(find.text('Red: a 1, a critical fail.'), findsNothing);
+  });
+
+  testWidgets('counts rolls and resets for a new turn', (tester) async {
+    await openDice(tester);
+    IconButton reset() => tester.widget<IconButton>(
+      find.widgetWithIcon(IconButton, Icons.restart_alt),
+    );
+    expect(reset().onPressed, isNull);
+
+    await roll(tester);
+    expect(find.text('Roll 1'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel(dieLabels(tester).first));
+    await tester.pump();
+    await roll(tester);
+    expect(find.text('Roll 2'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Reset'));
+    await tester.pump();
+    expect(find.text('Choose your dice, then tap Roll'), findsOneWidget);
+    expect(find.text('Roll'), findsOneWidget);
+    expect(find.text('2 dice'), findsOneWidget);
+    expect(reset().onPressed, isNull);
+
+    await roll(tester);
+    expect(find.text('Roll 1'), findsOneWidget);
+    expect(dieLabels(tester).where((l) => l.endsWith('kept')), isEmpty);
+  });
+
+  testWidgets('reset during a roll stops the dice', (tester) async {
+    await openDice(tester);
+    await tester.tap(find.byIcon(Icons.casino));
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tap(find.byTooltip('Reset'));
+    await tester.pump();
+    expect(find.text('Choose your dice, then tap Roll'), findsOneWidget);
+    // The stopped roll does not come back when its time is up.
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Choose your dice, then tap Roll'), findsOneWidget);
+    expect(find.text('Roll'), findsOneWidget);
   });
 }

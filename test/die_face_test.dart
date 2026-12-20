@@ -14,9 +14,11 @@ void main() {
   testWidgets('draws every kind of die, landed or tumbling', (tester) async {
     for (final sides in DiceCup.sidesOptions) {
       for (final value in {1, 6, 9, sides}) {
-        for (final (held, lift, angle) in [
-          (false, 0.0, 0.0),
-          (true, 0.4, 1.2),
+        for (final (held, lift, angle, burst) in [
+          (false, 0.0, 0.0, 0.0),
+          (true, 0.4, 1.2, 0.0),
+          (false, 0.0, 0.0, 0.2),
+          (false, 0.0, 0.0, 0.6),
         ]) {
           await tester.pumpWidget(
             MaterialApp(
@@ -28,6 +30,7 @@ void main() {
                   held: held,
                   lift: lift,
                   angle: angle,
+                  burst: burst,
                 ),
               ),
             ),
@@ -40,10 +43,17 @@ void main() {
   });
 
   test('repaints only when something changes', () {
-    DiePainter painter({int value = 3, double lift = 0}) =>
-        DiePainter(value: value, sides: 20, look: DieLook.plain, lift: lift);
+    DiePainter painter({int value = 3, double lift = 0, double burst = 0}) =>
+        DiePainter(
+          value: value,
+          sides: 20,
+          look: DieLook.plain,
+          lift: lift,
+          burst: burst,
+        );
     expect(painter().shouldRepaint(painter()), isFalse);
     expect(painter().shouldRepaint(painter(value: 4)), isTrue);
     expect(painter().shouldRepaint(painter(lift: 0.5)), isTrue);
+    expect(painter().shouldRepaint(painter(burst: 0.5)), isTrue);
   });
 }

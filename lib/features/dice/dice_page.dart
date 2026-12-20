@@ -21,17 +21,29 @@ class DicePage extends StatefulWidget {
   State<DicePage> createState() => _DicePageState();
 }
 
-class _DicePageState extends State<DicePage>
-    with SingleTickerProviderStateMixin {
+class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
   late final DiceCup _cup = DiceCup(random: widget.random ?? Random.secure());
   late final AnimationController _shake =
       AnimationController(vsync: this, duration: rollDuration)
         ..addListener(() => setState(() {}))
         ..addStatusListener((status) {
-          if (status == AnimationStatus.completed) {
+          if (status != AnimationStatus.completed) return;
+          if (_rolled.any(_isCritical)) {
+            HapticFeedback.heavyImpact();
+            _impact.forward(from: 0);
+          } else {
             HapticFeedback.lightImpact();
           }
         });
+
+  /// The effect on criticals that just landed.
+  late final AnimationController _impact = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 700),
+  )..addListener(() => setState(() {}));
+
+  bool _isCritical(int index) =>
+      DieLook.of(_cup.values[index], _cup.sides) != DieLook.plain;
 
   /// Rolls so far: the rune circle keeps turning from one roll to the next.
   int _rolls = 0;
@@ -47,10 +59,12 @@ class _DicePageState extends State<DicePage>
   @override
   void dispose() {
     _shake.dispose();
+    _impact.dispose();
     super.dispose();
   }
 
   void _roll() {
+    _impact.reset();
     setState(() {
       _rolled = _cup.roll().toSet();
       _rolls++;
@@ -64,6 +78,12 @@ class _DicePageState extends State<DicePage>
   void _setSides(int sides) => setState(() => _cup.sides = sides);
 
   void _toggleHold(int index) => setState(() => _cup.toggleHold(index));
+
+  void _reset() => setState(() {
+    _shake.stop();
+    _impact.reset();
+    _cup.reset();
+  });
 
   String get _rollLabel {
     if (!_cup.hasRolled) return 'Roll';
@@ -138,21 +158,35 @@ class _DicePageState extends State<DicePage>
             Expanded(child: _results(context)),
             Padding(
               padding: const EdgeInsets.all(16),
-              child: SizedBox(
-                width: double.infinity,
-                height: 64,
-                child: FilledButton.icon(
-                  icon: const Icon(Icons.casino),
-                  label: Text(
-                    _rollLabel,
-                    style: const TextStyle(
-                      fontFamily: 'serif',
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
+              child: Row(
+                children: [
+                  SizedBox.square(
+                    dimension: 64,
+                    child: IconButton.outlined(
+                      icon: const Icon(Icons.restart_alt),
+                      tooltip: 'Reset',
+                      onPressed: _cup.hasRolled ? _reset : null,
                     ),
                   ),
-                  onPressed: _cup.rollingCount == 0 ? null : _roll,
-                ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: SizedBox(
+                      height: 64,
+                      child: FilledButton.icon(
+                        icon: const Icon(Icons.casino),
+                        label: Text(
+                          _rollLabel,
+                          style: const TextStyle(
+                            fontFamily: 'serif',
+                            fontSize: 22,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        onPressed: _cup.rollingCount == 0 ? null : _roll,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -171,32 +205,40 @@ class _DicePageState extends State<DicePage>
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      // Taller than the default half screen, and scrollable on small phones.
+      isScrollControlled: true,
       builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            line(
-              const Icon(Icons.casino),
-              'Choose how many dice and their sides, then tap Roll.',
-            ),
-            line(
-              const Icon(Icons.lock),
-              'Tap a die to keep it: the next roll leaves it as it is.',
-            ),
-            line(
-              DieFace(value: sides, sides: sides, size: 30),
-              'Gold: the highest face, a critical success.',
-            ),
-            line(
-              DieFace(value: 1, sides: sides, size: 30),
-              'Red: a 1, a critical fail.',
-            ),
-            line(
-              const Icon(Icons.bar_chart),
-              'With 3 dice or more, By value counts each face.',
-            ),
-            const SizedBox(height: 8),
-          ],
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              line(
+                const Icon(Icons.casino),
+                'Choose how many dice and their sides, then tap Roll.',
+              ),
+              line(
+                const Icon(Icons.lock),
+                'Tap a die to keep it: the next roll leaves it as it is.',
+              ),
+              line(
+                DieFace(value: sides, sides: sides, size: 30),
+                'Gold: the highest face, a critical success.',
+              ),
+              line(
+                DieFace(value: 1, sides: sides, size: 30),
+                'Red: a 1, a critical fail.',
+              ),
+              line(
+                const Icon(Icons.bar_chart),
+                'With 3 dice or more, By value counts each face.',
+              ),
+              line(
+                const Icon(Icons.restart_alt),
+                'Reset starts a new turn: the roll count goes back to zero.',
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
         ),
       ),
     );
@@ -292,6 +334,8 @@ class _DicePageState extends State<DicePage>
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
       child: Column(
         children: [
+          _rollCount(context),
+          const SizedBox(height: 8),
           if (many)
             Semantics(
               label: _rolling ? 'Rolling' : 'Total ${_cup.total}',
@@ -365,6 +409,23 @@ class _DicePageState extends State<DicePage>
     );
   }
 
+  /// Which roll of the turn this is, for games that allow a few.
+  Widget _rollCount(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: arcaneGold.withValues(alpha: 0.7)),
+        color: Colors.black26,
+      ),
+      child: Text(
+        'Roll ${_cup.rolls}',
+        style: Theme.of(context).textTheme.labelLarge
+            ?.copyWith(color: arcaneGold, letterSpacing: 2),
+      ),
+    );
+  }
+
   /// Explains gold and red, only when one of them is on the table.
   Widget _criticalKey(List<int> values) {
     final sides = _cup.sides;
@@ -404,7 +465,16 @@ class _DicePageState extends State<DicePage>
     final shown = tumbling && t < 0.75
         ? (value + (t * 24).floor() * (index + 3)) % sides + 1
         : value;
+    // A critical that just landed pops (success) or shudders (fail).
+    final look = DieLook.of(value, sides);
+    final striking =
+        !tumbling &&
+        _rolled.contains(index) &&
+        _impact.isAnimating &&
+        look != DieLook.plain;
+    final s = _impact.value;
     final face = DieFace(
+      burst: striking ? s : 0,
       value: shown,
       sides: sides,
       size: _dieSize,
@@ -416,7 +486,7 @@ class _DicePageState extends State<DicePage>
           ? (index.isEven ? 1 : -1) * 3 * pi * (1 - t) * (1 - t)
           : 0,
     );
-    final critical = switch (DieLook.of(value, sides)) {
+    final critical = switch (look) {
       DieLook.best => ', critical success',
       DieLook.worst => ', critical fail',
       DieLook.plain => '',
@@ -427,7 +497,15 @@ class _DicePageState extends State<DicePage>
       excludeSemantics: true,
       child: GestureDetector(
         onTap: _cup.count > 1 ? () => _toggleHold(index) : null,
-        child: face,
+        child: Transform.translate(
+          offset: striking && look == DieLook.worst
+              ? Offset(sin(s * pi * 8) * (1 - s) * _dieSize * 0.08, 0)
+              : Offset.zero,
+          child: Transform.scale(
+            scale: striking && look == DieLook.best ? 1 + 0.3 * sin(pi * s) : 1,
+            child: face,
+          ),
+        ),
       ),
     );
   }

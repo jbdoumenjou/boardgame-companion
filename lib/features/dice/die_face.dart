@@ -51,6 +51,7 @@ class DieFace extends StatelessWidget {
     this.lift = 0,
     this.angle = 0,
     this.showCritical = true,
+    this.burst = 0,
   });
 
   final int value;
@@ -66,6 +67,9 @@ class DieFace extends StatelessWidget {
 
   /// Gold and red only mean something once the die has landed.
   final bool showCritical;
+
+  /// Progress of the effect when a critical lands, from 0 to 1; 0 for none.
+  final double burst;
 
   /// The magic seal on a kept die: ice blue, far from gold and red.
   static const heldColor = Color(0xFF7FD8FF);
@@ -87,6 +91,7 @@ class DieFace extends StatelessWidget {
                 held: held ? heldColor : null,
                 lift: lift,
                 angle: angle,
+                burst: burst,
                 fontFamily: DefaultTextStyle.of(context).style.fontFamily,
               ),
             ),
@@ -234,6 +239,7 @@ class DiePainter extends CustomPainter {
     this.held,
     this.lift = 0,
     this.angle = 0,
+    this.burst = 0,
     this.fontFamily,
   });
 
@@ -244,6 +250,7 @@ class DiePainter extends CustomPainter {
   final Color? held;
   final double lift;
   final double angle;
+  final double burst;
 
   /// Pips of a d6, on a 3 by 3 grid from -1 to 1.
   static const _pips = {
@@ -372,6 +379,27 @@ class DiePainter extends CustomPainter {
     canvas.restore();
 
     if (look == DieLook.best && lift == 0) _paintSparkles(canvas, centre, r);
+    if (burst > 0 && look != DieLook.plain) _paintBurst(canvas, centre, k);
+  }
+
+  /// A ring of golden light for a success, a dark red shockwave for a fail,
+  /// growing and fading as [burst] goes from 0 to 1.
+  void _paintBurst(Canvas canvas, Offset centre, double k) {
+    final success = look == DieLook.best;
+    final color = success ? const Color(0xFFFFE680) : const Color(0xFFB71C1C);
+    for (final (delay, width) in const [(0.0, 0.16), (0.25, 0.08)]) {
+      final b = ((burst - delay) / (1 - delay)).clamp(0.0, 1.0);
+      if (b == 0 || b == 1) continue;
+      canvas.drawCircle(
+        centre,
+        k * (0.9 + b * (success ? 1.4 : 1.0)),
+        Paint()
+          ..color = color.withValues(alpha: 1 - b)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = k * width * (1 - b * 0.6)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, k * 0.05),
+      );
+    }
   }
 
   /// Light beams behind a critical success.
@@ -508,5 +536,6 @@ class DiePainter extends CustomPainter {
       oldDelegate.held != held ||
       oldDelegate.lift != lift ||
       oldDelegate.angle != angle ||
+      oldDelegate.burst != burst ||
       oldDelegate.fontFamily != fontFamily;
 }

@@ -86,4 +86,32 @@ void main() {
       expect(count, cup.values.where((v) => v == face).length);
     }
   });
+
+  test('counts rolls until a reset', () {
+    final cup = DiceCup(random: Random(6));
+    expect(cup.rolls, 0);
+    cup
+      ..roll()
+      ..roll()
+      ..toggleHold(0)
+      ..roll();
+    expect(cup.rolls, 3);
+
+    // Nothing left to roll: no roll counted.
+    cup
+      ..toggleHold(1)
+      ..roll();
+    expect(cup.rolls, 3);
+
+    cup.reset();
+    expect(cup.rolls, 0);
+    expect(cup.hasRolled, isFalse);
+    expect(cup.isHeld(0), isFalse);
+    expect((cup.count, cup.sides), (2, 6));
+
+    cup
+      ..roll()
+      ..sides = 8;
+    expect(cup.rolls, 0);
+  });
 }

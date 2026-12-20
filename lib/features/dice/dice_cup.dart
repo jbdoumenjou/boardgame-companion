@@ -3,7 +3,8 @@ import 'dart:math';
 /// A handful of identical dice, rolled together, independent of any UI.
 ///
 /// After a roll, dice can be held: the next roll only rerolls the others,
-/// as in Yahtzee. Changing the number of dice or their sides starts over.
+/// as in Yahtzee. Rolls are counted until [reset]; changing the number of
+/// dice or their sides also starts over.
 class DiceCup {
   DiceCup({required this._random, this._count = 2, this._sides = 6});
 
@@ -17,7 +18,12 @@ class DiceCup {
   List<int> _values = const [];
   final Set<int> _held = {};
 
+  int _rolls = 0;
+
   int get count => _count;
+
+  /// Rolls since the last reset.
+  int get rolls => _rolls;
   int get sides => _sides;
 
   set count(int value) {
@@ -56,6 +62,7 @@ class DiceCup {
   /// Rolls every die that is not held. Returns the indexes that changed.
   List<int> roll() {
     if (!hasRolled) _values = List.filled(_count, 0);
+    if (rollingCount > 0) _rolls++;
     final rolled = [
       for (var i = 0; i < _count; i++)
         if (!_held.contains(i)) i,
@@ -77,8 +84,13 @@ class DiceCup {
     return [for (final f in faces) (face: f, count: counts[f]!)];
   }
 
+  /// Starts a new turn: no dice on the table, none held, no rolls counted.
+  /// The number of dice and their sides stay.
+  void reset() => _clear();
+
   void _clear() {
     _values = const [];
     _held.clear();
+    _rolls = 0;
   }
 }
