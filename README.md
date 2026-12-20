@@ -1,17 +1,42 @@
 # Boardgame Companion
 
-Helpers for our board game nights, for Android and iOS.
+Helpers for our board game nights. Android only for now; iOS may come later.
 
 - **First player**: every player puts a finger on the screen; one is picked at
   random. In the cat battle mode (🐾 button), every finger summons a tiny cat
   warrior; the cats fight with random spells until only the first player's
   cat is left standing. All drawings are made in code: no third-party assets.
 
-## Install
+<p align="center">
+  <img src="docs/images/cat-battle.gif" alt="Four cats summoned around the screen fight with a fish slap and spells until the green cat is crowned" width="300">
+</p>
 
-Android: download the APK from the latest
-[release](https://github.com/jbdoumenjou/boardgame-companion/releases/latest)
-and open it on your phone. Android asks to allow installs from that app once.
+## Install on Android
+
+No Play Store needed. Takes two minutes, on any phone with Android 7 or newer.
+
+1. **On your phone**, open this link:
+   <https://github.com/jbdoumenjou/boardgame-companion/releases/latest>
+2. Tap the file whose name ends in **.apk** to download it.
+3. When the download ends, tap **Open**.
+4. If the phone asks, allow installing apps from this source, then go back.
+   On Android 7, turn on **Settings → Security → Unknown sources** instead,
+   and turn it off again when you are done, even if the install fails or you
+   cancel.
+5. Tap **Install**, then **Open**. Done!
+
+If Play Protect offers to scan the app, let it scan. If it says the app may be
+harmful or blocks the install, **stop** and ask for help.
+
+**A new version is out?** Do the same steps. It replaces the old one and
+keeps everything; no need to uninstall.
+
+**It does not install?** Download the `.apk` again from the link above and
+retry. If it still fails, keep the app you already have and ask for help,
+with the exact error message.
+
+To ask for help, contact the person who shared this page with you, or
+[open an issue](https://github.com/jbdoumenjou/boardgame-companion/issues).
 
 ## Develop
 
