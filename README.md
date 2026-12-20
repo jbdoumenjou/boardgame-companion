@@ -62,6 +62,11 @@ Helpers for our board game nights. Android only for now; iOS may come later.
   <img src="docs/images/timer.gif" alt="A golden hourglass guarded by a wizard cat: 30 seconds are picked and started, tiny cats tumble through the neck and pile up below, the glass turns red and the wizard shakes in the last seconds, then he is crowned and the glass glows: Time's up" width="300">
 </p>
 
+The sand timer's meows are Socks, the Clinton family's cat, recorded at the
+White House and released in the public domain by the Clinton Presidential
+Library ([Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Socks_Clinton_meow.wav)).
+The tune is the app's own.
+
 The app speaks English and French. It follows the phone's language; the
 language button on the home screen switches it, and the app remembers the
 choice.
