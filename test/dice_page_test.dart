@@ -2,7 +2,9 @@ import 'dart:math';
 
 import 'dart:ui' show SemanticsAction;
 
+import 'package:boardgame_companion/shared/arcane_tray.dart';
 import 'package:boardgame_companion/features/dice/dice_page.dart';
+import 'package:boardgame_companion/features/dice/die_face.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -30,6 +32,44 @@ void main() {
       .map((s) => s.properties.label)
       .whereType<String>()
       .where((l) => l.startsWith('Die '));
+
+  testWidgets('a phone on its side shows the dice beside the settings', (
+    tester,
+  ) async {
+    // A Pixel 8 held sideways.
+    tester.view.physicalSize = const Size(2400, 1080);
+    tester.view.devicePixelRatio = 2.6;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(localized(DicePage(random: Random(42))));
+    for (var i = 0; i < 4; i++) {
+      await tester.tap(find.byTooltip('More dice'));
+      await tester.pump();
+    }
+    await roll(tester);
+
+    final tray = tester.getRect(
+      find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.painter is ArcaneTrayPainter,
+      ),
+    );
+    // The buttons sit to the left of the tray, which gets the height.
+    expect(
+      tester.getRect(find.byIcon(Icons.casino)).right,
+      lessThan(tray.left),
+    );
+    expect(tray.height, greaterThan(300));
+    // All six dice are in sight, and can be kept.
+    expect(dieLabels(tester), hasLength(6));
+    // The six rolled dice come first; a small one follows in the key.
+    final dice = find.byType(DieFace);
+    for (var i = 0; i < 6; i++) {
+      expect(tray.contains(tester.getRect(dice.at(i)).bottomCenter), isTrue);
+    }
+    await tester.tap(dice.at(5));
+    await tester.pump();
+    expect(dieLabels(tester).where((l) => l.endsWith('kept')), hasLength(1));
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('rolls two six-sided dice and shows their total', (tester) async {
     await openDice(tester);
@@ -153,8 +193,8 @@ void main() {
     await tester.tap(find.text('d4'));
     for (var i = 0; i < 18; i++) {
       await tester.tap(find.byTooltip('More dice'));
+      await tester.pump();
     }
-    await tester.pump();
     await roll(tester);
 
     final labels = dieLabels(tester).toList();
@@ -325,4 +365,55 @@ void main() {
     expect(find.text('Relancer'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp(r'^Dé 1\u00A0: \d+')), findsOneWidget);
   });
+
+  for (final (size, locale, success, kept) in [
+    // A split-screen window: wider than tall once the bars are in.
+    (const Size(360, 400), const Locale('en'), 'Critical success', 'kept'),
+    // A small phone on its side, with the longer French key.
+    (const Size(480, 320), const Locale('fr'), 'Réussite critique', 'gardé'),
+  ]) {
+    testWidgets('a small window keeps dice reachable ($size)', (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        localized(DicePage(random: _Highest()), locale: locale),
+      );
+      final more = find.byIcon(Icons.add);
+      await tester.ensureVisible(more);
+      await tester.tap(more);
+      await tester.pump();
+      await tester.ensureVisible(find.byIcon(Icons.casino));
+      await tester.pumpAndSettle();
+      await roll(tester);
+      expect(tester.takeException(), isNull);
+
+      final die = find.byType(DieFace).first;
+      await tester.ensureVisible(die);
+      await tester.pumpAndSettle();
+      // A die is wide enough to see and to tap.
+      expect(tester.getSize(die).width, greaterThanOrEqualTo(48));
+      await tester.tap(die);
+      await tester.pump();
+      final labels = tester
+          .widgetList<Semantics>(find.byType(Semantics))
+          .map((s) => s.properties.label ?? '');
+      expect(labels.where((l) => l.endsWith(', $kept')), hasLength(1));
+      await tester.ensureVisible(find.text(success));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  }
+}
+
+/// Always the highest side: every die a critical success.
+class _Highest implements Random {
+  @override
+  int nextInt(int max) => max - 1;
+
+  @override
+  double nextDouble() => 0.5;
+
+  @override
+  bool nextBool() => true;
 }
