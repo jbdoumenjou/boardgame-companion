@@ -42,34 +42,62 @@ void main() {
     }
   });
 
-  group('placeCat', () {
+  group('placeCats', () {
     const screen = Size(400, 800);
+    const middle = Offset(200, 400);
 
-    test('stands in front of the finger, facing away from its player', () {
-      final bottom = placeCat(const Offset(200, 750), screen);
-      expect(bottom.position.dx, 200);
-      expect(bottom.position.dy, lessThan(700));
+    test('puts each cat in the middle, on its side, facing its player', () {
+      final cats = placeCats(const [
+        Offset(200, 750),
+        Offset(200, 50),
+        Offset(20, 400),
+      ], screen);
+      final [bottom, top, left] = cats;
+      expect(bottom.position.dy, greaterThan(400));
       expect(bottom.angle, closeTo(0, 1e-9));
-
-      final top = placeCat(const Offset(200, 50), screen);
-      expect(top.position.dy, greaterThan(100));
-      expect(top.angle, closeTo(pi, 1e-9));
-
-      final left = placeCat(const Offset(20, 400), screen);
-      expect(left.position.dx, greaterThan(70));
+      expect(top.position.dy, lessThan(400));
+      expect(top.angle.abs(), closeTo(pi, 1e-9));
+      expect(left.position.dx, lessThan(200));
       expect(left.angle, closeTo(pi / 2, 1e-9));
+      for (final c in cats) {
+        expect((c.position - middle).distance, lessThan(150));
+      }
     });
 
-    test('stays on the screen', () {
-      final corner = placeCat(const Offset(5, 5), const Size(100, 100));
-      expect(corner.position.dx, inInclusiveRange(0, 100));
-      expect(corner.position.dy, inInclusiveRange(0, 100));
+    test('spreads cats summoned on the same side', () {
+      final fingers = [
+        for (var i = 0; i < 10; i++) Offset(150 + 10.0 * i, 780),
+      ];
+      final cats = placeCats(fingers, screen);
+      for (var i = 0; i < cats.length; i++) {
+        for (var j = i + 1; j < cats.length; j++) {
+          final gap = (cats[i].position - cats[j].position).distance;
+          expect(gap, greaterThan(60), reason: 'cats $i and $j overlap');
+        }
+      }
+      // Left to right, as their fingers.
+      expect(cats.first.position.dx, lessThan(cats.last.position.dx));
     });
 
-    test('faces up from the very middle of the screen', () {
-      final middle = placeCat(const Offset(200, 400), screen);
-      expect(middle.position.dy, lessThan(400));
-      expect(middle.angle, 0);
+    test('spreads cats evenly when the ring is crowded', () {
+      // Found by search: pushing these apart would wrap around the ring.
+      const sides = [0.14, 1.17, 1.37, 1.45, 1.46, 1.82, 2.89, 3.5, 4.04, 5.26];
+      final fingers = [
+        for (final a in sides) middle + Offset(cos(a), sin(a)) * 300,
+      ];
+      final cats = placeCats(fingers, screen);
+      for (var i = 0; i < cats.length; i++) {
+        for (var j = i + 1; j < cats.length; j++) {
+          final gap = (cats[i].position - cats[j].position).distance;
+          expect(gap, greaterThan(55), reason: 'cats $i and $j overlap');
+        }
+      }
+    });
+
+    test('a lone finger in the very middle gets a cat below it', () {
+      final [cat] = placeCats(const [middle], screen);
+      expect(cat.position.dy, greaterThan(400));
+      expect(cat.angle, 0);
     });
   });
 }

@@ -13,9 +13,6 @@ const _r = 30.0;
 /// Radius of the summoning circle under a finger.
 const _ring = 34.0;
 
-/// From a finger to its cat: clear of the circle and of the fingertip.
-const _summonDistance = _ring + _r * 1.25 + 8;
-
 const _ink = Color(0xFF212121);
 const _white = Color(0xFFFFFFFF);
 const _gold = Color(0xFFFFD54F);
@@ -23,12 +20,9 @@ const _gold = Color(0xFFFFD54F);
 /// A finger's cat: where it stands and which way its head points.
 typedef _Cat = ({Finger finger, Offset position, double angle});
 
-/// Draws every finger as a summoning circle with a cat warrior in front of
-/// it: idle while players join, then the [battle] as it stands [battleTime]
-/// after its start, then the victory.
-///
-/// Each cat stands towards the middle of the screen, facing away from its
-/// player, so that players around a table each see their own cat upright.
+/// Draws every finger as a summoning circle, and its cat warrior in the
+/// arena in the middle of the screen: idle while players join, then the
+/// [battle] as it stands [battleTime] after its start, then the victory.
 class CatPainter extends CustomPainter {
   CatPainter({
     required this.fingers,
@@ -53,11 +47,16 @@ class CatPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final cats = {for (final f in fingers) f.id: _place(f, size)};
+    final places = placeCats([for (final f in fingers) f.position], size);
+    final cats = {
+      for (final (i, f) in fingers.indexed)
+        f.id: (finger: f, position: places[i].position, angle: places[i].angle),
+    };
     final b = battle;
     if (b == null) {
       for (final cat in cats.values) {
         _paintCircle(canvas, cat.finger, charge: countdownProgress);
+        _paintLink(canvas, cat);
         _paintCat(canvas, cat, cat.position + _bob(cat));
       }
       return;
@@ -84,6 +83,7 @@ class CatPainter extends CustomPainter {
     bool isDown(_Cat c) => (b.knockOutStep(c.finger.id) ?? hits) < hits;
     for (final cat in cats.values) {
       _paintCircle(canvas, cat.finger, dim: isDown(cat));
+      _paintLink(canvas, cat, dim: isDown(cat));
     }
     // Knocked-out cats lie under the ones still fighting.
     for (final cat in [
@@ -123,11 +123,6 @@ class CatPainter extends CustomPainter {
         opacity: min(1, victory * 3),
       );
     }
-  }
-
-  _Cat _place(Finger f, Size size) {
-    final (:position, :angle) = placeCat(f.position, size);
-    return (finger: f, position: position, angle: angle);
   }
 
   /// A gentle idle bounce, out of step from one cat to the next.
@@ -194,6 +189,18 @@ class CatPainter extends CustomPainter {
       size: a.knockOut ? 28 : 22,
       color: a.knockOut ? _gold : _white,
       opacity: 1 - k * k,
+    );
+  }
+
+  /// A faint line from a summoning circle to its cat.
+  void _paintLink(Canvas canvas, _Cat cat, {bool dim = false}) {
+    final d = cat.position - cat.finger.position;
+    if (d.distance <= _ring + _r) return;
+    final u = d / d.distance;
+    canvas.drawLine(
+      cat.finger.position + u * _ring,
+      cat.position - u * _r * 1.2,
+      _stroke(cat.finger.color.withValues(alpha: dim ? 0.15 : 0.4), 2),
     );
   }
 
@@ -646,21 +653,68 @@ class CatPainter extends CustomPainter {
   bool shouldRepaint(CatPainter oldDelegate) => true;
 }
 
-/// Where the cat summoned by a finger at [finger] stands: in front of it,
-/// towards the middle of the screen and inside it. Its head points away from
-/// the finger, turned by [angle] radians clockwise from the top of the screen.
-({Offset position, double angle}) placeCat(Offset finger, Size size) {
-  final d = size.center(Offset.zero) - finger;
-  final u = d.distance < 1 ? const Offset(0, -1) : d / d.distance;
-  final p = finger + u * _summonDistance;
-  const m = _r * 1.3;
-  return (
-    position: Offset(
-      p.dx.clamp(m, max(m, size.width - m)),
-      p.dy.clamp(m, max(m, size.height - m)),
-    ),
-    angle: atan2(u.dy, u.dx) + pi / 2,
-  );
+/// Where the cats summoned by fingers at [fingers] stand, in the same order:
+/// on a ring in the middle of the screen, each on its finger's side, spread
+/// out so that they do not overlap. Heads point to the middle, so players
+/// around a table each see their own cat upright; `angle` is in radians,
+/// clockwise from the top of the screen.
+List<({Offset position, double angle})> placeCats(
+  List<Offset> fingers,
+  Size size,
+) {
+  final center = size.center(Offset.zero);
+  final radius = size.shortestSide * 0.28;
+  final sides = [
+    for (final f in fingers)
+      (f - center).distance < 1 ? pi / 2 : (f - center).direction,
+  ];
+  if (sides.length > 1) {
+    _spread(sides, min(2 * pi / sides.length * 0.95, _r * 2.6 / radius));
+  }
+  return [
+    for (final a in sides)
+      (position: center + Offset(cos(a), sin(a)) * radius, angle: a - pi / 2),
+  ];
+}
+
+/// Moves [angles] as little as practical so that neighbors around the
+/// circle are at least [gap] radians apart, keeping their order.
+void _spread(List<double> angles, double gap) {
+  final n = angles.length;
+  final order = [for (var i = 0; i < n; i++) i]
+    ..sort((a, b) => angles[a].compareTo(angles[b]));
+  // Cut the circle at its widest gap and lay the angles out on a line.
+  var cut = 0;
+  var widest = -1.0;
+  for (var k = 0; k < n; k++) {
+    final next = angles[order[(k + 1) % n]] + (k + 1 == n ? 2 * pi : 0);
+    if (next - angles[order[k]] > widest) {
+      widest = next - angles[order[k]];
+      cut = (k + 1) % n;
+    }
+  }
+  final line = [
+    for (var k = 0; k < n; k++)
+      angles[order[(cut + k) % n]] + (cut + k >= n ? 2 * pi : 0),
+  ];
+  // Push forward, then center the result on where the cats wanted to be.
+  final pushed = [...line];
+  for (var k = 1; k < n; k++) {
+    pushed[k] = max(pushed[k], pushed[k - 1] + gap);
+  }
+  if (pushed.last - pushed.first > 2 * pi - gap) {
+    // No room left: spread evenly instead.
+    for (var k = 0; k < n; k++) {
+      pushed[k] = line.first + 2 * pi * k / n;
+    }
+  }
+  var shift = 0.0;
+  for (var k = 0; k < n; k++) {
+    shift += (pushed[k] - line[k]) / n;
+  }
+  for (var k = 0; k < n; k++) {
+    angles[order[(cut + k) % n]] = pushed[k] - shift;
+  }
 }
 
 /// The direction a head points to when turned by [angle].
