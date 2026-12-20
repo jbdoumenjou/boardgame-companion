@@ -1,5 +1,5 @@
 name: boardgame_companion
-description: "A new Flutter project."
+description: "Helpers for board game nights: a first-player picker with a cat battle mode."
 publish_to: 'none'
 version: 0.1.0+1
 

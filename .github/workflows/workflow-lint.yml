@@ -1,0 +1,33 @@
+name: Workflow lint
+
+# Audits the GitHub workflows for security issues (zizmor): script
+# injection, leaked credentials, excessive permissions, unpinned actions...
+on:
+  pull_request:
+    paths: ['.github/**']
+  push:
+    branches: [main]
+    paths: ['.github/**']
+
+permissions: {}
+
+# One group per pull request (refs/pull/N/merge) or pushed branch: pull
+# requests from forks with the same branch name never cancel each other.
+concurrency:
+  group: lint-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  zizmor:
+    name: Workflow security (zizmor)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          # Findings fail the job instead of going to code scanning.
+          advanced-security: false

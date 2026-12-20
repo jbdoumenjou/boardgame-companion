@@ -1,0 +1,23 @@
+# Weekly pull requests to update the pinned actions and the Dart packages.
+# The cooldown waits a week after a release, so that a compromised version
+# is likely caught and pulled before it reaches us.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ['*']
+  - package-ecosystem: pub
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      pub:
+        patterns: ['*']
