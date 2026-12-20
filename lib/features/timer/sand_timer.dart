@@ -39,6 +39,9 @@ class SandTimer {
   /// How much sand is left, from 1 down to 0.
   double get left => remaining.inMicroseconds / _total.inMicroseconds;
 
+  /// The music's beats per minute: easy at first, frantic at the end.
+  double get tempo => 100 + 80 * (1 - left);
+
   /// Starts, or resumes after a pause; a finished timer starts over.
   void start() {
     if (done) reset();

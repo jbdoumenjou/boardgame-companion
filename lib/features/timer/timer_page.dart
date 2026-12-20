@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/strings.dart';
 import '../../shared/arcane_theme.dart';
 import '../../shared/arcane_tray.dart';
+import '../../shared/store.dart';
 import 'alarm.dart';
 import 'hourglass_painter.dart';
 import 'sand_timer.dart';
@@ -20,6 +21,9 @@ class TimerPage extends StatefulWidget {
   /// The last seconds, when the glass turns red and the phone ticks.
   static const warning = 5;
 
+  /// Where the music choice is kept: "off" once turned off.
+  static const musicKey = 'timer_music';
+
   @override
   State<TimerPage> createState() => _TimerPageState();
 }
@@ -32,10 +36,12 @@ class _TimerPageState extends State<TimerPage> with TickerProviderStateMixin {
     duration: const Duration(milliseconds: 500),
   )..addListener(() => setState(() {}));
   int? _lastSecond;
+  late final Store _store = StoreScope.of(context);
+  late bool _music = _store.read(TimerPage.musicKey) != 'off';
 
   @override
   void dispose() {
-    if (_timer.running) Alarm.keepAwake(false);
+    if (_timer.running) _quiet();
     _ticker.dispose();
     _flash.dispose();
     super.dispose();
@@ -53,15 +59,23 @@ class _TimerPageState extends State<TimerPage> with TickerProviderStateMixin {
     if (finished) {
       _ticker.stop();
       _ring();
-    } else if (_warning && _seconds != _lastSecond) {
-      HapticFeedback.selectionClick();
+    } else if (_seconds != _lastSecond) {
+      if (_warning) HapticFeedback.selectionClick();
+      // Faster as the sand runs out; once a second is enough.
+      if (_music) Alarm.music(_timer.tempo);
     }
     _lastSecond = _seconds;
   }
 
-  void _ring() {
-    Alarm.ring();
+  /// Stops the music and lets the screen sleep.
+  void _quiet() {
+    Alarm.musicStop();
     Alarm.keepAwake(false);
+  }
+
+  void _ring() {
+    _quiet();
+    Alarm.ring();
     HapticFeedback.heavyImpact();
     // Pulses a few times, then stays lit.
     _flash.repeat(reverse: true, count: 6);
@@ -71,7 +85,7 @@ class _TimerPageState extends State<TimerPage> with TickerProviderStateMixin {
     if (_timer.running) {
       _timer.pause();
       _ticker.stop();
-      Alarm.keepAwake(false);
+      _quiet();
     } else {
       _timer.start();
       _flash.reset();
@@ -79,16 +93,24 @@ class _TimerPageState extends State<TimerPage> with TickerProviderStateMixin {
         ..stop()
         ..start();
       Alarm.keepAwake(true);
+      if (_music) Alarm.music(_timer.tempo);
     }
     HapticFeedback.mediumImpact();
     setState(() {});
   }
 
   void _reset() {
-    if (_timer.running) Alarm.keepAwake(false);
+    if (_timer.running) _quiet();
     _ticker.stop();
     _flash.reset();
     setState(_timer.reset);
+  }
+
+  void _toggleMusic() {
+    setState(() => _music = !_music);
+    _store.tryWrite(TimerPage.musicKey, _music ? 'on' : 'off');
+    if (!_timer.running) return;
+    _music ? Alarm.music(_timer.tempo) : Alarm.musicStop();
   }
 
   void _choose(int seconds) {
@@ -106,7 +128,18 @@ class _TimerPageState extends State<TimerPage> with TickerProviderStateMixin {
 
   Widget _page(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(Strings.of(context).sandTimer)),
+      appBar: AppBar(
+        title: Text(Strings.of(context).sandTimer),
+        actions: [
+          IconButton(
+            icon: Icon(_music ? Icons.music_note : Icons.music_off),
+            tooltip: _music
+                ? Strings.of(context).musicOff
+                : Strings.of(context).musicOn,
+            onPressed: _toggleMusic,
+          ),
+        ],
+      ),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) =>

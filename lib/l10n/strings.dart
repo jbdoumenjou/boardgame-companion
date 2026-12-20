@@ -25,6 +25,8 @@ abstract class Strings {
   String get firstPlayer;
   String get dice;
   String get sandTimer;
+  String get musicOn;
+  String get musicOff;
   String get start;
   String get pause;
   String get resume;
@@ -147,6 +149,10 @@ class EnglishStrings extends Strings {
   String get dice => 'Dice';
   @override
   String get sandTimer => 'Sand timer';
+  @override
+  String get musicOn => 'Turn the music on';
+  @override
+  String get musicOff => 'Turn the music off';
   @override
   String get start => 'Start';
   @override
@@ -378,6 +384,10 @@ class FrenchStrings extends Strings {
   String get dice => 'Dés';
   @override
   String get sandTimer => 'Sablier';
+  @override
+  String get musicOn => 'Mettre la musique';
+  @override
+  String get musicOff => 'Couper la musique';
   @override
   String get start => 'Lancer';
   @override

@@ -14,6 +14,8 @@ List<String> everyText(Strings s) => [
   s.firstPlayer,
   s.dice,
   s.sandTimer,
+  s.musicOn,
+  s.musicOff,
   s.start,
   s.pause,
   s.resume,

@@ -4,10 +4,18 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:boardgame_companion/shared/store.dart';
+
 import 'helpers.dart';
 
 void main() {
   late List<String> calls;
+
+  /// The screen lock calls only.
+  List<String> awake() => [
+    for (final c in calls)
+      if (c.startsWith('keepAwake')) c,
+  ];
 
   setUp(() {
     calls = [];
@@ -53,7 +61,11 @@ void main() {
     await tester.pump();
     expect(find.text('0:30'), findsOneWidget);
     expect(
-      tester.widget<IconButton>(find.byType(IconButton)).onPressed,
+      tester
+          .widget<IconButton>(
+            find.widgetWithIcon(IconButton, Icons.restart_alt),
+          )
+          .onPressed,
       isNull,
       reason: 'nothing to reset yet',
     );
@@ -61,7 +73,7 @@ void main() {
     await tester.tap(find.text('Start'));
     await wait(tester, 10);
     expect(find.text('0:20'), findsOneWidget);
-    expect(calls, ['keepAwake true']);
+    expect(awake(), ['keepAwake true']);
     // Durations wait while the sand runs.
     expect(
       tester
@@ -73,7 +85,7 @@ void main() {
     await tester.tap(find.text('Pause'));
     await wait(tester, 10);
     expect(find.text('0:20'), findsOneWidget);
-    expect(calls.last, 'keepAwake false');
+    expect(awake().last, 'keepAwake false');
 
     // The hourglass itself resumes.
     await tester.tap(find.bySemanticsLabel('Sand timer, 0:20 left'));
@@ -82,7 +94,7 @@ void main() {
     expect(find.text('0:00'), findsOneWidget);
     expect(find.text("Time's up!"), findsOneWidget);
     expect(calls.where((c) => c == 'ring'), hasLength(1));
-    expect(calls.last, 'keepAwake false');
+    expect(awake().last, 'keepAwake false');
     await wait(tester, 5);
     expect(calls.where((c) => c == 'ring'), hasLength(1));
 
@@ -94,7 +106,7 @@ void main() {
     await tester.pump();
     expect(find.text('0:30'), findsOneWidget);
     expect(find.text('Start'), findsOneWidget);
-    expect(calls.last, 'keepAwake false');
+    expect(awake().last, 'keepAwake false');
   });
 
   testWidgets('the last seconds turn red', (tester) async {
@@ -113,7 +125,8 @@ void main() {
     await tester.tap(find.text('Start'));
     await wait(tester, 1);
     await tester.pumpWidget(const SizedBox());
-    expect(calls, ['keepAwake true', 'keepAwake false']);
+    expect(awake(), ['keepAwake true', 'keepAwake false']);
+    expect(calls, contains('musicStop'));
   });
 
   testWidgets('a picked duration after the end starts fresh', (tester) async {
@@ -171,5 +184,68 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.tap(find.text('Pause'));
     await tester.pump();
+  });
+
+  testWidgets('music speeds up as the sand runs, then the cats meow', (
+    tester,
+  ) async {
+    await open(tester);
+    await tester.tap(find.text('30 s'));
+    await tester.tap(find.text('Start'));
+    await wait(tester, 15);
+    final tempos = [
+      for (final c in calls)
+        if (c.startsWith('music ')) double.parse(c.split(' ').last),
+    ];
+    expect(tempos.first, 100);
+    expect(tempos.last, closeTo(140, 3));
+    // Once a second, not every frame.
+    expect(tempos.length, lessThan(20));
+
+    await tester.tap(find.text('Pause'));
+    await tester.pump();
+    expect(calls.last, isIn(['musicStop', 'keepAwake false']));
+    expect(calls, contains('musicStop'));
+    calls.clear();
+    await tester.tap(find.text('Resume'));
+    await wait(tester, 16);
+    // The music stops before the meows.
+    expect(calls.indexOf('musicStop'), lessThan(calls.indexOf('ring')));
+    expect(calls.where((c) => c.startsWith('music ')), isNotEmpty);
+  });
+
+  testWidgets('the music can be turned off, and stays off', (tester) async {
+    final store = MemoryStore();
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.6;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(localized(const TimerPage(), store: store));
+    await tester.tap(find.text('Start'));
+    await wait(tester, 1);
+    await tester.tap(find.byTooltip('Turn the music off'));
+    await tester.pump();
+    expect(calls.last, 'musicStop');
+    expect(find.byIcon(Icons.music_off), findsOneWidget);
+    expect(store.read(TimerPage.musicKey), 'off');
+    calls.clear();
+    await wait(tester, 3);
+    expect(calls.where((c) => c.startsWith('music')), isEmpty);
+    await tester.tap(find.byTooltip('Turn the music on'));
+    await tester.pump();
+    expect(calls.last, startsWith('music '));
+    await tester.tap(find.text('Pause'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Turn the music off'));
+    await tester.pump();
+
+    // Remembered: a new visit starts silent, and the cats still meow.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(localized(const TimerPage(), store: store));
+    calls.clear();
+    await tester.tap(find.text('30 s'));
+    await tester.tap(find.text('Start'));
+    await wait(tester, 31);
+    expect(calls.where((c) => c.startsWith('music ')), isEmpty);
+    expect(calls, contains('ring'));
   });
 }

@@ -51,6 +51,17 @@ void main() {
     expect(timer.ready, isTrue);
   });
 
+  test('the tempo rises as the sand runs out', () {
+    final timer = SandTimer(s * 30);
+    expect(timer.tempo, 100);
+    timer
+      ..start()
+      ..update(s * 15);
+    expect(timer.tempo, 140);
+    timer.update(s * 30);
+    expect(timer.tempo, 180);
+  });
+
   test('reads as a clock and as a preset', () {
     expect(clock(const Duration(seconds: 42)), '0:42');
     expect(clock(const Duration(seconds: 125)), '2:05');
