@@ -67,9 +67,11 @@ class DieFace extends StatelessWidget {
   /// Gold and red only mean something once the die has landed.
   final bool showCritical;
 
+  /// The magic seal on a kept die: ice blue, far from gold and red.
+  static const heldColor = Color(0xFF7FD8FF);
+
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return SizedBox.square(
       dimension: size,
       child: Stack(
@@ -82,7 +84,7 @@ class DieFace extends StatelessWidget {
                 value: value,
                 sides: sides,
                 look: showCritical ? DieLook.of(value, sides) : DieLook.plain,
-                held: held ? scheme.primary : null,
+                held: held ? heldColor : null,
                 lift: lift,
                 angle: angle,
                 fontFamily: DefaultTextStyle.of(context).style.fontFamily,
@@ -95,11 +97,11 @@ class DieFace extends StatelessWidget {
               right: -size * 0.1,
               child: CircleAvatar(
                 radius: size * 0.14,
-                backgroundColor: scheme.primary,
+                backgroundColor: heldColor,
                 child: Icon(
                   Icons.lock,
                   size: size * 0.16,
-                  color: scheme.onPrimary,
+                  color: const Color(0xFF10223A),
                 ),
               ),
             ),
@@ -293,6 +295,7 @@ class DiePainter extends CustomPainter {
     canvas.rotate(angle);
 
     if (look == DieLook.best) {
+      if (lift == 0) _paintRays(canvas, k);
       canvas.drawPath(
         body,
         Paint()
@@ -369,6 +372,31 @@ class DiePainter extends CustomPainter {
     canvas.restore();
 
     if (look == DieLook.best && lift == 0) _paintSparkles(canvas, centre, r);
+  }
+
+  /// Light beams behind a critical success.
+  void _paintRays(Canvas canvas, double k) {
+    final paint = Paint()
+      ..shader = RadialGradient(
+        colors: [
+          const Color(0xFFFFE680).withValues(alpha: 0.75),
+          const Color(0xFFFFE680).withValues(alpha: 0),
+        ],
+      ).createShader(Rect.fromCircle(center: Offset.zero, radius: k * 1.6));
+    const rays = 12;
+    for (var i = 0; i < rays; i++) {
+      final a = i * 2 * pi / rays;
+      final w = i.isEven ? 0.09 : 0.05;
+      final far = k * (i.isEven ? 1.6 : 1.3);
+      canvas.drawPath(
+        Path()
+          ..moveTo(0, 0)
+          ..lineTo(cos(a - w) * far, sin(a - w) * far)
+          ..lineTo(cos(a + w) * far, sin(a + w) * far)
+          ..close(),
+        paint,
+      );
+    }
   }
 
   void _paintPips(Canvas canvas, double k) {

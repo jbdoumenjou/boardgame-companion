@@ -39,7 +39,7 @@ void main() {
     expect(find.bySemanticsLabel('Total ${values[0] + values[1]}'), findsOne);
     expect(find.text('Roll again'), findsOneWidget);
     // Two dice: no count per face yet.
-    expect(find.text('By value'), findsNothing);
+    expect(find.text('BY VALUE'), findsNothing);
   });
 
   testWidgets('keeps a tapped die and rerolls the others', (tester) async {
@@ -48,7 +48,7 @@ void main() {
     await tester.pump();
     expect(find.text('3 dice'), findsOneWidget);
     await roll(tester);
-    expect(find.text('By value'), findsOneWidget);
+    expect(find.text('BY VALUE'), findsOneWidget);
 
     final first = dieLabels(tester).first;
     await tester.tap(find.bySemanticsLabel(first));

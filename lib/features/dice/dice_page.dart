@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'arcane_tray.dart';
 import 'dice_cup.dart';
 import 'die_face.dart';
 
@@ -32,6 +33,9 @@ class _DicePageState extends State<DicePage>
           }
         });
 
+  /// Rolls so far: the rune circle keeps turning from one roll to the next.
+  int _rolls = 0;
+
   /// The dice that changed in the last roll; they tumble.
   Set<int> _rolled = {};
 
@@ -47,7 +51,10 @@ class _DicePageState extends State<DicePage>
   }
 
   void _roll() {
-    setState(() => _rolled = _cup.roll().toSet());
+    setState(() {
+      _rolled = _cup.roll().toSet();
+      _rolls++;
+    });
     HapticFeedback.mediumImpact();
     _shake.forward(from: 0);
   }
@@ -73,8 +80,45 @@ class _DicePageState extends State<DicePage>
     _ => 56,
   };
 
+  /// Heroic fantasy: a night-purple hall, gold, and a serif book font.
+  static const _night = Color(0xFF120A1E);
+
+  ThemeData _theme(BuildContext context) {
+    final base = Theme.of(context);
+    final scheme = ColorScheme.fromSeed(
+      seedColor: arcaneGold,
+      brightness: Brightness.dark,
+    ).copyWith(primary: arcaneGold, onPrimary: _night, surface: _night);
+    return base.copyWith(
+      colorScheme: scheme,
+      scaffoldBackgroundColor: _night,
+      appBarTheme: const AppBarTheme(
+        backgroundColor: _night,
+        titleTextStyle: TextStyle(
+          color: arcaneGold,
+          fontFamily: 'serif',
+          fontSize: 24,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 2,
+        ),
+      ),
+      textTheme: base.textTheme.apply(
+        fontFamily: 'serif',
+        bodyColor: Colors.white,
+        displayColor: Colors.white,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    return Theme(
+      data: _theme(context),
+      child: Builder(builder: _page),
+    );
+  }
+
+  Widget _page(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Dice'),
@@ -99,7 +143,14 @@ class _DicePageState extends State<DicePage>
                 height: 64,
                 child: FilledButton.icon(
                   icon: const Icon(Icons.casino),
-                  label: Text(_rollLabel, style: const TextStyle(fontSize: 20)),
+                  label: Text(
+                    _rollLabel,
+                    style: const TextStyle(
+                      fontFamily: 'serif',
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                   onPressed: _cup.rollingCount == 0 ? null : _roll,
                 ),
               ),
@@ -204,42 +255,41 @@ class _DicePageState extends State<DicePage>
   }
 
   Widget _results(BuildContext context) {
+    final t = _shake.value;
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        // A dice tray: green felt in a wooden frame.
-        gradient: const RadialGradient(
-          radius: 1.1,
-          colors: [Color(0xFF2F7A4D), Color(0xFF123B24)],
+      child: CustomPaint(
+        painter: ArcaneTrayPainter(
+          spin: (_rolls - 1 + Curves.easeOut.transform(t)) * pi / 3,
+          glow: _rolling ? sin(pi * t) : 0,
         ),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0xFF6B4226), width: 8),
-        boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 12)],
-      ),
-      child: _cup.hasRolled
-          ? _landed(context)
-          : const Center(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
-                  'Choose your dice, then tap Roll',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.white70, fontSize: 18),
+        child: _cup.hasRolled
+            ? _landed(context)
+            : const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Text(
+                    'Choose your dice, then tap Roll',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white70,
+                      fontFamily: 'serif',
+                      fontSize: 18,
+                    ),
+                  ),
                 ),
               ),
-            ),
+      ),
     );
   }
 
   Widget _landed(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    const onFelt = Colors.white;
     final many = _cup.count > 1;
     final values = _cup.values;
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
       child: Column(
         children: [
           if (many)
@@ -249,19 +299,23 @@ class _DicePageState extends State<DicePage>
               child: Column(
                 children: [
                   Text(
-                    'Total',
-                    style: textTheme.titleMedium?.copyWith(color: onFelt),
+                    'TOTAL',
+                    style: textTheme.titleSmall?.copyWith(
+                      color: arcaneGold,
+                      letterSpacing: 4,
+                    ),
                   ),
                   Text(
                     _rolling ? '?' : '${_cup.total}',
                     style: textTheme.displayLarge?.copyWith(
-                      color: onFelt,
+                      color: const Color(0xFFFFE9A8),
                       fontWeight: FontWeight.w900,
                       shadows: const [
+                        Shadow(color: arcaneGold, blurRadius: 18),
                         Shadow(
-                          color: Colors.black54,
+                          color: Colors.black,
                           offset: Offset(0, 3),
-                          blurRadius: 6,
+                          blurRadius: 4,
                         ),
                       ],
                     ),
@@ -281,8 +335,11 @@ class _DicePageState extends State<DicePage>
             if (_cup.count >= 3) ...[
               const SizedBox(height: 16),
               Text(
-                'By value',
-                style: textTheme.titleSmall?.copyWith(color: onFelt),
+                'BY VALUE',
+                style: textTheme.titleSmall?.copyWith(
+                  color: arcaneGold,
+                  letterSpacing: 3,
+                ),
               ),
               const SizedBox(height: 4),
               Wrap(
