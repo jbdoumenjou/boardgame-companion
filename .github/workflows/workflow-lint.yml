@@ -11,8 +11,10 @@ on:
 
 permissions: {}
 
+# One group per pull request (refs/pull/N/merge) or pushed branch: pull
+# requests from forks with the same branch name never cancel each other.
 concurrency:
-  group: lint-${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  group: lint-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
