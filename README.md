@@ -53,10 +53,12 @@ Helpers for our board game nights. Android only for now; iOS may come later.
   - Pick 30 s, 1, 2, 3 or 5 minutes, then tap the hourglass or the big
     button to start or pause.
   - A wizard cat guards the glass, and tiny cats tumble through the neck
-    with the sand. The glass turns red for the last 5 seconds, then the
-    cats meow, the phone vibrates and the wizard is crowned.
-  - A little tune, made by the app, speeds up as the sand runs out. The
-    note button in the top bar turns it off. The screen stays on while the sand runs.
+    with the sand. The glass turns red for the last 5 seconds. Then a
+    retro game jingle ends in "nya, nyaa~", the phone vibrates and the
+    wizard is crowned.
+  - A little chiptune, made by the app, speeds up as the sand runs out.
+    The note button in the top bar turns it off.
+  - The screen stays on while the sand runs.
 
 <p align="center">
   <img src="docs/images/timer.gif" alt="A golden hourglass guarded by a wizard cat: 30 seconds are picked and started, tiny cats tumble through the neck and pile up below, the glass turns red and the wizard shakes in the last seconds, then he is crowned and the glass glows: Time's up" width="300">

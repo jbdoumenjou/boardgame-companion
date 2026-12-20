@@ -5,19 +5,19 @@ import android.media.AudioFormat
 import android.media.AudioTrack
 import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.cos
 import kotlin.math.exp
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sin
-import kotlin.math.sqrt
 import kotlin.random.Random
 
 /**
- * The sand timer's sounds, made here rather than recorded: a chiptune
- * loop whose tempo the timer raises as the sand runs out, and a chorus
- * of meows, voiced like a cat's, when the time is up. Our own tune, free of any rights.
+ * The sand timer's sounds, made here rather than recorded, like on a
+ * retro console: a chiptune loop whose tempo the timer raises as the sand
+ * runs out, and a jingle with two meows when the time is up. Our own,
+ * free of any rights.
  */
 class TimerSound {
     private val rate = 22050
@@ -42,30 +42,23 @@ class TimerSound {
         thread = null
     }
 
-    /** Three cats, one after the other, on the alarm volume. Voicing them
-     * takes a moment: off the main thread, so the screen never stutters. */
+    /**
+     * The end of a turn, like a retro Japanese game: a stage-clear jingle,
+     * then "nya, nyaa~" in square waves. On the alarm volume, like a ring.
+     */
     fun meow() {
-        Thread(::chorus).start()
-    }
-
-    private fun chorus() {
-        // Start, base pitch, length, and a seed so each cat has its own voice.
-        val cats = listOf(
-            Triple(0.0, 620.0, 0.75),
-            Triple(0.55, 470.0, 0.9),
-            Triple(1.2, 820.0, 0.6),
-        )
-        val length = ((cats.maxOf { it.first + it.third } + 0.1) * voiceRate).toInt()
-        val mix = FloatArray(length)
-        for ((index, cat) in cats.withIndex()) {
-            val (at, pitch, duration) = cat
-            val start = (at * voiceRate).toInt()
-            val one = meowOf(pitch, duration, Random(index + 1))
-            for (i in one.indices) mix[start + i] += one[i]
+        val out = ArrayList<Float>()
+        // E5 G5 C6 E6, then a held G6 with a little vibrato.
+        for (n in intArrayOf(76, 79, 84, 88)) {
+            pulse(out, 0.07, { _, _ -> freq(n) }, { 0.25 }, { t -> 0.9 * (1 - 0.3 * t) })
         }
-        val peak = mix.maxOf { abs(it) }.coerceAtLeast(1e-6f)
-        val pcm = ShortArray(length) { (mix[it] / peak * 0.9f * 32000).toInt().toShort() }
-        val track = track(AudioAttributes.USAGE_ALARM, pcm.size * 2, AudioTrack.MODE_STATIC, voiceRate)
+        pulse(out, 0.22, { _, s -> freq(91) * (1 + 0.02 * sin(2 * PI * 7 * s)) }, { 0.25 }, { t -> 0.9 * (1 - t) })
+        rest(out, 0.08)
+        nya(out, freq(81), 0.32)
+        rest(out, 0.06)
+        nya(out, freq(86), 0.5)
+        val pcm = ShortArray(out.size) { (out[it] * 30000).toInt().toShort() }
+        val track = track(AudioAttributes.USAGE_ALARM, pcm.size * 2, AudioTrack.MODE_STATIC)
         track.write(pcm, 0, pcm.size)
         track.setNotificationMarkerPosition(pcm.size)
         track.setPlaybackPositionUpdateListener(object : AudioTrack.OnPlaybackPositionUpdateListener {
@@ -75,74 +68,50 @@ class TimerSound {
         track.play()
     }
 
-    private val voiceRate = 44100
-
-    /** The mouth over a meow: time, first and second resonance, loudness. */
-    private val mouth = arrayOf(
-        doubleArrayOf(0.0, 350.0, 1100.0, 0.25), // m, closed
-        doubleArrayOf(0.12, 500.0, 1500.0, 0.6),
-        doubleArrayOf(0.32, 900.0, 2300.0, 1.0), // i
-        doubleArrayOf(0.55, 1250.0, 1900.0, 1.0), // a, wide open
-        doubleArrayOf(0.8, 750.0, 1200.0, 0.7), // ou
-        doubleArrayOf(1.0, 450.0, 900.0, 0.0),
+    /**
+     * A meow on an 8-bit console: the pitch slides up on the "n", then
+     * settles with a vibrato on the "yaa~"; the pulse's width plays the
+     * mouth, narrow on the "n", square on the open "a".
+     */
+    private fun nya(out: ArrayList<Float>, base: Double, duration: Double) = pulse(
+        out,
+        duration,
+        { t, s ->
+            val bend = if (t < 0.2) 0.7 + 0.4 * (t / 0.2) else 1.1 - 0.25 * ((t - 0.2) / 0.8)
+            val vibrato = if (t > 0.4) 0.03 * sin(2 * PI * 8 * s) else 0.0
+            base * bend * (1 + vibrato)
+        },
+        { t -> if (t < 0.15) 0.125 else if (t < 0.45) 0.5 else 0.25 },
+        { t -> min(1.0, t / 0.05) * (1 - max(0.0, t - 0.6) / 0.4) },
     )
 
-    private fun mouthAt(t: Double): DoubleArray {
-        for (k in 1 until mouth.size) {
-            val a = mouth[k - 1]
-            val b = mouth[k]
-            if (t <= b[0]) {
-                val u = 0.5 - 0.5 * cos(PI * (t - a[0]) / (b[0] - a[0]))
-                return DoubleArray(3) { a[it + 1] + (b[it + 1] - a[it + 1]) * u }
-            }
-        }
-        return mouth.last().copyOfRange(1, 4)
-    }
-
-    /** Up to a peak a third in, then down further than it started. */
-    private fun pitchAt(t: Double) =
-        if (t < 0.35) 0.85 + 0.3 * sin(PI / 2 * t / 0.35)
-        else 1.15 - 0.45 * ((t - 0.35) / 0.65).pow(1.3)
-
     /**
-     * A voice, like a cat's: a buzz rich in harmonics, shaped by a mouth
-     * that opens ("mi-a") then closes ("ou"), with a little vibrato,
-     * unsteadiness and breath.
+     * Appends a pulse wave whose pitch, width and volume follow the time:
+     * t from 0 to 1 through the sound, s in seconds. The volume moves in
+     * 16 steps, like on old consoles.
      */
-    private fun meowOf(base: Double, duration: Double, random: Random): FloatArray {
-        val n = (duration * voiceRate).toInt()
-        val out = FloatArray(n)
+    private fun pulse(
+        out: ArrayList<Float>,
+        duration: Double,
+        pitch: (Double, Double) -> Double,
+        width: (Double) -> Double,
+        volume: (Double) -> Double,
+    ) {
+        val n = (duration * rate).toInt()
         var phase = 0.0
-        var jitter = 0.0
-        var shape = mouthAt(0.0)
-        var gains = DoubleArray(0)
         for (i in 0 until n) {
             val t = i.toDouble() / n
-            if (i % 64 == 0) {
-                jitter += ((random.nextDouble() * 2 - 1) * 0.01 - jitter) * 0.3
-                shape = mouthAt(t)
-            }
-            val f0 = base * pitchAt(t) * (1 + 0.015 * sin(2 * PI * 5.5 * i / voiceRate) + jitter)
-            phase += 2 * PI * f0 / voiceRate
-            if (i % 64 == 0) {
-                val count = min(24, (9000 / f0).toInt())
-                gains = DoubleArray(count) {
-                    val f = (it + 1) * f0
-                    val g = 1 / (1 + ((f - shape[0]) / 180).pow(2)) +
-                        0.6 / (1 + ((f - shape[1]) / 260).pow(2)) + 0.05
-                    g / sqrt(it + 1.0)
-                }
-            }
-            var s = 0.0
-            for (k in gains.indices) s += gains[k] * sin((k + 1) * phase)
-            s += (random.nextDouble() * 2 - 1) * 0.04
-            val attack = min(1.0, i / (0.015 * voiceRate))
-            out[i] = (s * shape[2] * attack * 0.22).toFloat()
+            phase = (phase + pitch(t, i.toDouble() / rate) / rate) % 1.0
+            val level = floor(volume(t) * 15) / 15
+            out.add(((if (phase < width(t)) 1 else -1) * level * 0.5).toFloat())
         }
-        return out
     }
 
-    private fun track(usage: Int, bytes: Int, mode: Int, sampleRate: Int = rate): AudioTrack = AudioTrack.Builder()
+    private fun rest(out: ArrayList<Float>, duration: Double) {
+        repeat((duration * rate).toInt()) { out.add(0f) }
+    }
+
+    private fun track(usage: Int, bytes: Int, mode: Int): AudioTrack = AudioTrack.Builder()
         .setAudioAttributes(
             AudioAttributes.Builder()
                 .setUsage(usage)
@@ -151,7 +120,7 @@ class TimerSound {
         )
         .setAudioFormat(
             AudioFormat.Builder()
-                .setSampleRate(sampleRate)
+                .setSampleRate(rate)
                 .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                 .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                 .build(),
