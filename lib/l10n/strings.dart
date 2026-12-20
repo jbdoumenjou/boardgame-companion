@@ -67,7 +67,41 @@ abstract class Strings {
   String get criticalSuccess;
   String get criticalFail;
   String die(int number, int value, {String? critical, bool kept = false});
+
+  // Scores
+  String get scores;
+  String get partyTitle;
+  String get heroName;
+  String get addHero;
+  String removeHero(String name);
+  String get pastHeroes;
+  String get highestWins;
+  String get lowestWins;
+  String get beginQuest;
+  String get hallTitle;
+  String get undo;
+  String get endQuest;
+  String get newParty;
+  String get leaveQuest;
+  String get cancel;
+  String points(int n);
+  String changed(String name, int amount);
+  String heroLabel(String name, int score, int rank, {required bool leader});
+  String morePoint(String name);
+  String lessPoint(String name);
+  String editScore(String name);
+  String get add;
+  String get subtract;
+  String get victoryTitle;
+  String triumph(List<String> names);
+  String get rematch;
+  String get resumeQuest;
 }
+
+/// "a, b and c", with [and] in the language.
+String _list(List<String> names, String and) => names.length == 1
+    ? names.single
+    : '${names.sublist(0, names.length - 1).join(', ')} $and ${names.last}';
 
 class EnglishStrings extends Strings {
   const EnglishStrings();
@@ -172,6 +206,64 @@ class EnglishStrings extends Strings {
     if (critical != null) critical.toLowerCase(),
     if (kept) 'kept',
   ].join(', ');
+
+  @override
+  String get scores => 'Scores';
+  @override
+  String get partyTitle => 'Summon the party';
+  @override
+  String get heroName => 'Hero name';
+  @override
+  String get addHero => 'Add hero';
+  @override
+  String removeHero(String name) => 'Remove $name';
+  @override
+  String get pastHeroes => 'Heroes of past quests';
+  @override
+  String get highestWins => 'Highest wins';
+  @override
+  String get lowestWins => 'Lowest wins';
+  @override
+  String get beginQuest => 'Begin the quest';
+  @override
+  String get hallTitle => 'Hall of Legends';
+  @override
+  String get undo => 'Undo';
+  @override
+  String get endQuest => 'End the quest';
+  @override
+  String get newParty => 'New party';
+  @override
+  String get leaveQuest => 'Leave this quest? Its scores will be lost.';
+  @override
+  String get cancel => 'Cancel';
+  @override
+  String points(int n) => n.abs() == 1 ? '$n point' : '$n points';
+  @override
+  String changed(String name, int amount) =>
+      '${amount > 0 ? '+' : ''}$amount for $name';
+  @override
+  String heroLabel(String name, int score, int rank, {required bool leader}) =>
+      '$name, ${points(score)}, rank $rank${leader ? ', leading' : ''}';
+  @override
+  String morePoint(String name) => 'One point more for $name';
+  @override
+  String lessPoint(String name) => 'One point less for $name';
+  @override
+  String editScore(String name) => 'Change the score of $name';
+  @override
+  String get add => 'Add';
+  @override
+  String get subtract => 'Subtract';
+  @override
+  String get victoryTitle => 'Victory';
+  @override
+  String triumph(List<String> names) =>
+      '${_list(names, 'and')} ${names.length == 1 ? 'triumphs' : 'triumph'}!';
+  @override
+  String get rematch => 'Rematch';
+  @override
+  String get resumeQuest => 'Resume the quest';
 }
 
 /// French typography puts a no-break space before : ! and ?.
@@ -282,6 +374,67 @@ class FrenchStrings extends Strings {
     if (critical != null) critical.toLowerCase(),
     if (kept) 'gardé',
   ].join(', ');
+
+  @override
+  String get scores => 'Scores';
+  @override
+  String get partyTitle => 'Invoquez la troupe';
+  @override
+  String get heroName => 'Nom du héros';
+  @override
+  String get addHero => 'Ajouter un héros';
+  @override
+  String removeHero(String name) => 'Retirer $name';
+  @override
+  String get pastHeroes => 'Héros des quêtes passées';
+  @override
+  String get highestWins => 'Le plus haut gagne';
+  @override
+  String get lowestWins => 'Le plus bas gagne';
+  @override
+  String get beginQuest => 'Commencer la quête';
+  @override
+  String get hallTitle => 'Salle des légendes';
+  @override
+  String get undo => 'Annuler';
+  @override
+  String get endQuest => 'Terminer la quête';
+  @override
+  String get newParty => 'Nouvelle troupe';
+  @override
+  String get leaveQuest =>
+      'Quitter cette quête\u00A0? Ses scores seront perdus.';
+  @override
+  String get cancel => 'Annuler';
+  // In French, 0 and 1 take the singular.
+  @override
+  String points(int n) => n.abs() <= 1 ? '$n point' : '$n points';
+  @override
+  String changed(String name, int amount) =>
+      '${amount > 0 ? '+' : ''}$amount pour $name';
+  @override
+  String heroLabel(String name, int score, int rank, {required bool leader}) =>
+      '$name, ${points(score)}, rang $rank${leader ? ', en tête' : ''}';
+  @override
+  String morePoint(String name) => 'Un point de plus pour $name';
+  @override
+  String lessPoint(String name) => 'Un point de moins pour $name';
+  @override
+  String editScore(String name) => 'Modifier le score de $name';
+  @override
+  String get add => 'Ajouter';
+  @override
+  String get subtract => 'Retirer';
+  @override
+  String get victoryTitle => 'Victoire';
+  @override
+  String triumph(List<String> names) =>
+      '${_list(names, 'et')} '
+      '${names.length == 1 ? 'triomphe' : 'triomphent'}\u00A0!';
+  @override
+  String get rematch => 'Revanche';
+  @override
+  String get resumeQuest => 'Reprendre la quête';
 }
 
 class _StringsDelegate extends LocalizationsDelegate<Strings> {

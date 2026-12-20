@@ -25,6 +25,19 @@ Helpers for our board game nights. Android only for now; iOS may come later.
   <img src="docs/images/dice.gif" alt="Four twenty-sided dice tumble on a rune mat: two land on a golden 20, one on a red 1. A 20 is kept, the others are rerolled, then the turn is reset" width="300">
 </p>
 
+- **Scores**: keep the score of any game in the Hall of Legends.
+  - **Party:** type each name; every hero gets a cat warrior, among 660.
+    Heroes of past games come back with one tap, with the same cat.
+  - **Score:** + and − for one point; tap a score for any amount.
+  - **Undo:** the bar under the screen, or the ↶ button, takes it back.
+  - **Ranks:** the leader wears the crown. Rows move to their rank a moment
+    after the last tap, never under a finger. Highest or lowest wins.
+  - **Saved:** a game survives the phone closing the app.
+
+<p align="center">
+  <img src="docs/images/scores.png" alt="The Hall of Legends: four cat heroes ranked on a rune mat, the leader crowned in gold, each with minus and plus buttons around their score" width="300">
+</p>
+
 The app speaks English and French. It follows the phone's language; the
 language button on the home screen switches it, and the app remembers the
 choice.

@@ -1,0 +1,322 @@
+import 'package:boardgame_companion/features/score/score_game.dart';
+import 'package:boardgame_companion/features/score/score_page.dart';
+import 'package:boardgame_companion/shared/store.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'helpers.dart';
+
+Future<void> addHero(WidgetTester tester, String name) async {
+  await tester.enterText(find.byType(TextField), name);
+  await tester.testTextInput.receiveAction(TextInputAction.done);
+  await tester.pump();
+}
+
+/// The score page over [store], with a phone-sized screen.
+Future<void> open(WidgetTester tester, Store store, {Locale? locale}) async {
+  tester.view.physicalSize = const Size(1080, 2400);
+  tester.view.devicePixelRatio = 2.6;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    localized(
+      const ScorePage(),
+      store: store,
+      locale: locale ?? const Locale('en'),
+    ),
+  );
+}
+
+/// Starts a quest with [names] from the party screen.
+Future<void> begin(WidgetTester tester, List<String> names) async {
+  for (final name in names) {
+    await addHero(tester, name);
+  }
+  await tester.tap(find.text('Begin the quest'));
+  await tester.pumpAndSettle();
+}
+
+/// The saved game.
+ScoreGame saved(Store store) =>
+    ScoreGame.fromJson(store.read(ScorePage.gameKey)!);
+
+/// Names top to bottom, as shown.
+List<String> shownOrder(WidgetTester tester, List<String> names) {
+  final found = [for (final n in names) (n, tester.getTopLeft(find.text(n)).dy)]
+    ..sort((a, b) => a.$2.compareTo(b.$2));
+  return [for (final f in found) f.$1];
+}
+
+void main() {
+  testWidgets('gathers a party, without blanks or twins', (tester) async {
+    await open(tester, MemoryStore());
+    expect(find.text('Summon the party'), findsOneWidget);
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
+    );
+
+    await addHero(tester, '  Léa ');
+    await addHero(tester, 'léa');
+    await addHero(tester, '   ');
+    await tester.enterText(find.byType(TextField), 'Hugo');
+    await tester.tap(find.byTooltip('Add hero'));
+    await tester.pump();
+    expect(find.text('Léa'), findsOneWidget);
+    expect(find.text('Hugo'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Remove Hugo'));
+    await tester.pump();
+    expect(find.text('Hugo'), findsNothing);
+  });
+
+  testWidgets('a quest: score, undo, rank, end, rematch', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final store = MemoryStore();
+    await open(tester, store);
+    await begin(tester, ['Léa', 'Hugo']);
+    expect(find.text('Hall of Legends'), findsOneWidget);
+    expect(saved(store).players.map((p) => p.name), ['Léa', 'Hugo']);
+    // The heroes are remembered for next time.
+    expect(Heroes.fromJson(store.read(ScorePage.heroesKey)!).names, [
+      'Hugo',
+      'Léa',
+    ]);
+
+    await tester.tap(find.byTooltip('One point more for Hugo'));
+    await tester.tap(find.byTooltip('One point more for Hugo'));
+    await tester.tap(find.byTooltip('One point less for Léa'));
+    await tester.pump();
+    expect(find.text('-1 for Léa'), findsOneWidget);
+    expect(saved(store).players.map((p) => p.score), [-1, 2]);
+    expect(
+      find.bySemanticsLabel('Hugo, 2 points, rank 1, leading'),
+      findsOneWidget,
+    );
+
+    // Rows keep their place while tapping, then move to their rank.
+    expect(shownOrder(tester, ['Léa', 'Hugo']), ['Léa', 'Hugo']);
+    await tester.pump(ScorePage.sortDelay);
+    await tester.pumpAndSettle();
+    expect(shownOrder(tester, ['Léa', 'Hugo']), ['Hugo', 'Léa']);
+
+    // Undo from the bar, then from the app bar.
+    await tester.tap(find.text('Undo'));
+    await tester.pump();
+    expect(saved(store).players.map((p) => p.score), [0, 2]);
+    await tester.tap(find.byTooltip('Undo'));
+    await tester.pump();
+    expect(saved(store).players.map((p) => p.score), [0, 1]);
+
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('End the quest'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hugo triumphs!'), findsOneWidget);
+    expect(saved(store).finished, isTrue);
+
+    await tester.tap(find.text('Resume the quest'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hall of Legends'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('End the quest'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Rematch'));
+    await tester.pumpAndSettle();
+    expect(saved(store).players.map((p) => p.score), [0, 0]);
+    expect(find.text('Hall of Legends'), findsOneWidget);
+    // Nothing to undo in a fresh game.
+    expect(
+      tester
+          .widget<IconButton>(find.widgetWithIcon(IconButton, Icons.undo))
+          .onPressed,
+      isNull,
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('the score pad adds, subtracts, or takes a quick amount', (
+    tester,
+  ) async {
+    final store = MemoryStore();
+    await open(tester, store);
+    await begin(tester, ['Léa']);
+
+    Future<void> pad() async {
+      await tester.tap(find.byTooltip('Change the score of Léa'));
+      await tester.pumpAndSettle();
+    }
+
+    await pad();
+    await tester.tap(find.text('+20'));
+    await tester.pumpAndSettle();
+    expect(saved(store).players.single.score, 20);
+
+    await pad();
+    await tester.enterText(find.byType(TextField), '7');
+    await tester.tap(find.text('Subtract'));
+    await tester.pumpAndSettle();
+    expect(saved(store).players.single.score, 13);
+
+    await pad();
+    await tester.enterText(find.byType(TextField), '4');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(saved(store).players.single.score, 17);
+
+    // Nothing typed, or zero: no change.
+    await pad();
+    await tester.tap(find.text('Add'));
+    await tester.enterText(find.byType(TextField), '0');
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+    expect(saved(store).history.length, 3);
+  });
+
+  testWidgets('heroes of past quests come back with their cat', (tester) async {
+    final store = MemoryStore({
+      ScorePage.heroesKey: (Heroes()..remember('Mamie', 7)).toJson(),
+    });
+    await open(tester, store);
+    expect(find.text('Heroes of past quests'), findsOneWidget);
+    await tester.tap(find.text('Mamie'));
+    await tester.pump();
+    expect(find.text('Heroes of past quests'), findsNothing);
+
+    await tester.tap(find.text('Lowest wins'));
+    await tester.pump();
+    await tester.tap(find.text('Begin the quest'));
+    await tester.pumpAndSettle();
+    expect(saved(store).players.single.cat, 7);
+    expect(saved(store).goal, Goal.lowest);
+  });
+
+  testWidgets('a hero can join mid-quest', (tester) async {
+    final store = MemoryStore();
+    await open(tester, store);
+    await begin(tester, ['Léa']);
+
+    Future<void> join(String? name) async {
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add hero'));
+      await tester.pumpAndSettle();
+      if (name == null) {
+        await tester.tap(find.text('Cancel'));
+      } else {
+        await tester.enterText(find.byType(TextField), name);
+        await tester.tap(find.widgetWithText(FilledButton, 'Add hero'));
+      }
+      await tester.pumpAndSettle();
+    }
+
+    await join(null);
+    await join('LÉA');
+    await join('Tom');
+    expect(saved(store).players.map((p) => p.name), ['Léa', 'Tom']);
+    expect(saved(store).players.map((p) => p.cat).toSet().length, 2);
+    expect(find.text('Tom'), findsOneWidget);
+    // Submitting from the keyboard works too.
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add hero'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Zoé');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(saved(store).players.length, 3);
+  });
+
+  testWidgets('leaving a quest asks first', (tester) async {
+    final store = MemoryStore();
+    await open(tester, store);
+    await begin(tester, ['Léa']);
+
+    Future<void> leave(String answer) async {
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('New party'));
+      await tester.pumpAndSettle();
+      expect(find.text('Leave this quest? Its scores will be lost.'), findsOne);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text(answer),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await leave('Cancel');
+    expect(find.text('Hall of Legends'), findsOneWidget);
+    await leave('New party');
+    expect(find.text('Summon the party'), findsOneWidget);
+    expect(store.read(ScorePage.gameKey), isNull);
+  });
+
+  testWidgets('a quest in progress comes back after the app closes', (
+    tester,
+  ) async {
+    final game = ScoreGame(
+      players: [
+        Player(name: 'Léa', cat: 0),
+        Player(name: 'Hugo', cat: 1),
+      ],
+    )..add(1, 4);
+    await open(tester, MemoryStore({ScorePage.gameKey: game.toJson()}));
+    expect(find.text('Hall of Legends'), findsOneWidget);
+    expect(shownOrder(tester, ['Léa', 'Hugo']), ['Hugo', 'Léa']);
+    expect(find.text('4'), findsOneWidget);
+  });
+
+  testWidgets('an unreadable save starts a new party', (tester) async {
+    await open(tester, MemoryStore({ScorePage.gameKey: '{broken'}));
+    expect(find.text('Summon the party'), findsOneWidget);
+  });
+
+  testWidgets('a storage that cannot write does not stop the game', (
+    tester,
+  ) async {
+    await open(tester, FullStore());
+    await begin(tester, ['Léa']);
+    await tester.tap(find.byTooltip('One point more for Léa'));
+    await tester.pump();
+    // The rank and the score.
+    expect(find.text('1'), findsNWidgets(2));
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('End the quest'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New party'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Summon the party'), findsOneWidget);
+  });
+
+  testWidgets('everyone level: everyone triumphs, in French too', (
+    tester,
+  ) async {
+    final game = ScoreGame(
+      players: [
+        Player(name: 'Léa', cat: 0),
+        Player(name: 'Hugo', cat: 1),
+      ],
+    )..finished = true;
+    await open(
+      tester,
+      MemoryStore({ScorePage.gameKey: game.toJson()}),
+      locale: const Locale('fr'),
+    );
+    expect(find.text('Léa et Hugo triomphent\u00A0!'), findsOneWidget);
+    expect(find.text('Revanche'), findsOneWidget);
+  });
+
+  testWidgets('closing mid-tap leaves no timer behind', (tester) async {
+    await open(tester, MemoryStore());
+    await begin(tester, ['Léa']);
+    await tester.tap(find.byTooltip('One point more for Léa'));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(ScorePage.sortDelay);
+  });
+}

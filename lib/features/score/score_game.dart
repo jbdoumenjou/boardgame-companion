@@ -1,0 +1,153 @@
+import 'dart:convert';
+
+/// Who wins: the highest score, or the lowest (Skyjo, golf…).
+enum Goal { highest, lowest }
+
+/// A player of a game: their name, their cat, their score.
+class Player {
+  Player({required this.name, required this.cat, this.score = 0});
+
+  final String name;
+
+  /// Index for `CatLook.forIndex`: the player's cat warrior.
+  final int cat;
+
+  int score;
+}
+
+/// One change of a score, kept so that it can be undone.
+typedef ScoreChange = ({int player, int amount});
+
+/// A game being scored, independent of any UI.
+class ScoreGame {
+  ScoreGame({required this.players, this.goal = Goal.highest});
+
+  final List<Player> players;
+  final Goal goal;
+  final List<ScoreChange> _history = [];
+  bool finished = false;
+
+  List<ScoreChange> get history => List.unmodifiable(_history);
+
+  /// Adds [amount] (negative to take points away) to a player's score.
+  void add(int player, int amount) {
+    RangeError.checkValidIndex(player, players, 'player');
+    if (amount == 0) return;
+    players[player].score += amount;
+    _history.add((player: player, amount: amount));
+  }
+
+  /// Takes back the last change; null when there is none.
+  ScoreChange? undo() {
+    if (_history.isEmpty) return null;
+    final last = _history.removeLast();
+    players[last.player].score -= last.amount;
+    return last;
+  }
+
+  void addPlayer(String name, int cat) =>
+      players.add(Player(name: name, cat: cat));
+
+  /// Player indexes from first to last place. Ties keep the joining order.
+  List<int> ranking() {
+    final order = [for (var i = 0; i < players.length; i++) i];
+    final sign = goal == Goal.highest ? -1 : 1;
+    // A stable sort: ties stay in joining order.
+    order.sort((a, b) {
+      final byScore = sign * players[a].score.compareTo(players[b].score);
+      return byScore != 0 ? byScore : a.compareTo(b);
+    });
+    return order;
+  }
+
+  /// Players holding the best score; none while everyone is level.
+  Set<int> get leaders {
+    if (players.isEmpty) return {};
+    final scores = players.map((p) => p.score).toSet();
+    if (scores.length == 1) return {};
+    final best = players[ranking().first].score;
+    return {
+      for (var i = 0; i < players.length; i++)
+        if (players[i].score == best) i,
+    };
+  }
+
+  /// The same players and cats, back to zero.
+  ScoreGame rematch() => ScoreGame(
+    players: [for (final p in players) Player(name: p.name, cat: p.cat)],
+    goal: goal,
+  );
+
+  String toJson() => jsonEncode({
+    'goal': goal.name,
+    'finished': finished,
+    'players': [
+      for (final p in players) {'name': p.name, 'cat': p.cat, 'score': p.score},
+    ],
+    'history': [
+      for (final c in _history) [c.player, c.amount],
+    ],
+  });
+
+  static ScoreGame fromJson(String source) {
+    final json = jsonDecode(source) as Map<String, dynamic>;
+    final game = ScoreGame(
+      goal: Goal.values.byName(json['goal'] as String),
+      players: [
+        for (final p in json['players'] as List)
+          Player(
+            name: p['name'] as String,
+            cat: p['cat'] as int,
+            score: p['score'] as int,
+          ),
+      ],
+    )..finished = json['finished'] as bool;
+    for (final c in json['history'] as List) {
+      game._history.add((player: c[0] as int, amount: c[1] as int));
+    }
+    return game;
+  }
+}
+
+/// Players met in past games, most recent first, each keeping their cat.
+class Heroes {
+  Heroes([Map<String, int>? cats]) : _cats = {...?cats};
+
+  static const max = 12;
+
+  final Map<String, int> _cats;
+
+  List<String> get names => _cats.keys.toList();
+
+  int? catOf(String name) => _cats[name];
+
+  /// Puts [name] first, with [cat]; forgets the oldest beyond [max].
+  void remember(String name, int cat) {
+    _cats.remove(name);
+    final rest = Map.of(_cats);
+    _cats
+      ..clear()
+      ..[name] = cat
+      ..addAll(rest);
+    while (_cats.length > max) {
+      _cats.remove(_cats.keys.last);
+    }
+  }
+
+  /// The cat for [name] in a party already holding [taken]: their own if
+  /// free, otherwise the first one nobody holds.
+  int catFor(String name, Set<int> taken) {
+    final own = _cats[name];
+    if (own != null && !taken.contains(own)) return own;
+    var cat = 0;
+    while (taken.contains(cat)) {
+      cat++;
+    }
+    return cat;
+  }
+
+  String toJson() => jsonEncode(_cats);
+
+  static Heroes fromJson(String source) =>
+      Heroes((jsonDecode(source) as Map<String, dynamic>).cast<String, int>());
+}

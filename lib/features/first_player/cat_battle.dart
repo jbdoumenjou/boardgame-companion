@@ -1,7 +1,6 @@
 import 'dart:math';
 
-/// The headgear of a cat warrior; purely cosmetic.
-enum CatHero { knight, wizard, viking, ranger }
+export '../../shared/cat_art.dart' show CatHero;
 
 /// An attack. What the attacker shouts is in `Strings.shout`.
 enum CatPower { fireball, lightning, frost, sword, fish, yarn }
