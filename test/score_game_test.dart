@@ -169,6 +169,18 @@ void main() {
       ]);
     });
 
+    test('points this round count from the last round end', () {
+      final g = game([0, 0])
+        ..add(0, 5)
+        ..endRound()
+        ..add(0, 3)
+        ..add(1, -2)
+        ..add(0, 1);
+      expect([g.roundPoints(0), g.roundPoints(1)], [4, -2]);
+      g.endRound();
+      expect(g.roundPoints(0), 0);
+    });
+
     test('undo reopens the last round', () {
       final g = game([0])
         ..add(0, 4)

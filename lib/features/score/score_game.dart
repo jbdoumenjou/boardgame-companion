@@ -91,6 +91,16 @@ class ScoreGame {
   /// Whether a score changed since the round began.
   bool get roundStarted => _history.isNotEmpty && _history.last != roundEnd;
 
+  /// Points [player] made in the round being played.
+  int roundPoints(int player) {
+    var points = 0;
+    for (final change in _history.reversed) {
+      if (change == roundEnd) break;
+      if (change.player == player) points += change.amount;
+    }
+    return points;
+  }
+
   /// Files the current round; it needs at least one change.
   void endRound() {
     if (roundStarted) _history.add(roundEnd);

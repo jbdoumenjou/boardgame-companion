@@ -93,7 +93,7 @@ void main() {
     expect(find.text('-1 for Léa'), findsOneWidget);
     expect(saved(store).players.map((p) => p.score), [-1, 2]);
     expect(
-      find.bySemanticsLabel('Hugo, 2 points, rank 1, leading'),
+      find.bySemanticsLabel('Hugo, 2 points, rank 1, leading, +2 this round'),
       findsOneWidget,
     );
 
@@ -477,10 +477,14 @@ void main() {
     await tester.tap(find.byTooltip('10 points more for Léa'));
     await tester.tap(find.byTooltip('5 points more for Hugo'));
     await tester.pump();
+    expect(find.text('+10 this round'), findsOneWidget);
+    expect(find.text('+5 this round'), findsOneWidget);
     await tester.tap(endRound);
     await tester.pump();
     expect(find.text('Round 2'), findsOneWidget);
     expect(find.text('Round 1 ended'), findsOneWidget);
+    // A new round starts clean: no points this round yet.
+    expect(find.text('+10 this round'), findsNothing);
     expect(saved(store).round, 2);
 
     // Undo from the bar reopens the round.

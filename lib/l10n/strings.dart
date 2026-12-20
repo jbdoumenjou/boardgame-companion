@@ -86,7 +86,14 @@ abstract class Strings {
   String get cancel;
   String points(int n);
   String changed(String name, int amount);
-  String heroLabel(String name, int score, int rank, {required bool leader});
+  String heroLabel(
+    String name,
+    int score,
+    int rank, {
+    required bool leader,
+    int roundPoints = 0,
+  });
+  String thisRound(int points);
   String morePoint(String name, [int step = 1]);
   String lessPoint(String name, [int step = 1]);
   String editScore(String name);
@@ -257,8 +264,21 @@ class EnglishStrings extends Strings {
   String changed(String name, int amount) =>
       '${amount > 0 ? '+' : ''}$amount for $name';
   @override
-  String heroLabel(String name, int score, int rank, {required bool leader}) =>
-      '$name, ${points(score)}, rank $rank${leader ? ', leading' : ''}';
+  String heroLabel(
+    String name,
+    int score,
+    int rank, {
+    required bool leader,
+    int roundPoints = 0,
+  }) => [
+    name,
+    points(score),
+    'rank $rank',
+    if (leader) 'leading',
+    if (roundPoints != 0) thisRound(roundPoints),
+  ].join(', ');
+  @override
+  String thisRound(int points) => '${points > 0 ? '+' : ''}$points this round';
   @override
   String morePoint(String name, [int step = 1]) =>
       step == 1 ? 'One point more for $name' : '$step points more for $name';
@@ -457,8 +477,22 @@ class FrenchStrings extends Strings {
   String changed(String name, int amount) =>
       '${amount > 0 ? '+' : ''}$amount pour $name';
   @override
-  String heroLabel(String name, int score, int rank, {required bool leader}) =>
-      '$name, ${points(score)}, rang $rank${leader ? ', en tête' : ''}';
+  String heroLabel(
+    String name,
+    int score,
+    int rank, {
+    required bool leader,
+    int roundPoints = 0,
+  }) => [
+    name,
+    points(score),
+    'rang $rank',
+    if (leader) 'en tête',
+    if (roundPoints != 0) thisRound(roundPoints),
+  ].join(', ');
+  @override
+  String thisRound(int points) =>
+      '${points > 0 ? '+' : ''}$points cette manche';
   @override
   String morePoint(String name, [int step = 1]) => step == 1
       ? 'Un point de plus pour $name'

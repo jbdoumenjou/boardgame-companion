@@ -97,6 +97,7 @@ List<String> everyText(Strings s) => [
   s.roundsLimit,
   s.roundOf(3, 10),
   s.lastRound,
+  s.thisRound(15),
 ];
 
 void main() {

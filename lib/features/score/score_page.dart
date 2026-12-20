@@ -589,6 +589,7 @@ class _ScorePageState extends State<ScorePage> {
                                   ? null
                                   : game.progress(player),
                               lowestWins: game.goal == Goal.lowest,
+                              roundPoints: game.roundPoints(player),
                               onAmount: (amount, {merge = false}) =>
                                   _change(player, amount, merge: merge),
                               onHoldEnd: _announce,
@@ -715,6 +716,7 @@ class _HeroCard extends StatelessWidget {
     required this.pop,
     required this.progress,
     required this.lowestWins,
+    required this.roundPoints,
     required this.onAmount,
     required this.onHoldEnd,
     required this.onEdit,
@@ -728,6 +730,9 @@ class _HeroCard extends StatelessWidget {
   /// Way to the goal, from 0 to 1; null without a goal.
   final double? progress;
   final bool lowestWins;
+
+  /// Points made in the round being played.
+  final int roundPoints;
   final void Function(int amount, {bool merge}) onAmount;
   final VoidCallback onHoldEnd;
   final VoidCallback onEdit;
@@ -747,7 +752,13 @@ class _HeroCard extends StatelessWidget {
     );
 
     return Semantics(
-      label: s.heroLabel(player.name, player.score, rank, leader: leader),
+      label: s.heroLabel(
+        player.name,
+        player.score,
+        rank,
+        leader: leader,
+        roundPoints: roundPoints,
+      ),
       container: true,
       child: DecoratedBox(
         decoration: BoxDecoration(
@@ -867,6 +878,10 @@ class _HeroCard extends StatelessWidget {
                       const SizedBox(width: 6),
                       // Says the score can be tapped.
                       const Icon(Icons.edit, size: 16, color: Colors.white54),
+                      if (roundPoints != 0) ...[
+                        const SizedBox(width: 8),
+                        Flexible(child: _RoundPill(s.thisRound(roundPoints))),
+                      ],
                     ],
                   ),
                 ],
@@ -1270,4 +1285,35 @@ class _ScoreSheet extends StatelessWidget {
       ),
     );
   }
+}
+
+/// "+15 this round", small beside the score.
+class _RoundPill extends StatelessWidget {
+  const _RoundPill(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    alignment: Alignment.centerLeft,
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        color: arcaneGold.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: arcaneGold.withValues(alpha: 0.5)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        child: Text(
+          text,
+          style: const TextStyle(
+            color: Color(0xFFFFE9A8),
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    ),
+  );
 }
