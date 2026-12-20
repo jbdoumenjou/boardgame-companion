@@ -285,4 +285,29 @@ void main() {
     expect(only.flagsCollection.isButton, isFalse);
     semantics.dispose();
   });
+
+  group('changing the dice during a roll stops it', () {
+    for (final (name, change) in [
+      ('more dice', (WidgetTester t) => t.tap(find.byTooltip('More dice'))),
+      ('other sides', (WidgetTester t) => t.tap(find.text('d20'))),
+    ]) {
+      testWidgets(name, (tester) async {
+        await openDice(tester);
+        await tester.tap(find.byIcon(Icons.casino));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+
+        await change(tester);
+        await tester.pump();
+        // Past the end of the stopped roll: nothing comes back, nothing throws.
+        await tester.pump(const Duration(seconds: 2));
+        expect(tester.takeException(), isNull);
+        expect(find.text('Choose your dice, then tap Roll'), findsOneWidget);
+        expect(find.text('Roll'), findsOneWidget);
+
+        await roll(tester);
+        expect(find.text('Roll 1'), findsOneWidget);
+      });
+    }
+  });
 }

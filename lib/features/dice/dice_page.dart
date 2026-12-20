@@ -73,16 +73,21 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
     _shake.forward(from: 0);
   }
 
-  void _setCount(int count) => setState(() => _cup.count = count);
+  void _setCount(int count) => _clearTable(() => _cup.count = count);
 
-  void _setSides(int sides) => setState(() => _cup.sides = sides);
+  void _setSides(int sides) => _clearTable(() => _cup.sides = sides);
+
+  void _reset() => _clearTable(_cup.reset);
 
   void _toggleHold(int index) => setState(() => _cup.toggleHold(index));
 
-  void _reset() => setState(() {
+  /// Empties the table. A roll still tumbling is stopped first: when it
+  /// ended, it would look for dice that are gone.
+  void _clearTable(void Function() clear) => setState(() {
     _shake.stop();
     _impact.reset();
-    _cup.reset();
+    _rolled = {};
+    clear();
   });
 
   String get _rollLabel {
