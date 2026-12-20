@@ -1,17 +1,21 @@
 # Same checks as the CI. Run `make ci` before pushing.
+# Document a target with `## <description>` on its line to list it in `make help`.
 
-.PHONY: ci format analyze test
+.PHONY: help ci format analyze test
+.DEFAULT_GOAL := help
 
-ci: format analyze test
+help: ## List the available commands
+	@awk -F':.*## ' '/^[a-z-]+:.*## /{printf "  %-10s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
-format:
+ci: format analyze test ## Run every check, as the CI does
+
+format: ## Check the code formatting
 	dart format --output=none --set-exit-if-changed lib test
 
-analyze:
+analyze: ## Run the analyzer (no finding allowed)
 	flutter analyze
 
-# Prints line coverage per file and in total.
-test:
+test: ## Run the tests and print line coverage
 	flutter test --coverage
 	@awk -F'[:,]' '/^SF:/{f=$$2} /^LF:/{lf[f]=$$2; tf+=$$2} /^LH:/{lh[f]=$$2; th+=$$2} \
 	  END{for (k in lf) printf "%5.1f%%  %s\n", 100*lh[k]/lf[k], k; printf "%5.1f%%  total\n", 100*th/tf}' \

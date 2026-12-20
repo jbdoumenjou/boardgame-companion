@@ -11,6 +11,7 @@ Requires the [Flutter SDK](https://docs.flutter.dev/get-started/install).
 
 ```sh
 flutter run   # on a connected phone or emulator
+make help     # list the available commands
 make ci       # formatting, analyzer, tests with coverage
 ```
 
