@@ -92,9 +92,10 @@ class _ScorePageState extends State<ScorePage> {
   // Party
 
   void _addToParty(String raw) {
-    final name = raw.trim();
-    if (name.isEmpty ||
-        _party.any((p) => p.name.toLowerCase() == name.toLowerCase())) {
+    // A known hero comes back under their own name: "lea" is Léa.
+    final name = _heroes.known(raw) ?? raw.trim();
+    if (name.isEmpty || _party.any((p) => Heroes.same(p.name, name))) {
+      _name.clear();
       return;
     }
     final taken = {for (final p in _party) p.cat};
@@ -212,15 +213,14 @@ class _ScorePageState extends State<ScorePage> {
         _NameDialog(
           heroes: _heroes,
           taken: {for (final p in _game!.players) p.name},
+          takenCats: {for (final p in _game!.players) p.cat},
         ),
       ),
     );
     final game = _game!;
-    final trimmed = name?.trim() ?? '';
+    final trimmed = name == null ? '' : _heroes.known(name) ?? name.trim();
     if (trimmed.isEmpty ||
-        game.players.any(
-          (p) => p.name.toLowerCase() == trimmed.toLowerCase(),
-        )) {
+        game.players.any((p) => Heroes.same(p.name, trimmed))) {
       return;
     }
     final cat = _heroes.catFor(trimmed, {for (final p in game.players) p.cat});
@@ -388,6 +388,7 @@ class _ScorePageState extends State<ScorePage> {
               focusNode: _nameFocus,
               heroes: _heroes,
               taken: {for (final p in _party) p.name},
+              takenCats: {for (final p in _party) p.cat},
               onName: _addToParty,
               decoration: InputDecoration(
                 labelText: s.heroName,
@@ -1193,10 +1194,15 @@ Widget _themed(BuildContext context, Widget child) =>
 
 /// Asks the name of a hero joining mid-quest; pops it, or null.
 class _NameDialog extends StatefulWidget {
-  const _NameDialog({required this.heroes, required this.taken});
+  const _NameDialog({
+    required this.heroes,
+    required this.taken,
+    required this.takenCats,
+  });
 
   final Heroes heroes;
   final Set<String> taken;
+  final Set<int> takenCats;
 
   @override
   State<_NameDialog> createState() => _NameDialogState();
@@ -1224,6 +1230,7 @@ class _NameDialogState extends State<_NameDialog> {
         autofocus: true,
         heroes: widget.heroes,
         taken: widget.taken,
+        takenCats: widget.takenCats,
         onName: (name) => Navigator.pop(context, name),
         decoration: InputDecoration(labelText: s.heroName),
       ),
@@ -1375,15 +1382,19 @@ class _RoundPill extends StatelessWidget {
   );
 }
 
-/// A hero's name, suggesting remembered heroes as it is typed: "gr"
-/// offers Grand-mère, with her cat. Picking one, or submitting the text,
-/// calls [onName].
+/// A choice under the name field: a remembered hero, or a new one.
+typedef _HeroChoice = ({String name, bool isNew});
+
+/// A hero's name, in one field to pick a remembered hero or make a new
+/// one: "le" suggests Léa and Léon with their cats, then "+ New hero: le".
+/// Picking one, or submitting the text, calls [onName].
 class _HeroNameField extends StatelessWidget {
   const _HeroNameField({
     required this.controller,
     required this.focusNode,
     required this.heroes,
     required this.taken,
+    required this.takenCats,
     required this.onName,
     required this.decoration,
     this.autofocus = false,
@@ -1395,17 +1406,35 @@ class _HeroNameField extends StatelessWidget {
 
   /// Names already in the party, not suggested again.
   final Set<String> taken;
+
+  /// Their cats, so that a new hero's preview shows the cat they will get.
+  final Set<int> takenCats;
   final ValueChanged<String> onName;
   final InputDecoration decoration;
   final bool autofocus;
 
+  List<_HeroChoice> _choices(String text) {
+    final typed = text.trim();
+    if (typed.isEmpty) return [];
+    return [
+      for (final name in heroes.suggest(typed, exclude: taken))
+        (name: name, isNew: false),
+      // Only when the text names nobody known or already in the party.
+      if (heroes.known(typed) == null &&
+          !taken.any((name) => Heroes.same(name, typed)))
+        (name: typed, isNew: true),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
-    return RawAutocomplete<String>(
+    final s = Strings.of(context);
+    return RawAutocomplete<_HeroChoice>(
       textEditingController: controller,
       focusNode: focusNode,
-      optionsBuilder: (value) => heroes.suggest(value.text, exclude: taken),
-      onSelected: onName,
+      optionsBuilder: (value) => _choices(value.text),
+      displayStringForOption: (choice) => choice.name,
+      onSelected: (choice) => onName(choice.name),
       fieldViewBuilder: (context, controller, focusNode, _) => TextField(
         controller: controller,
         focusNode: focusNode,
@@ -1413,7 +1442,7 @@ class _HeroNameField extends StatelessWidget {
         textCapitalization: TextCapitalization.words,
         textInputAction: TextInputAction.done,
         decoration: decoration,
-        // Done adds what was typed, not the first suggestion.
+        // Done adds what was typed: a known hero if it names one.
         onSubmitted: onName,
       ),
       optionsViewBuilder: (context, onSelected, options) => Align(
@@ -1423,19 +1452,42 @@ class _HeroNameField extends StatelessWidget {
           elevation: 8,
           borderRadius: BorderRadius.circular(12),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 280, maxWidth: 360),
+            constraints: const BoxConstraints(maxHeight: 320, maxWidth: 360),
             child: ListView(
               padding: EdgeInsets.zero,
               shrinkWrap: true,
               children: [
-                for (final name in options)
+                for (final choice in options)
                   ListTile(
                     leading: CatAvatar(
-                      look: CatLook.forIndex(heroes.catOf(name)!),
+                      look: CatLook.forIndex(
+                        choice.isNew
+                            ? heroes.catFor(choice.name, takenCats)
+                            : heroes.catOf(choice.name)!,
+                      ),
                       size: 36,
                     ),
-                    title: Text(name),
-                    onTap: () => onSelected(name),
+                    title: choice.isNew
+                        ? Text.rich(
+                            TextSpan(
+                              children: [
+                                const WidgetSpan(
+                                  alignment: PlaceholderAlignment.middle,
+                                  child: Icon(
+                                    Icons.add,
+                                    size: 18,
+                                    color: arcaneGold,
+                                  ),
+                                ),
+                                TextSpan(
+                                  text: ' ${s.newHero(choice.name)}',
+                                  style: const TextStyle(color: arcaneGold),
+                                ),
+                              ],
+                            ),
+                          )
+                        : Text(choice.name),
+                    onTap: () => onSelected(choice),
                   ),
               ],
             ),

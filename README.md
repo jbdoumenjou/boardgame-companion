@@ -29,8 +29,8 @@ Helpers for our board game nights. Android only for now; iOS may come later.
 
 - **Scores**: keep the score of any game in the Hall of Legends.
   - **Party:** type each name; every hero gets a cat warrior, among 660.
-    Heroes of past games are suggested as you type ("lea" finds Léa), and
-    come back with the same cat.
+    One field finds or makes a hero: past heroes are suggested as you
+    type ("lea" finds Léa, with the same cat), then "+ New hero".
   - **Score:** −10 −5 −1 +1 +5 +10 under each hero; hold one to repeat.
     Tap a score for any amount.
   - **Undo:** the bar under the screen, or the ↶ button, takes it back.

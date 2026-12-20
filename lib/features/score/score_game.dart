@@ -254,6 +254,19 @@ class Heroes {
     ].take(suggestions).toList();
   }
 
+  /// The remembered hero [typed] names, ignoring case and accents: "lea"
+  /// is Léa. Null for a new hero.
+  String? known(String typed) {
+    final q = fold(typed.trim());
+    for (final name in _cats.keys) {
+      if (fold(name) == q) return name;
+    }
+    return null;
+  }
+
+  /// Whether [a] and [b] name the same hero: "Léa" and "lea" do.
+  static bool same(String a, String b) => fold(a.trim()) == fold(b.trim());
+
   /// Lower case without accents: "Léa" and "lea" match.
   static String fold(String text) =>
       text.toLowerCase().split('').map((char) => _plain[char] ?? char).join();

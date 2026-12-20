@@ -99,6 +99,7 @@ List<String> everyText(Strings s) => [
   s.lastRound,
   s.thisRound(15),
   s.clearRound('Léa'),
+  s.newHero('Léa'),
 ];
 
 void main() {

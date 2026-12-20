@@ -593,13 +593,43 @@ void main() {
     expect(find.widgetWithText(ListTile, 'Grand-mère'), findsOneWidget);
     expect(find.byTooltip('Remove Grand-mère'), findsOneWidget);
 
-    // Done adds what was typed, even when a name is suggested.
+    // Known heroes first, then the choice to make a new one.
     await tester.enterText(heroField, 'Le');
     await tester.pump();
     expect(find.widgetWithText(ListTile, 'Léa'), findsOneWidget);
+    expect(
+      find.textContaining('New hero: Le', findRichText: true),
+      findsOneWidget,
+    );
+    // Done adds what was typed, even when a name is suggested.
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
     expect(find.byTooltip('Remove Le'), findsOneWidget);
+
+    // A known name, whatever its case and accents, is that hero, never a
+    // new twin.
+    await tester.enterText(heroField, 'LEA');
+    await tester.pump();
+    expect(find.textContaining('New hero', findRichText: true), findsNothing);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(find.byTooltip('Remove Léa'), findsOneWidget);
+    expect(find.byTooltip('Remove LEA'), findsNothing);
+    // Already in the party: nothing to add, and the field is cleared.
+    await tester.enterText(heroField, 'léa');
+    await tester.pump();
+    expect(find.textContaining('New hero', findRichText: true), findsNothing);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(find.byTooltip('Remove Léa'), findsOneWidget);
+    await tester.tap(find.byTooltip('Remove Léa'));
+    await tester.pump();
+
+    await tester.enterText(heroField, 'Tom');
+    await tester.pump();
+    await tester.tap(find.textContaining('New hero: Tom', findRichText: true));
+    await tester.pump();
+    expect(find.byTooltip('Remove Tom'), findsOneWidget);
 
     await tester.ensureVisible(find.text('Begin the quest'));
     await tester.tap(find.text('Begin the quest'));

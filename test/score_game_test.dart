@@ -276,6 +276,14 @@ void main() {
       expect(Heroes.fold('Œdipe Æsir Çà'), 'oedipe aesir ca');
     });
 
+    test('knows a hero whatever the case and accents', () {
+      final heroes = Heroes()..remember('Léa', 3);
+      expect(heroes.known(' LEA '), 'Léa');
+      expect(heroes.known('Léon'), isNull);
+      expect(Heroes.same('Zoé ', 'zoe'), isTrue);
+      expect(Heroes.same('Zoé', 'Zia'), isFalse);
+    });
+
     test('suggests a few names at most', () {
       final heroes = Heroes();
       for (var i = 0; i < 10; i++) {
