@@ -30,5 +30,15 @@ jobs:
         run: |
           git clone --depth 1 -b "${FLUTTER_VERSION}" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      # Reuse the Dart packages and the Gradle downloads (Gradle, Android and
+      # Kotlin plugins) between runs. A new key when they may change.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.pub-cache
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ci-${{ runner.os }}-flutter-${{ env.FLUTTER_VERSION }}-${{ hashFiles('pubspec.lock', 'android/**/*.kts', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: ci-${{ runner.os }}-flutter-${{ env.FLUTTER_VERSION }}-
       - run: flutter pub get
       - run: make ci
