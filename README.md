@@ -30,14 +30,18 @@ Helpers for our board game nights. Android only for now; iOS may come later.
 - **Scores**: keep the score of any game in the Hall of Legends.
   - **Party:** type each name; every hero gets a cat warrior, among 660.
     Heroes of past games come back with one tap, with the same cat.
-  - **Score:** + and − for one point; tap a score for any amount.
+  - **Score:** −10 −5 −1 +1 +5 +10 under each hero; hold one to repeat.
+    Tap a score for any amount.
   - **Undo:** the bar under the screen, or the ↶ button, takes it back.
   - **Ranks:** the leader wears the crown. Rows move to their rank a moment
     after the last tap, never under a finger. Highest or lowest wins.
-  - **Saved:** a game survives the phone closing the app.
+  - **Goal:** optional. Reaching it ends the game; when the lowest wins,
+    it is the limit (Skyjo at 100).
+  - **Large text** and **saved** games: a game survives the phone closing
+    the app.
 
 <p align="center">
-  <img src="docs/images/scores.png" alt="The Hall of Legends: four cat heroes ranked on a rune mat, the leader crowned in gold, each with minus and plus buttons around their score" width="300">
+  <img src="docs/images/scores.png" alt="The Hall of Legends: four cat heroes ranked on a rune mat, the leader crowned in gold, each with a score, a bar toward the goal, and buttons from −10 to +10" width="300">
 </p>
 
 The app speaks English and French. It follows the phone's language; the
