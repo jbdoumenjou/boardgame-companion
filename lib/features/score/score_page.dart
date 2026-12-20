@@ -21,6 +21,9 @@ class ScorePage extends StatefulWidget {
   static const heroesKey = 'score_heroes';
   static const keys = {gameKey, heroesKey};
 
+  /// Points per tap offered when the party gathers.
+  static const steps = [1, 5, 10];
+
   /// Rows wait this long after the last change before moving to their new
   /// rank, so a row never jumps away from under a finger.
   static const sortDelay = Duration(milliseconds: 1500);
@@ -37,7 +40,9 @@ class _ScorePageState extends State<ScorePage> {
   // Gathering the party.
   final _party = <Player>[];
   var _goal = Goal.highest;
+  var _step = 1;
   final _name = TextEditingController();
+  final _target = TextEditingController();
 
   // The Hall: rows in their shown order, and the last change of each.
   late List<int> _order = _game?.ranking() ?? [];
@@ -65,6 +70,7 @@ class _ScorePageState extends State<ScorePage> {
   void dispose() {
     _sortTimer?.cancel();
     _name.dispose();
+    _target.dispose();
     super.dispose();
   }
 
@@ -97,7 +103,15 @@ class _ScorePageState extends State<ScorePage> {
       _heroes.remember(p.name, p.cat);
     }
     unawaited(_store.tryWrite(ScorePage.heroesKey, _heroes.toJson()));
-    _start(ScoreGame(players: List.of(_party), goal: _goal));
+    final target = int.tryParse(_target.text);
+    _start(
+      ScoreGame(
+        players: List.of(_party),
+        goal: _goal,
+        step: _step,
+        target: target == null || target <= 0 ? null : target,
+      ),
+    );
     _party.clear();
   }
 
@@ -113,23 +127,45 @@ class _ScorePageState extends State<ScorePage> {
 
   // Hall
 
-  void _change(int player, int amount) {
+  /// Changes a score by [amount]. A held button repeats with [merge], so
+  /// that the whole hold is a single change, shown and undone as one.
+  void _change(int player, int amount, {bool merge = false}) {
     final game = _game!;
+    final wasReached = game.reached;
     setState(() {
-      game.add(player, amount);
-      _pops[player] = (amount: amount, id: _popId++);
+      game.add(player, amount, merge: merge);
+      final total = merge && game.history.isNotEmpty
+          ? game.history.last.amount
+          : amount;
+      _pops[player] = (amount: total, id: _popId++);
+      // Reaching the goal ends the quest; the victory screen can undo it.
+      if (!wasReached && game.reached) game.finished = true;
     });
     HapticFeedback.selectionClick();
     _sortSoon();
     _save();
+    if (game.finished) {
+      ScaffoldMessenger.of(context).removeCurrentSnackBar();
+    } else if (!merge) {
+      // A hold shows its total when released.
+      _announce();
+    }
+  }
+
+  /// Shows the last change in a bar that can undo it.
+  void _announce() {
+    final game = _game!;
+    if (game.finished || game.history.isEmpty) return;
+    final last = game.history.last;
     final s = Strings.of(context);
+    // Replaced at once, so bars never queue up.
     ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
+      ..removeCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
           backgroundColor: const Color(0xFF2A1B3D),
           content: Text(
-            s.changed(game.players[player].name, amount),
+            s.changed(game.players[last.player].name, last.amount),
             style: const TextStyle(color: Colors.white, fontFamily: 'serif'),
           ),
           duration: const Duration(seconds: 3),
@@ -320,9 +356,33 @@ class _ScorePageState extends State<ScorePage> {
               selected: {_goal},
               onSelectionChanged: (goal) => setState(() => _goal = goal.single),
             ),
+            const SizedBox(height: 20),
+            Text(s.pointsPerTap, style: textTheme.titleSmall),
+            const SizedBox(height: 8),
+            SegmentedButton<int>(
+              segments: [
+                for (final step in ScorePage.steps)
+                  ButtonSegment(value: step, label: Text('$step')),
+              ],
+              selected: {_step},
+              onSelectionChanged: (step) => setState(() => _step = step.single),
+            ),
+            const SizedBox(height: 20),
+            TextField(
+              controller: _target,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: InputDecoration(
+                labelText: s.endsAt,
+                hintText: s.noLimit,
+                prefixIcon: const Icon(Icons.flag),
+                border: const OutlineInputBorder(),
+              ),
+            ),
             const SizedBox(height: 24),
-            SizedBox(
-              height: 56,
+            ConstrainedBox(
+              // Grows with large text instead of cutting it.
+              constraints: const BoxConstraints(minHeight: 56),
               child: FilledButton.icon(
                 icon: const Icon(Icons.auto_awesome),
                 label: Text(
@@ -344,7 +404,12 @@ class _ScorePageState extends State<ScorePage> {
 
   Widget _hallView(BuildContext context, ScoreGame game) {
     final s = Strings.of(context);
-    const rowHeight = 88.0;
+    // Rows grow with the phone's text size, and with a goal's bar.
+    final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
+    final bar = game.target == null ? 0.0 : 12.0;
+    final rowHeight = textScale >= _HeroCard.largeText
+        ? 56 + 64 * textScale + bar
+        : 88 + bar + (max(textScale, 1) - 1) * 52;
     final leaders = game.leaders;
     final ranking = game.ranking();
     // Rank with ties: one more than the players strictly ahead.
@@ -389,31 +454,62 @@ class _ScorePageState extends State<ScorePage> {
             painter: ArcaneTrayPainter(spin: 0.2, glow: 0),
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(16, 20, 16, 20),
-              child: SizedBox(
-                height: _order.length * rowHeight,
-                child: Stack(
-                  children: [
-                    for (final (position, player) in _order.indexed)
-                      AnimatedPositioned(
-                        key: ValueKey(player),
-                        duration: const Duration(milliseconds: 450),
-                        curve: Curves.easeInOutCubic,
-                        top: position * rowHeight,
-                        left: 0,
-                        right: 0,
-                        height: rowHeight - 8,
-                        child: _HeroCard(
-                          player: game.players[player],
-                          rank: rankOf(player),
-                          leader: leaders.contains(player),
-                          pop: _pops[player],
-                          onMore: () => _change(player, 1),
-                          onLess: () => _change(player, -1),
-                          onEdit: () => _editScore(player),
-                        ),
+              child: Column(
+                children: [
+                  if (game.history.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.touch_app, color: arcaneGold),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              s.anyAmountHint,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(color: Colors.white70),
+                            ),
+                          ),
+                        ],
                       ),
-                  ],
-                ),
+                    ),
+                  SizedBox(
+                    height: _order.length * rowHeight,
+                    child: Stack(
+                      children: [
+                        for (final (position, player) in _order.indexed)
+                          AnimatedPositioned(
+                            key: ValueKey(player),
+                            duration: const Duration(milliseconds: 450),
+                            curve: Curves.easeInOutCubic,
+                            top: position * rowHeight,
+                            left: 0,
+                            right: 0,
+                            height: rowHeight - 8,
+                            child: _HeroCard(
+                              player: game.players[player],
+                              rank: rankOf(player),
+                              leader: leaders.contains(player),
+                              pop: _pops[player],
+                              step: game.step,
+                              progress: game.target == null
+                                  ? null
+                                  : game.progress(player),
+                              lowestWins: game.goal == Goal.lowest,
+                              onStep: (sign, {merge = false}) => _change(
+                                player,
+                                sign * game.step,
+                                merge: merge,
+                              ),
+                              onHoldEnd: _announce,
+                              onEdit: () => _editScore(player),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -492,6 +588,15 @@ class _ScorePageState extends State<ScorePage> {
               label: Text(s.newParty),
               onPressed: () => _start(null),
             ),
+            if (game.history.isNotEmpty)
+              TextButton.icon(
+                icon: const Icon(Icons.undo),
+                label: Text(s.undoLast),
+                onPressed: () {
+                  _undo();
+                  _finish(false);
+                },
+              ),
             TextButton(
               onPressed: () => _finish(false),
               child: Text(s.resumeQuest),
@@ -510,8 +615,11 @@ class _HeroCard extends StatelessWidget {
     required this.rank,
     required this.leader,
     required this.pop,
-    required this.onMore,
-    required this.onLess,
+    required this.step,
+    required this.progress,
+    required this.lowestWins,
+    required this.onStep,
+    required this.onHoldEnd,
     required this.onEdit,
   });
 
@@ -519,14 +627,127 @@ class _HeroCard extends StatelessWidget {
   final int rank;
   final bool leader;
   final ({int amount, int id})? pop;
-  final VoidCallback onMore;
-  final VoidCallback onLess;
+  final int step;
+
+  /// Way to the goal, from 0 to 1; null without a goal.
+  final double? progress;
+  final bool lowestWins;
+  final void Function(int sign, {bool merge}) onStep;
+  final VoidCallback onHoldEnd;
   final VoidCallback onEdit;
+
+  /// Text scale from which a card takes two lines.
+  static const largeText = 1.3;
 
   @override
   Widget build(BuildContext context) {
     final s = Strings.of(context);
     final textTheme = Theme.of(context).textTheme;
+    final progress = this.progress;
+    // Large text: name on top, buttons below, so neither gets squeezed.
+    final large =
+        MediaQuery.textScalerOf(context).scale(16) / 16 >= _HeroCard.largeText;
+    final info = <Widget>[
+      SizedBox(
+        width: 28,
+        // The card's label already says the rank, name and score.
+        child: ExcludeSemantics(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              '$rank',
+              style: textTheme.titleMedium?.copyWith(color: arcaneGold),
+            ),
+          ),
+        ),
+      ),
+      CatAvatar(look: CatLook.forIndex(player.cat), size: 56, crowned: leader),
+      const SizedBox(width: 6),
+      Expanded(
+        child: ExcludeSemantics(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                player.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: textTheme.titleMedium,
+              ),
+              if (progress != null) ...[
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(3),
+                  child: LinearProgressIndicator(
+                    value: progress,
+                    minHeight: 6,
+                    backgroundColor: Colors.white12,
+                    // Toward a win in gold; toward the limit that
+                    // ends a lowest-wins game in red.
+                    color: lowestWins ? const Color(0xFFE57373) : arcaneGold,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    ];
+    final controls = <Widget>[
+      _StepButton(
+        sign: -1,
+        step: step,
+        tooltip: s.lessPoint(player.name, step),
+        onStep: onStep,
+        onHoldEnd: onHoldEnd,
+      ),
+      Tooltip(
+        message: s.editScore(player.name),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onEdit,
+          child: Container(
+            width: 72,
+            margin: const EdgeInsets.symmetric(horizontal: 4),
+            child: Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.center,
+              children: [
+                ExcludeSemantics(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '${player.score}',
+                          style: textTheme.headlineMedium?.copyWith(
+                            fontWeight: FontWeight.w900,
+                            color: leader ? const Color(0xFFFFE9A8) : null,
+                          ),
+                        ),
+                      ),
+                      // Says the score can be tapped.
+                      const Icon(Icons.edit, size: 14, color: Colors.white54),
+                    ],
+                  ),
+                ),
+                if (pop case final pop?) _ScorePop(pop: pop),
+              ],
+            ),
+          ),
+        ),
+      ),
+      _StepButton(
+        sign: 1,
+        step: step,
+        tooltip: s.morePoint(player.name, step),
+        onStep: onStep,
+        onHoldEnd: onHoldEnd,
+      ),
+      const SizedBox(width: 6),
+    ];
     return Semantics(
       label: s.heroLabel(player.name, player.score, rank, leader: leader),
       container: true,
@@ -547,75 +768,118 @@ class _HeroCard extends StatelessWidget {
                 ]
               : null,
         ),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 30,
-              // The card's label already says the rank, name and score.
-              child: ExcludeSemantics(
-                child: Text(
-                  '$rank',
-                  textAlign: TextAlign.center,
-                  style: textTheme.titleMedium?.copyWith(color: arcaneGold),
+        child: large
+            ? Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    Row(children: info),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: controls,
+                    ),
+                  ],
                 ),
+              )
+            : Row(children: [...info, ...controls]),
+      ),
+    );
+  }
+}
+
+/// + or −, showing its step when it is not one. Held down, it repeats,
+/// faster and faster, as a single change.
+class _StepButton extends StatefulWidget {
+  const _StepButton({
+    required this.sign,
+    required this.step,
+    required this.tooltip,
+    required this.onStep,
+    required this.onHoldEnd,
+  });
+
+  final int sign;
+  final int step;
+  final String tooltip;
+  final void Function(int sign, {bool merge}) onStep;
+  final VoidCallback onHoldEnd;
+
+  /// Delay between repeats: from [firstRepeat] down to [fastestRepeat].
+  static const firstRepeat = Duration(milliseconds: 400);
+  static const fastestRepeat = Duration(milliseconds: 80);
+
+  @override
+  State<_StepButton> createState() => _StepButtonState();
+}
+
+class _StepButtonState extends State<_StepButton> {
+  Timer? _repeat;
+
+  void _start() {
+    // The long press itself counts as the first step of the change.
+    widget.onStep(widget.sign);
+    _next(_StepButton.firstRepeat);
+  }
+
+  void _next(Duration delay) {
+    _repeat = Timer(delay, () {
+      widget.onStep(widget.sign, merge: true);
+      final faster = delay * 0.75;
+      _next(
+        faster < _StepButton.fastestRepeat ? _StepButton.fastestRepeat : faster,
+      );
+    });
+  }
+
+  void _stop() {
+    if (_repeat == null) return;
+    _repeat!.cancel();
+    _repeat = null;
+    widget.onHoldEnd();
+  }
+
+  @override
+  void dispose() {
+    _repeat?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final more = widget.sign > 0;
+    final Widget face = widget.step == 1
+        ? Icon(more ? Icons.add : Icons.remove)
+        : Text(
+            '${more ? '+' : '−'}${widget.step}',
+            // Short and bold: capped so that it stays inside its circle.
+            textScaler: MediaQuery.textScalerOf(context)
+                .clamp(maxScaleFactor: 1.2),
+            style: const TextStyle(fontWeight: FontWeight.w900),
+          );
+    final style = IconButton.styleFrom(
+      minimumSize: const Size.square(48),
+      padding: EdgeInsets.zero,
+    );
+    // The tooltip names the button for screen readers, but must not take
+    // the long press, which repeats.
+    return Tooltip(
+      message: widget.tooltip,
+      triggerMode: TooltipTriggerMode.manual,
+      child: GestureDetector(
+        onLongPressStart: (_) => _start(),
+        onLongPressEnd: (_) => _stop(),
+        child: more
+            ? IconButton.filled(
+                style: style,
+                icon: face,
+                onPressed: () => widget.onStep(widget.sign),
+              )
+            : IconButton.filledTonal(
+                style: style,
+                icon: face,
+                onPressed: () => widget.onStep(widget.sign),
               ),
-            ),
-            CatAvatar(
-              look: CatLook.forIndex(player.cat),
-              size: 60,
-              crowned: leader,
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: ExcludeSemantics(
-                child: Text(
-                  player.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.titleMedium,
-                ),
-              ),
-            ),
-            IconButton.filledTonal(
-              icon: const Icon(Icons.remove),
-              tooltip: s.lessPoint(player.name),
-              onPressed: onLess,
-            ),
-            Tooltip(
-              message: s.editScore(player.name),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(12),
-                onTap: onEdit,
-                child: SizedBox(
-                  width: 72,
-                  height: 64,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    alignment: Alignment.center,
-                    children: [
-                      ExcludeSemantics(
-                        child: Text(
-                          '${player.score}',
-                          style: textTheme.headlineMedium?.copyWith(
-                            fontWeight: FontWeight.w900,
-                            color: leader ? const Color(0xFFFFE9A8) : null,
-                          ),
-                        ),
-                      ),
-                      if (pop case final pop?) _ScorePop(pop: pop),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            IconButton.filled(
-              icon: const Icon(Icons.add),
-              tooltip: s.morePoint(player.name),
-              onPressed: onMore,
-            ),
-            const SizedBox(width: 6),
-          ],
-        ),
       ),
     );
   }

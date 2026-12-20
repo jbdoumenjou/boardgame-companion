@@ -20,22 +20,51 @@ typedef ScoreChange = ({int player, int amount});
 
 /// A game being scored, independent of any UI.
 class ScoreGame {
-  ScoreGame({required this.players, this.goal = Goal.highest});
+  ScoreGame({
+    required this.players,
+    this.goal = Goal.highest,
+    this.step = 1,
+    this.target,
+  }) : assert(step > 0),
+       assert(target == null || target > 0);
 
   final List<Player> players;
   final Goal goal;
+
+  /// Points one tap on + or − adds or takes.
+  final int step;
+
+  /// Score that ends the game when a player reaches it; null for none.
+  /// When the lowest wins, it is the limit that ends the game (Skyjo).
+  final int? target;
   final List<ScoreChange> _history = [];
   bool finished = false;
 
   List<ScoreChange> get history => List.unmodifiable(_history);
 
   /// Adds [amount] (negative to take points away) to a player's score.
-  void add(int player, int amount) {
+  /// With [merge], it joins the last change when that was the same
+  /// player's, so a held button is undone in one go.
+  void add(int player, int amount, {bool merge = false}) {
     RangeError.checkValidIndex(player, players, 'player');
     if (amount == 0) return;
     players[player].score += amount;
-    _history.add((player: player, amount: amount));
+    if (merge && _history.isNotEmpty && _history.last.player == player) {
+      final last = _history.removeLast();
+      final total = last.amount + amount;
+      if (total != 0) _history.add((player: player, amount: total));
+    } else {
+      _history.add((player: player, amount: amount));
+    }
   }
+
+  /// Whether a player has reached the [target].
+  bool get reached => target != null && players.any((p) => p.score >= target!);
+
+  /// How far [player] has gone toward the [target], from 0 to 1.
+  double progress(int player) => target == null
+      ? 0
+      : (players[player].score / target!).clamp(0, 1).toDouble();
 
   /// Takes back the last change; null when there is none.
   ScoreChange? undo() {
@@ -76,10 +105,14 @@ class ScoreGame {
   ScoreGame rematch() => ScoreGame(
     players: [for (final p in players) Player(name: p.name, cat: p.cat)],
     goal: goal,
+    step: step,
+    target: target,
   );
 
   String toJson() => jsonEncode({
     'goal': goal.name,
+    'step': step,
+    'target': target,
     'finished': finished,
     'players': [
       for (final p in players) {'name': p.name, 'cat': p.cat, 'score': p.score},
@@ -93,6 +126,9 @@ class ScoreGame {
     final json = jsonDecode(source) as Map<String, dynamic>;
     final game = ScoreGame(
       goal: Goal.values.byName(json['goal'] as String),
+      // Games saved before steps and targets existed have neither.
+      step: json['step'] as int? ?? 1,
+      target: json['target'] as int?,
       players: [
         for (final p in json['players'] as List)
           Player(

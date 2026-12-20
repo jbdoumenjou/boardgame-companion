@@ -87,8 +87,8 @@ abstract class Strings {
   String points(int n);
   String changed(String name, int amount);
   String heroLabel(String name, int score, int rank, {required bool leader});
-  String morePoint(String name);
-  String lessPoint(String name);
+  String morePoint(String name, [int step = 1]);
+  String lessPoint(String name, [int step = 1]);
   String editScore(String name);
   String get add;
   String get subtract;
@@ -96,6 +96,12 @@ abstract class Strings {
   String triumph(List<String> names);
   String get rematch;
   String get resumeQuest;
+  String get pointsPerTap;
+  String get endsAt;
+  String get noLimit;
+  String get anyAmountHint;
+  String get undoLast;
+  String toGo(int points);
 }
 
 /// "a, b and c", with [and] in the language.
@@ -246,9 +252,11 @@ class EnglishStrings extends Strings {
   String heroLabel(String name, int score, int rank, {required bool leader}) =>
       '$name, ${points(score)}, rank $rank${leader ? ', leading' : ''}';
   @override
-  String morePoint(String name) => 'One point more for $name';
+  String morePoint(String name, [int step = 1]) =>
+      step == 1 ? 'One point more for $name' : '$step points more for $name';
   @override
-  String lessPoint(String name) => 'One point less for $name';
+  String lessPoint(String name, [int step = 1]) =>
+      step == 1 ? 'One point less for $name' : '$step points less for $name';
   @override
   String editScore(String name) => 'Change the score of $name';
   @override
@@ -264,6 +272,18 @@ class EnglishStrings extends Strings {
   String get rematch => 'Rematch';
   @override
   String get resumeQuest => 'Resume the quest';
+  @override
+  String get pointsPerTap => 'Points per tap';
+  @override
+  String get endsAt => 'Game ends at (optional)';
+  @override
+  String get noLimit => 'No limit';
+  @override
+  String get anyAmountHint => 'Tap a score to add any amount';
+  @override
+  String get undoLast => 'Undo the last change';
+  @override
+  String toGo(int points) => '${this.points(points)} to go';
 }
 
 /// French typography puts a no-break space before : ! and ?.
@@ -416,9 +436,13 @@ class FrenchStrings extends Strings {
   String heroLabel(String name, int score, int rank, {required bool leader}) =>
       '$name, ${points(score)}, rang $rank${leader ? ', en tête' : ''}';
   @override
-  String morePoint(String name) => 'Un point de plus pour $name';
+  String morePoint(String name, [int step = 1]) => step == 1
+      ? 'Un point de plus pour $name'
+      : '$step points de plus pour $name';
   @override
-  String lessPoint(String name) => 'Un point de moins pour $name';
+  String lessPoint(String name, [int step = 1]) => step == 1
+      ? 'Un point de moins pour $name'
+      : '$step points de moins pour $name';
   @override
   String editScore(String name) => 'Modifier le score de $name';
   @override
@@ -435,6 +459,19 @@ class FrenchStrings extends Strings {
   String get rematch => 'Revanche';
   @override
   String get resumeQuest => 'Reprendre la quête';
+  @override
+  String get pointsPerTap => 'Points par appui';
+  @override
+  String get endsAt => 'Fin de partie à (facultatif)';
+  @override
+  String get noLimit => 'Sans limite';
+  @override
+  String get anyAmountHint =>
+      'Touchez un score pour ajouter n\'importe quel nombre';
+  @override
+  String get undoLast => 'Annuler le dernier changement';
+  @override
+  String toGo(int points) => 'encore ${this.points(points)}';
 }
 
 class _StringsDelegate extends LocalizationsDelegate<Strings> {

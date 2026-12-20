@@ -1,13 +1,16 @@
 import 'package:boardgame_companion/features/score/score_game.dart';
 import 'package:boardgame_companion/features/score/score_page.dart';
 import 'package:boardgame_companion/shared/store.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'helpers.dart';
 
+final heroField = find.widgetWithText(TextField, 'Hero name');
+
 Future<void> addHero(WidgetTester tester, String name) async {
-  await tester.enterText(find.byType(TextField), name);
+  await tester.enterText(heroField, name);
   await tester.testTextInput.receiveAction(TextInputAction.done);
   await tester.pump();
 }
@@ -31,6 +34,7 @@ Future<void> begin(WidgetTester tester, List<String> names) async {
   for (final name in names) {
     await addHero(tester, name);
   }
+  await tester.ensureVisible(find.text('Begin the quest'));
   await tester.tap(find.text('Begin the quest'));
   await tester.pumpAndSettle();
 }
@@ -58,7 +62,7 @@ void main() {
     await addHero(tester, '  Léa ');
     await addHero(tester, 'léa');
     await addHero(tester, '   ');
-    await tester.enterText(find.byType(TextField), 'Hugo');
+    await tester.enterText(heroField, 'Hugo');
     await tester.tap(find.byTooltip('Add hero'));
     await tester.pump();
     expect(find.text('Léa'), findsOneWidget);
@@ -186,6 +190,7 @@ void main() {
 
     await tester.tap(find.text('Lowest wins'));
     await tester.pump();
+    await tester.ensureVisible(find.text('Begin the quest'));
     await tester.tap(find.text('Begin the quest'));
     await tester.pumpAndSettle();
     expect(saved(store).players.single.cat, 7);
@@ -318,5 +323,146 @@ void main() {
     await tester.tap(find.byTooltip('One point more for Léa'));
     await tester.pumpWidget(const SizedBox());
     await tester.pump(ScorePage.sortDelay);
+  });
+
+  testWidgets('a step of 5: buttons show it, a hold repeats as one change', (
+    tester,
+  ) async {
+    final store = MemoryStore();
+    await open(tester, store);
+    await addHero(tester, 'Léa');
+    await tester.ensureVisible(find.text('5'));
+    await tester.tap(find.text('5'));
+    await tester.pump();
+    await begin(tester, []);
+    expect(find.text('+5'), findsOneWidget);
+    expect(find.text('−5'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('5 points more for Léa'));
+    await tester.pump();
+    expect(saved(store).players.single.score, 5);
+
+    // Held: one step at once, then faster and faster.
+    final hold = await tester.startGesture(
+      tester.getCenter(find.byTooltip('5 points more for Léa')),
+    );
+    await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await hold.up();
+    await tester.pump();
+    final held = saved(store);
+    expect(held.players.single.score, greaterThan(50));
+    // The whole hold is one change, after the first tap.
+    expect(held.history, hasLength(2));
+    expect(find.text('+${held.history.last.amount} for Léa'), findsOneWidget);
+
+    // Stays put once released.
+    await tester.pump(const Duration(seconds: 1));
+    expect(saved(store).players.single.score, held.players.single.score);
+
+    await tester.tap(find.byTooltip('Undo'));
+    await tester.pump();
+    expect(saved(store).players.single.score, 5);
+    await tester.tap(find.byTooltip('5 points less for Léa'));
+    await tester.pump();
+    expect(saved(store).players.single.score, 0);
+  });
+
+  testWidgets('reaching the goal ends the quest, which can be undone', (
+    tester,
+  ) async {
+    final store = MemoryStore();
+    await open(tester, store);
+    await addHero(tester, 'Léa');
+    await addHero(tester, 'Hugo');
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Game ends at (optional)'),
+      '3',
+    );
+    await begin(tester, []);
+    expect(saved(store).target, 3);
+    expect(find.byType(LinearProgressIndicator), findsNWidgets(2));
+    // The hint shows until the first change.
+    expect(find.text('Tap a score to add any amount'), findsOneWidget);
+
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.byTooltip('One point more for Hugo'));
+      await tester.pump();
+    }
+    expect(find.text('Tap a score to add any amount'), findsNothing);
+    await tester.pumpAndSettle();
+    expect(find.text('Hugo triumphs!'), findsOneWidget);
+    expect(saved(store).finished, isTrue);
+
+    // A mistaken tap: undo it and play on.
+    await tester.tap(find.text('Undo the last change'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hall of Legends'), findsOneWidget);
+    expect(saved(store).players[1].score, 2);
+    expect(saved(store).finished, isFalse);
+  });
+
+  testWidgets('without a goal, no bar and no end', (tester) async {
+    final store = MemoryStore();
+    await open(tester, store);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Game ends at (optional)'),
+      '0',
+    );
+    await begin(tester, ['Léa']);
+    expect(saved(store).target, isNull);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+  });
+
+  testWidgets('lowest wins: the limit ends the quest, the lowest triumphs', (
+    tester,
+  ) async {
+    final game = ScoreGame(
+      players: [
+        Player(name: 'Léa', cat: 0),
+        Player(name: 'Hugo', cat: 1),
+      ],
+      goal: Goal.lowest,
+      target: 100,
+    )..add(1, 99);
+    final store = MemoryStore({ScorePage.gameKey: game.toJson()});
+    await open(tester, store);
+    await tester.tap(find.byTooltip('One point more for Hugo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Léa triumphs!'), findsOneWidget);
+  });
+
+  testWidgets('large text: every screen still fits', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.6;
+    addTearDown(tester.view.reset);
+    final store = MemoryStore();
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(
+          size: Size(1080 / 2.6, 2400 / 2.6),
+          textScaler: TextScaler.linear(2),
+        ),
+        child: localized(const ScorePage(), store: store),
+      ),
+    );
+    await addHero(tester, 'Grand-mère Josette');
+    await addHero(tester, 'Léa');
+    final goal = find.widgetWithText(TextField, 'Game ends at (optional)');
+    await tester.scrollUntilVisible(
+      goal,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.enterText(goal, '5000');
+    await begin(tester, []);
+    await tester.tap(find.byTooltip('Change the score of Léa'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('+20'));
+    await tester.pumpAndSettle();
+    expect(find.text('20'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

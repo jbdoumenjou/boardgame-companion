@@ -74,6 +74,8 @@ List<String> everyText(Strings s) => [
   s.heroLabel('Léa', 3, 1, leader: true),
   s.morePoint('Léa'),
   s.lessPoint('Léa'),
+  s.morePoint('Léa', 5),
+  s.lessPoint('Léa', 5),
   s.editScore('Léa'),
   s.add,
   s.subtract,
@@ -81,6 +83,12 @@ List<String> everyText(Strings s) => [
   s.triumph(['Léa']),
   s.rematch,
   s.resumeQuest,
+  s.pointsPerTap,
+  s.endsAt,
+  s.noLimit,
+  s.anyAmountHint,
+  s.undoLast,
+  s.toGo(30),
 ];
 
 void main() {
