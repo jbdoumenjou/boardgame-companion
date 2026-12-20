@@ -107,6 +107,9 @@ abstract class Strings {
   String roundEnded(int n);
   String get scoreSheet;
   String get sheetTotal;
+  String get roundsLimit;
+  String roundOf(int n, int total);
+  String get lastRound;
 }
 
 /// "a, b and c", with [and] in the language.
@@ -299,6 +302,12 @@ class EnglishStrings extends Strings {
   String get scoreSheet => 'Score sheet';
   @override
   String get sheetTotal => 'Total';
+  @override
+  String get roundsLimit => 'Number of rounds (optional)';
+  @override
+  String roundOf(int n, int total) => 'Round $n of $total';
+  @override
+  String get lastRound => 'Last round!';
 }
 
 /// French typography puts a no-break space before : ! and ?.
@@ -497,6 +506,12 @@ class FrenchStrings extends Strings {
   String get scoreSheet => 'Feuille de score';
   @override
   String get sheetTotal => 'Total';
+  @override
+  String get roundsLimit => 'Nombre de manches (facultatif)';
+  @override
+  String roundOf(int n, int total) => 'Manche $n sur $total';
+  @override
+  String get lastRound => 'Dernière manche\u00A0!';
 }
 
 class _StringsDelegate extends LocalizationsDelegate<Strings> {

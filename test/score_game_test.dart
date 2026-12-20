@@ -193,6 +193,23 @@ void main() {
       ]);
     });
 
+    test('a number of rounds marks the last one, then is over', () {
+      final g = ScoreGame(players: [Player(name: 'A', cat: 0)], rounds: 2);
+      expect([g.lastRound, g.roundsOver], [false, false]);
+      g
+        ..add(0, 1)
+        ..endRound();
+      expect([g.lastRound, g.roundsOver], [true, false]);
+      g
+        ..add(0, 1)
+        ..endRound();
+      expect([g.lastRound, g.roundsOver], [false, true]);
+      for (final copy in [g.rematch(), ScoreGame.fromJson(g.toJson())]) {
+        expect(copy.rounds, 2);
+      }
+      expect(game([0]).roundsOver, isFalse);
+    });
+
     test('rounds survive JSON, and a held change never crosses one', () {
       final g = game([0])
         ..add(0, 1)

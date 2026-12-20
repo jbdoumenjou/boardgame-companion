@@ -517,4 +517,44 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(DataTable), findsOneWidget);
   });
+
+  testWidgets('a number of rounds: the last one ends the quest', (
+    tester,
+  ) async {
+    final store = MemoryStore();
+    await open(tester, store);
+    await addHero(tester, 'Léa');
+    await addHero(tester, 'Hugo');
+    final rounds = find.widgetWithText(
+      TextField,
+      'Number of rounds (optional)',
+    );
+    await tester.ensureVisible(rounds);
+    await tester.enterText(rounds, '2');
+    await begin(tester, []);
+    expect(saved(store).rounds, 2);
+    expect(find.text('Round 1 of 2'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('One point more for Léa'));
+    await tester.pump();
+    final endRound = find.widgetWithText(FilledButton, 'End round');
+    await tester.tap(endRound);
+    await tester.pumpAndSettle();
+    expect(find.text('Last round!'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('One point more for Hugo'));
+    await tester.tap(find.byTooltip('One point more for Hugo'));
+    await tester.pump();
+    await tester.tap(endRound);
+    await tester.pumpAndSettle();
+    expect(find.text('Hugo triumphs!'), findsOneWidget);
+    expect(saved(store).finished, isTrue);
+
+    // Ended too early: undo reopens the last round.
+    await tester.tap(find.text('Undo the last change'));
+    await tester.pumpAndSettle();
+    expect(find.text('Last round!'), findsOneWidget);
+    expect(saved(store).players[1].score, 2);
+    expect(saved(store).finished, isFalse);
+  });
 }

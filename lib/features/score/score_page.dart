@@ -42,6 +42,7 @@ class _ScorePageState extends State<ScorePage> {
   var _goal = Goal.highest;
   final _name = TextEditingController();
   final _target = TextEditingController();
+  final _rounds = TextEditingController();
 
   // The Hall: rows in their shown order, and the last change of each.
   late List<int> _order = _game?.ranking() ?? [];
@@ -70,6 +71,7 @@ class _ScorePageState extends State<ScorePage> {
     _sortTimer?.cancel();
     _name.dispose();
     _target.dispose();
+    _rounds.dispose();
     super.dispose();
   }
 
@@ -102,12 +104,17 @@ class _ScorePageState extends State<ScorePage> {
       _heroes.remember(p.name, p.cat);
     }
     unawaited(_store.tryWrite(ScorePage.heroesKey, _heroes.toJson()));
-    final target = int.tryParse(_target.text);
+    int? positive(TextEditingController field) {
+      final n = int.tryParse(field.text);
+      return n == null || n <= 0 ? null : n;
+    }
+
     _start(
       ScoreGame(
         players: List.of(_party),
         goal: _goal,
-        target: target == null || target <= 0 ? null : target,
+        target: positive(_target),
+        rounds: positive(_rounds),
       ),
     );
     _party.clear();
@@ -242,9 +249,14 @@ class _ScorePageState extends State<ScorePage> {
   void _endRound() {
     final game = _game!;
     final ended = game.round;
-    setState(game.endRound);
+    setState(() {
+      game.endRound();
+      // The last round played ends the quest; the victory screen can undo.
+      if (game.roundsOver) game.finished = true;
+    });
     _save();
     HapticFeedback.mediumImpact();
+    if (game.finished) return;
     final s = Strings.of(context);
     ScaffoldMessenger.of(context)
       ..removeCurrentSnackBar()
@@ -275,11 +287,18 @@ class _ScorePageState extends State<ScorePage> {
       runSpacing: 8,
       children: [
         Text(
-          s.round(game.round),
+          game.lastRound
+              ? s.lastRound
+              : game.rounds == null
+              ? s.round(game.round)
+              : s.roundOf(game.round, game.rounds!),
           style: Theme.of(context).textTheme.titleLarge?.copyWith(
-            color: arcaneGold,
-            fontWeight: FontWeight.w700,
+            color: game.lastRound ? const Color(0xFFFFE9A8) : arcaneGold,
+            fontWeight: game.lastRound ? FontWeight.w900 : FontWeight.w700,
             letterSpacing: 1,
+            shadows: game.lastRound
+                ? const [Shadow(color: arcaneGold, blurRadius: 12)]
+                : null,
           ),
         ),
         Row(
@@ -436,6 +455,18 @@ class _ScorePageState extends State<ScorePage> {
                 labelText: s.endsAt,
                 hintText: s.noLimit,
                 prefixIcon: const Icon(Icons.flag),
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _rounds,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: InputDecoration(
+                labelText: s.roundsLimit,
+                hintText: s.noLimit,
+                prefixIcon: const Icon(Icons.repeat),
                 border: const OutlineInputBorder(),
               ),
             ),

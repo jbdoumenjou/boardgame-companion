@@ -37,8 +37,8 @@ Helpers for our board game nights. Android only for now; iOS may come later.
     them round by round, with totals, like on paper.
   - **Ranks:** the leader wears the crown. Rows move to their rank a moment
     after the last tap, never under a finger. Highest or lowest wins.
-  - **Goal:** optional. Reaching it ends the game; when the lowest wins,
-    it is the limit (Skyjo at 100).
+  - **End:** optional, a goal or a number of rounds, whichever comes
+    first. When the lowest wins, the goal is the limit (Skyjo at 100).
   - **Large text** and **saved** games: a game survives the phone closing
     the app.
 

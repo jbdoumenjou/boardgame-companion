@@ -24,8 +24,13 @@ const ScoreChange roundEnd = (player: -1, amount: 0);
 
 /// A game being scored, independent of any UI.
 class ScoreGame {
-  ScoreGame({required this.players, this.goal = Goal.highest, this.target})
-    : assert(target == null || target > 0);
+  ScoreGame({
+    required this.players,
+    this.goal = Goal.highest,
+    this.target,
+    this.rounds,
+  }) : assert(target == null || target > 0),
+       assert(rounds == null || rounds > 0);
 
   final List<Player> players;
   final Goal goal;
@@ -33,6 +38,9 @@ class ScoreGame {
   /// Score that ends the game when a player reaches it; null for none.
   /// When the lowest wins, it is the limit that ends the game (Skyjo).
   final int? target;
+
+  /// Number of rounds after which the game ends; null for no limit.
+  final int? rounds;
   final List<ScoreChange> _history = [];
   bool finished = false;
 
@@ -73,6 +81,12 @@ class ScoreGame {
 
   /// The round being played, from 1.
   int get round => 1 + _history.where((c) => c == roundEnd).length;
+
+  /// Whether the last round allowed has been played.
+  bool get roundsOver => rounds != null && round > rounds!;
+
+  /// Whether the round being played is the last one allowed.
+  bool get lastRound => rounds != null && round == rounds;
 
   /// Whether a score changed since the round began.
   bool get roundStarted => _history.isNotEmpty && _history.last != roundEnd;
@@ -131,11 +145,13 @@ class ScoreGame {
     players: [for (final p in players) Player(name: p.name, cat: p.cat)],
     goal: goal,
     target: target,
+    rounds: rounds,
   );
 
   String toJson() => jsonEncode({
     'goal': goal.name,
     'target': target,
+    'rounds': rounds,
     'finished': finished,
     'players': [
       for (final p in players) {'name': p.name, 'cat': p.cat, 'score': p.score},
@@ -151,6 +167,7 @@ class ScoreGame {
       goal: Goal.values.byName(json['goal'] as String),
       // Games saved before goals existed have none.
       target: json['target'] as int?,
+      rounds: json['rounds'] as int?,
       players: [
         for (final p in json['players'] as List)
           Player(

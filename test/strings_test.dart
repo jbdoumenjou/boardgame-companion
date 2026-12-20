@@ -94,6 +94,9 @@ List<String> everyText(Strings s) => [
   s.roundEnded(2),
   s.scoreSheet,
   s.sheetTotal,
+  s.roundsLimit,
+  s.roundOf(3, 10),
+  s.lastRound,
 ];
 
 void main() {
