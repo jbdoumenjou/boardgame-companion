@@ -15,6 +15,8 @@ make help     # list the available commands
 make ci       # formatting, analyzer, tests with coverage
 ```
 
+To build an APK to share, see [docs/release.md](docs/release.md).
+
 Rules for contributors and coding agents: [AGENTS.md](AGENTS.md).
 
 ## Licence
