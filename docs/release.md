@@ -116,11 +116,16 @@ overwrites them. Update both whenever the key changes:
 
 Pushing a tag `vX.Y.Z` runs the release workflow: it checks that the tag
 matches `version` in `pubspec.yaml`, runs the formatting, analyzer and
-tests (the signing check already ran in CI on `main`), builds the APK signed
-with the upload key from the secrets, and publishes a GitHub release with the
-APK and its SHA-256 checksum. It refuses to publish an APK signed by any other
-key than the one whose fingerprint is `UPLOAD_CERT_SHA256` in the workflow:
-the debug key, or a wrong keystore uploaded by mistake.
+tests, builds the APK signed with the upload key from the secrets, and
+publishes a GitHub release with the APK and its SHA-256 checksum. It refuses
+to publish an APK signed by any other key than the one whose fingerprint is
+`UPLOAD_CERT_SHA256` in the workflow: the debug key, or a wrong keystore
+uploaded by mistake.
+
+The signing check (`make check-signing`, about two minutes of Gradle start)
+runs only when CI has not already passed on `main` for the tagged commit:
+tagging right after a merge, before CI ends, still runs it. Waiting for CI to
+pass before tagging makes the release faster.
 
 1. Raise `version` in `pubspec.yaml`, for example from `0.1.0+1` to
    `0.2.0+2`, and merge it into `main`. Android refuses an update with a

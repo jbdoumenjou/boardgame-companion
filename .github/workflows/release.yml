@@ -17,6 +17,8 @@ jobs:
     name: Build and publish the APK
     runs-on: ubuntu-latest
     permissions:
+      # actions: read finds the CI run of the tagged commit.
+      actions: read
       contents: write
     env:
       # Keep in step with the local SDK (`flutter --version`) and ci.yml.
@@ -41,10 +43,21 @@ jobs:
           git clone --depth 1 -b "${FLUTTER_VERSION}" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
       - run: flutter pub get
-      # The signing check (make check-signing) already passed in CI on main
-      # for this commit, and the build below fails on a bad signing file
-      # anyway: skipping it saves a cold Gradle start.
       - run: make format analyze test
+      # The signing check needs a cold Gradle start of about two minutes.
+      # Skip it only when CI on main already passed for this very commit;
+      # otherwise (tagged before CI ended, or its run was cancelled) run it.
+      - name: Look for a passed CI run on main for this commit
+        id: ci
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: |
+          passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&branch=main&event=push&status=success" --jq '.total_count')
+          echo "CI runs passed on main for $SHA: $passed"
+          echo "passed=$([ "$passed" -gt 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - if: steps.ci.outputs.passed != 'true'
+        run: make check-signing
       - name: Set up the upload key
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
