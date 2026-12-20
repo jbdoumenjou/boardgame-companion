@@ -105,11 +105,41 @@ class _ScorePageState extends State<ScorePage> {
     });
   }
 
+  void _forget(String name) {
+    final forgotten = _heroes.forget(name);
+    if (forgotten == null) return;
+    setState(() {});
+    _saveHeroes();
+    final s = Strings.of(context);
+    ScaffoldMessenger.of(context)
+      ..removeCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          backgroundColor: const Color(0xFF2A1B3D),
+          content: Text(
+            s.forgotten(name),
+            style: const TextStyle(color: Colors.white, fontFamily: 'serif'),
+          ),
+          action: SnackBarAction(
+            label: s.undo,
+            textColor: arcaneGold,
+            onPressed: () {
+              setState(() => _heroes.restore(name, forgotten));
+              _saveHeroes();
+            },
+          ),
+        ),
+      );
+  }
+
+  void _saveHeroes() =>
+      unawaited(_store.tryWrite(ScorePage.heroesKey, _heroes.toJson()));
+
   void _begin() {
     for (final p in _party) {
       _heroes.remember(p.name, p.cat);
     }
-    unawaited(_store.tryWrite(ScorePage.heroesKey, _heroes.toJson()));
+    _saveHeroes();
     int? positive(TextEditingController field) {
       final n = int.tryParse(field.text);
       return n == null || n <= 0 ? null : n;
@@ -225,7 +255,7 @@ class _ScorePageState extends State<ScorePage> {
     }
     final cat = _heroes.catFor(trimmed, {for (final p in game.players) p.cat});
     _heroes.remember(trimmed, cat);
-    unawaited(_store.tryWrite(ScorePage.heroesKey, _heroes.toJson()));
+    _saveHeroes();
     setState(() {
       game.addPlayer(trimmed, cat);
       _order = [..._order, game.players.length - 1];
@@ -410,13 +440,17 @@ class _ScorePageState extends State<ScorePage> {
                 children: [
                   // The most recent; suggestions search them all.
                   for (final name in past.take(_recentChips))
-                    ActionChip(
+                    InputChip(
                       avatar: CatAvatar(
                         look: CatLook.forIndex(_heroes.catOf(name)!),
                         size: 24,
                       ),
                       label: Text(name),
                       onPressed: () => _addToParty(name),
+                      // Forgets the hero for good, unlike removing them
+                      // from the party below.
+                      onDeleted: () => _forget(name),
+                      deleteButtonTooltipMessage: s.forgetHero(name),
                     ),
                 ],
               ),

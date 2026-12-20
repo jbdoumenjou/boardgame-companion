@@ -654,4 +654,26 @@ void main() {
     expect(saved(store).players.last.name, 'Léa');
     expect(saved(store).players.last.cat, 3);
   });
+
+  testWidgets('a past hero can be forgotten, and brought back', (tester) async {
+    final heroes = Heroes()
+      ..remember('Tom', 1)
+      ..remember('Mamie', 7);
+    final store = MemoryStore({ScorePage.heroesKey: heroes.toJson()});
+    await open(tester, store);
+    Heroes kept() => Heroes.fromJson(store.read(ScorePage.heroesKey)!);
+
+    await tester.tap(find.byTooltip('Forget Mamie'));
+    await tester.pump();
+    expect(find.text('Mamie'), findsNothing);
+    expect(find.text('Mamie forgotten'), findsOneWidget);
+    expect(kept().names, ['Tom']);
+
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('Undo'));
+    await tester.pump();
+    expect(find.text('Mamie'), findsOneWidget);
+    expect(kept().names, ['Mamie', 'Tom']);
+    expect(kept().catOf('Mamie'), 7);
+  });
 }

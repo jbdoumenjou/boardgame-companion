@@ -198,9 +198,6 @@ class ScoreGame {
 class Heroes {
   Heroes([Map<String, int>? cats]) : _cats = {...?cats};
 
-  /// Names kept; the chips show the most recent, suggestions search all.
-  static const max = 50;
-
   /// Suggestions shown at once.
   static const suggestions = 5;
 
@@ -210,7 +207,7 @@ class Heroes {
 
   int? catOf(String name) => _cats[name];
 
-  /// Puts [name] first, with [cat]; forgets the oldest beyond [max].
+  /// Puts [name] first, with [cat]. Heroes are kept until forgotten.
   void remember(String name, int cat) {
     _cats.remove(name);
     final rest = Map.of(_cats);
@@ -218,9 +215,26 @@ class Heroes {
       ..clear()
       ..[name] = cat
       ..addAll(rest);
-    while (_cats.length > max) {
-      _cats.remove(_cats.keys.last);
-    }
+  }
+
+  /// Forgets [name]: no longer suggested, their cat free again. Returns
+  /// what [restore] needs to bring them back where they were.
+  ({int place, int cat})? forget(String name) {
+    final place = names.indexOf(name);
+    final cat = _cats.remove(name);
+    return cat == null ? null : (place: place, cat: cat);
+  }
+
+  /// Brings back a forgotten hero at their [place] among the others.
+  void restore(String name, ({int place, int cat}) forgotten) {
+    final entries = _cats.entries.toList()
+      ..insert(
+        forgotten.place.clamp(0, _cats.length),
+        MapEntry(name, forgotten.cat),
+      );
+    _cats
+      ..clear()
+      ..addEntries(entries);
   }
 
   /// The cat for [name] in a party already holding [taken]: their own if

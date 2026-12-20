@@ -100,6 +100,8 @@ List<String> everyText(Strings s) => [
   s.thisRound(15),
   s.clearRound('Léa'),
   s.newHero('Léa'),
+  s.forgetHero('Léa'),
+  s.forgotten('Léa'),
 ];
 
 void main() {

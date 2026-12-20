@@ -96,6 +96,8 @@ abstract class Strings {
   String thisRound(int points);
   String clearRound(String name);
   String newHero(String name);
+  String forgetHero(String name);
+  String forgotten(String name);
   String morePoint(String name, [int step = 1]);
   String lessPoint(String name, [int step = 1]);
   String editScore(String name);
@@ -285,6 +287,10 @@ class EnglishStrings extends Strings {
   String clearRound(String name) => 'Clear the points of $name this round';
   @override
   String newHero(String name) => 'New hero: $name';
+  @override
+  String forgetHero(String name) => 'Forget $name';
+  @override
+  String forgotten(String name) => '$name forgotten';
   @override
   String morePoint(String name, [int step = 1]) =>
       step == 1 ? 'One point more for $name' : '$step points more for $name';
@@ -504,6 +510,10 @@ class FrenchStrings extends Strings {
       'Effacer les points de $name pour cette manche';
   @override
   String newHero(String name) => 'Nouveau héros\u00A0: $name';
+  @override
+  String forgetHero(String name) => 'Oublier $name';
+  @override
+  String forgotten(String name) => 'Héros oublié\u00A0: $name';
   @override
   String morePoint(String name, [int step = 1]) => step == 1
       ? 'Un point de plus pour $name'

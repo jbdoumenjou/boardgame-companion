@@ -238,7 +238,7 @@ void main() {
   });
 
   group('Heroes', () {
-    test('remembers the most recent first, up to a limit', () {
+    test('remembers the most recent first, and all of them', () {
       final heroes = Heroes()
         ..remember('A', 1)
         ..remember('B', 2)
@@ -247,11 +247,25 @@ void main() {
       expect(heroes.catOf('A'), 3);
       expect(heroes.catOf('Z'), isNull);
 
-      for (var i = 0; i < Heroes.max + 5; i++) {
+      for (var i = 0; i < 200; i++) {
         heroes.remember('H$i', i);
       }
-      expect(heroes.names.length, Heroes.max);
-      expect(heroes.names.first, 'H${Heroes.max + 4}');
+      expect(heroes.names, hasLength(202));
+      expect(heroes.names.first, 'H199');
+    });
+
+    test('forgets a hero, and restores them where they were', () {
+      final heroes = Heroes()
+        ..remember('C', 3)
+        ..remember('B', 2)
+        ..remember('A', 1);
+      final forgotten = heroes.forget('B')!;
+      expect(heroes.names, ['A', 'C']);
+      expect(heroes.suggest('b'), isEmpty);
+      expect(heroes.forget('Z'), isNull);
+      heroes.restore('B', forgotten);
+      expect(heroes.names, ['A', 'B', 'C']);
+      expect(heroes.catOf('B'), 2);
     });
 
     test('gives a hero their own cat, or the first free one', () {
