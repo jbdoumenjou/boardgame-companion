@@ -470,7 +470,7 @@ void main() {
     await open(tester, store);
     await begin(tester, ['Léa', 'Hugo']);
     expect(find.text('Round 1'), findsOneWidget);
-    final endRound = find.widgetWithText(FilledButton, 'End round');
+    final endRound = find.widgetWithText(FilledButton, 'Next round');
     // Nothing to end yet.
     expect(tester.widget<FilledButton>(endRound).onPressed, isNull);
 
@@ -553,10 +553,11 @@ void main() {
 
     await tester.tap(find.byTooltip('One point more for Léa'));
     await tester.pump();
-    final endRound = find.widgetWithText(FilledButton, 'End round');
-    await tester.tap(endRound);
+    await tester.tap(find.widgetWithText(FilledButton, 'Next round'));
     await tester.pumpAndSettle();
     expect(find.text('Last round!'), findsOneWidget);
+    // On the last round, the button at the bottom ends the quest.
+    final endRound = find.widgetWithText(FilledButton, 'End the quest');
 
     await tester.tap(find.byTooltip('One point more for Hugo'));
     await tester.tap(find.byTooltip('One point more for Hugo'));

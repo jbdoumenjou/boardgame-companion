@@ -111,7 +111,7 @@ abstract class Strings {
   String toGo(int points);
   String round(int n);
   String roundInProgress(int n);
-  String get endRound;
+  String get nextRound;
   String roundEnded(int n);
   String get scoreSheet;
   String get sheetTotal;
@@ -318,7 +318,7 @@ class EnglishStrings extends Strings {
   @override
   String roundInProgress(int n) => 'Round $n (now)';
   @override
-  String get endRound => 'End round';
+  String get nextRound => 'Next round';
   @override
   String roundEnded(int n) => 'Round $n ended';
   @override
@@ -539,7 +539,7 @@ class FrenchStrings extends Strings {
   @override
   String roundInProgress(int n) => 'Manche $n (en cours)';
   @override
-  String get endRound => 'Fin de manche';
+  String get nextRound => 'Manche suivante';
   @override
   String roundEnded(int n) => 'Manche $n terminée';
   @override

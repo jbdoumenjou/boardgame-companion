@@ -90,7 +90,7 @@ List<String> everyText(Strings s) => [
   s.toGo(30),
   s.round(2),
   s.roundInProgress(3),
-  s.endRound,
+  s.nextRound,
   s.roundEnded(2),
   s.scoreSheet,
   s.sheetTotal,

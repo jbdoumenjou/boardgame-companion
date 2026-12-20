@@ -277,7 +277,7 @@ class _ScorePageState extends State<ScorePage> {
       );
   }
 
-  /// "Round 3", and the button that ends it.
+  /// "Round 3", and the score sheet.
   Widget _roundBar(BuildContext context, ScoreGame game) {
     final s = Strings.of(context);
     return Wrap(
@@ -301,21 +301,10 @@ class _ScorePageState extends State<ScorePage> {
                 : null,
           ),
         ),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconButton.outlined(
-              icon: const Icon(Icons.table_chart_outlined),
-              tooltip: s.scoreSheet,
-              onPressed: () => _showSheet(game),
-            ),
-            const SizedBox(width: 8),
-            FilledButton.tonalIcon(
-              icon: const Icon(Icons.flag_outlined),
-              label: Text(s.endRound),
-              onPressed: game.roundStarted ? _endRound : null,
-            ),
-          ],
+        IconButton.outlined(
+          icon: const Icon(Icons.table_chart_outlined),
+          tooltip: s.scoreSheet,
+          onPressed: () => _showSheet(game),
         ),
       ],
     );
@@ -537,6 +526,27 @@ class _ScorePageState extends State<ScorePage> {
             ],
           ),
         ],
+      ),
+      // At the thumb, where scoring down the list ends.
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 56),
+            child: FilledButton.icon(
+              icon: Icon(game.lastRound ? Icons.flag : Icons.skip_next),
+              label: Text(
+                game.lastRound ? s.endQuest : s.nextRound,
+                style: const TextStyle(
+                  fontFamily: 'serif',
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              onPressed: game.roundStarted ? _endRound : null,
+            ),
+          ),
+        ),
       ),
       body: SafeArea(
         child: Container(
