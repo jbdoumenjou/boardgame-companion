@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:boardgame_companion/features/first_player/cat_battle.dart';
 import 'package:boardgame_companion/features/first_player/first_player_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -83,4 +84,71 @@ void main() {
     await a.up();
     await b.up();
   });
+
+  group('cat battle', () {
+    Future<void> openCatBattle(WidgetTester tester) async {
+      await openPicker(tester);
+      await tester.tap(find.byTooltip('Cat battle'));
+      await tester.pump();
+      expect(find.textContaining('summon a cat warrior'), findsOneWidget);
+    }
+
+    testWidgets('the cats fight, then the first player is shown', (
+      tester,
+    ) async {
+      await openCatBattle(tester);
+      final a = await tester.startGesture(const Offset(100, 200), pointer: 1);
+      final b = await tester.startGesture(const Offset(300, 400), pointer: 2);
+      await tester.pump(const Duration(milliseconds: 2100));
+      expect(find.bySemanticsLabel('Cat battle in progress'), findsOneWidget);
+
+      // Players lift their fingers to watch: no new round, no buttons yet.
+      await a.up();
+      await b.up();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Touch the screen for a new round'), findsNothing);
+      expect(find.byTooltip('Cat battle'), findsNothing);
+
+      // A touch during the battle does not start a new round.
+      final c = await tester.startGesture(const Offset(200, 300), pointer: 3);
+      await tester.pump();
+      await c.up();
+      expect(find.bySemanticsLabel('Cat battle in progress'), findsOneWidget);
+
+      // Two cats: at most two dodges and one knock-out, then the victory.
+      final longest = CatBattle.stepDuration * 3 + CatBattle.victoryDuration;
+      for (var t = Duration.zero; t < longest; t += _frame) {
+        await tester.pump(_frame);
+      }
+      expect(find.bySemanticsLabel('First player picked'), findsOneWidget);
+      expect(find.text('Touch the screen for a new round'), findsOneWidget);
+
+      // The next touch starts a new round with cats.
+      final d = await tester.startGesture(const Offset(150, 150), pointer: 4);
+      await tester.pump();
+      expect(find.bySemanticsLabel('1 players'), findsOneWidget);
+      await d.up();
+    });
+
+    testWidgets('switching the mode clears the last result', (tester) async {
+      await openCatBattle(tester);
+      final a = await tester.startGesture(const Offset(100, 200), pointer: 1);
+      final b = await tester.startGesture(const Offset(300, 400), pointer: 2);
+      await tester.pump(const Duration(milliseconds: 2100));
+      await a.up();
+      await b.up();
+      await tester.pump(const Duration(seconds: 10));
+      expect(find.bySemanticsLabel('First player picked'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Cat battle'));
+      await tester.pump();
+      expect(
+        find.text('Every player puts a finger on the screen'),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel('0 players'), findsOneWidget);
+    });
+  });
 }
+
+const _frame = Duration(milliseconds: 100);
