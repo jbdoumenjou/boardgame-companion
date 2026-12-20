@@ -21,7 +21,8 @@ No Play Store needed. Takes two minutes, on any phone with Android 7 or newer.
 3. When the download ends, tap **Open**.
 4. If the phone asks, allow installing apps from this source, then go back.
    On Android 7, turn on **Settings → Security → Unknown sources** instead,
-   and turn it off again once the app is installed.
+   and turn it off again when you are done, even if the install fails or you
+   cancel.
 5. Tap **Install**, then **Open**. Done!
 
 If Play Protect offers to scan the app, let it scan. If it says the app may be
