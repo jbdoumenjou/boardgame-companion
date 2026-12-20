@@ -214,6 +214,10 @@ class HourglassPainter extends CustomPainter {
 
   bool get _pickedUp => ringing != null && ringing! >= pickUp;
 
+  /// A blink now and then, every four seconds of sand, but not while it
+  /// rings or smiles.
+  bool get blinking => !_pickedUp && !_ringingNow && spent % 4 > 3.85;
+
   /// The snail phone, lying on the top cap, its cat face to the right:
   /// a body, a shell with a dial, a receiver on a curly cord, and a cat's
   /// head with a snail's antennae.
@@ -498,8 +502,7 @@ class HourglassPainter extends CustomPainter {
       ..drawCircle(face, r, _outline);
 
     final happy = _pickedUp;
-    // A blink now and then while the sand runs.
-    final blink = !happy && !_ringingNow && spent % 4 > 3.85;
+    final blink = blinking;
     final wide = _ringingNow ? 1.3 : 1.0;
     final ink = Paint()
       ..color = _ink
