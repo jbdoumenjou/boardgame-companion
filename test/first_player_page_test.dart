@@ -6,9 +6,11 @@ import 'package:boardgame_companion/features/first_player/cat_painter.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'helpers.dart';
+
 void main() {
   Future<void> openPicker(WidgetTester tester) =>
-      tester.pumpWidget(MaterialApp(home: FirstPlayerPage(random: Random(42))));
+      tester.pumpWidget(localized(FirstPlayerPage(random: Random(42))));
 
   testWidgets('picks a first player 2 seconds after the last change', (
     tester,
@@ -45,7 +47,7 @@ void main() {
     // A new touch starts a new round.
     final d = await tester.startGesture(const Offset(150, 150), pointer: 4);
     await tester.pump();
-    expect(find.bySemanticsLabel('1 players'), findsOneWidget);
+    expect(find.bySemanticsLabel('1 player'), findsOneWidget);
     await d.up();
   });
 
@@ -127,7 +129,7 @@ void main() {
       // The next touch starts a new round with cats.
       final d = await tester.startGesture(const Offset(150, 150), pointer: 4);
       await tester.pump();
-      expect(find.bySemanticsLabel('1 players'), findsOneWidget);
+      expect(find.bySemanticsLabel('1 player'), findsOneWidget);
       await d.up();
     });
 
@@ -172,6 +174,31 @@ void main() {
       );
       expect(find.bySemanticsLabel('0 players'), findsOneWidget);
     });
+  });
+
+  testWidgets('speaks French', (tester) async {
+    await tester.pumpWidget(
+      localized(
+        FirstPlayerPage(random: Random(42)),
+        locale: const Locale('fr'),
+      ),
+    );
+    expect(
+      find.text('Chaque joueur pose un doigt sur l’écran'),
+      findsOneWidget,
+    );
+    expect(find.byTooltip('Combat de chats'), findsOneWidget);
+    expect(find.byTooltip('Retour'), findsOneWidget);
+
+    final a = await tester.startGesture(const Offset(100, 100), pointer: 1);
+    await tester.pump();
+    expect(find.bySemanticsLabel('1 joueur'), findsOneWidget);
+    expect(find.text('En attente d’autres joueurs…'), findsOneWidget);
+    final b = await tester.startGesture(const Offset(300, 300), pointer: 2);
+    await tester.pump();
+    expect(find.bySemanticsLabel('2 joueurs, tirage imminent'), findsOneWidget);
+    await a.up();
+    await b.up();
   });
 }
 

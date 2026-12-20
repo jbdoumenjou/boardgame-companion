@@ -6,12 +6,14 @@ import 'package:boardgame_companion/features/dice/dice_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'helpers.dart';
+
 void main() {
   Future<void> openDice(WidgetTester tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.6;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(home: DicePage(random: Random(42))));
+    await tester.pumpWidget(localized(DicePage(random: Random(42))));
   }
 
   Future<void> roll(WidgetTester tester) async {
@@ -309,5 +311,18 @@ void main() {
         expect(find.text('Roll 1'), findsOneWidget);
       });
     }
+  });
+
+  testWidgets('speaks French', (tester) async {
+    await tester.pumpWidget(
+      localized(DicePage(random: Random(42)), locale: const Locale('fr')),
+    );
+    expect(find.text('2 dés'), findsOneWidget);
+    await tester.tap(find.text('Lancer'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Lancer 1'), findsOneWidget);
+    expect(find.text('Relancer'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'^Dé 1\u00A0: \d+')), findsOneWidget);
   });
 }

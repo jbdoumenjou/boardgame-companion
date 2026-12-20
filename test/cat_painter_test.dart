@@ -5,6 +5,7 @@ import 'package:boardgame_companion/features/first_player/cat_battle.dart';
 import 'package:boardgame_companion/features/first_player/cat_painter.dart';
 import 'package:boardgame_companion/features/first_player/picker_round.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:boardgame_companion/l10n/strings.dart';
 
 void main() {
   // Pixels are checked by eye on a device; this makes sure that every hat,
@@ -28,6 +29,7 @@ void main() {
         time: 1.5,
         countdownProgress: battle == null ? 0.5 : null,
         battleTime: at,
+        strings: const EnglishStrings(),
       ).paint(Canvas(PictureRecorder()), const Size(400, 800));
     }
 

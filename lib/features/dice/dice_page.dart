@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../l10n/strings.dart';
 import 'arcane_tray.dart';
 import 'dice_cup.dart';
 import 'die_face.dart';
@@ -91,11 +92,12 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
   });
 
   String get _rollLabel {
-    if (!_cup.hasRolled) return 'Roll';
+    final s = Strings.of(context);
+    if (!_cup.hasRolled) return s.roll;
     final n = _cup.rollingCount;
-    if (n == 0) return 'All dice held';
-    if (n == _cup.count) return 'Roll again';
-    return 'Reroll $n ${n == 1 ? 'die' : 'dice'}';
+    if (n == 0) return s.allDiceHeld;
+    if (n == _cup.count) return s.rollAgain;
+    return s.reroll(n);
   }
 
   double get _dieSize => switch (_cup.count) {
@@ -146,11 +148,11 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
   Widget _page(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Dice'),
+        title: Text(Strings.of(context).dice),
         actions: [
           IconButton(
             icon: const Icon(Icons.help_outline),
-            tooltip: 'How it works',
+            tooltip: Strings.of(context).howItWorks,
             onPressed: () => _showHelp(context),
           ),
         ],
@@ -169,7 +171,7 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
                     dimension: 64,
                     child: IconButton.outlined(
                       icon: const Icon(Icons.restart_alt),
-                      tooltip: 'Reset',
+                      tooltip: Strings.of(context).reset,
                       onPressed: _cup.hasRolled ? _reset : null,
                     ),
                   ),
@@ -202,6 +204,7 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
 
   /// A short guide, one line per thing to know.
   void _showHelp(BuildContext context) {
+    final s = Strings.of(context);
     final sides = _cup.sides;
     Widget line(Widget icon, String text) => ListTile(
       leading: SizedBox(width: 36, child: Center(child: icon)),
@@ -217,30 +220,12 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              line(
-                const Icon(Icons.casino),
-                'Choose how many dice and their sides, then tap Roll.',
-              ),
-              line(
-                const Icon(Icons.lock),
-                'Tap a die to keep it: the next roll leaves it as it is.',
-              ),
-              line(
-                DieFace(value: sides, sides: sides, size: 30),
-                'Gold: the highest face, a critical success.',
-              ),
-              line(
-                DieFace(value: 1, sides: sides, size: 30),
-                'Red: a 1, a critical fail.',
-              ),
-              line(
-                const Icon(Icons.bar_chart),
-                'With 3 dice or more, By value counts each face.',
-              ),
-              line(
-                const Icon(Icons.restart_alt),
-                'Reset starts a new turn: the roll count goes back to zero.',
-              ),
+              line(const Icon(Icons.casino), s.helpRoll),
+              line(const Icon(Icons.lock), s.helpKeep),
+              line(DieFace(value: sides, sides: sides, size: 30), s.helpGold),
+              line(DieFace(value: 1, sides: sides, size: 30), s.helpRed),
+              line(const Icon(Icons.bar_chart), s.helpByValue),
+              line(const Icon(Icons.restart_alt), s.helpReset),
               const SizedBox(height: 8),
             ],
           ),
@@ -260,7 +245,7 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
             children: [
               IconButton.filledTonal(
                 icon: const Icon(Icons.remove),
-                tooltip: 'Fewer dice',
+                tooltip: Strings.of(context).fewerDice,
                 onPressed: count > DiceCup.minCount
                     ? () => _setCount(count - 1)
                     : null,
@@ -268,14 +253,14 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
               SizedBox(
                 width: 120,
                 child: Text(
-                  '$count ${count == 1 ? 'die' : 'dice'}',
+                  Strings.of(context).diceCount(count),
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),
               IconButton.filledTonal(
                 icon: const Icon(Icons.add),
-                tooltip: 'More dice',
+                tooltip: Strings.of(context).moreDice,
                 onPressed: count < DiceCup.maxCount
                     ? () => _setCount(count + 1)
                     : null,
@@ -316,13 +301,13 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
         ),
         child: _cup.hasRolled
             ? _landed(context)
-            : const Center(
+            : Center(
                 child: Padding(
-                  padding: EdgeInsets.all(24),
+                  padding: const EdgeInsets.all(24),
                   child: Text(
-                    'Choose your dice, then tap Roll',
+                    Strings.of(context).chooseDice,
                     textAlign: TextAlign.center,
-                    style: TextStyle(
+                    style: const TextStyle(
                       color: Colors.white70,
                       fontFamily: 'serif',
                       fontSize: 18,
@@ -335,6 +320,7 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
   }
 
   Widget _landed(BuildContext context) {
+    final s = Strings.of(context);
     final textTheme = Theme.of(context).textTheme;
     final many = _cup.count > 1;
     final values = _cup.values;
@@ -346,12 +332,12 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
           const SizedBox(height: 8),
           if (many)
             Semantics(
-              label: _rolling ? 'Rolling' : 'Total ${_cup.total}',
+              label: _rolling ? s.rolling : s.totalOf(_cup.total),
               excludeSemantics: true,
               child: Column(
                 children: [
                   Text(
-                    'TOTAL',
+                    s.total,
                     style: textTheme.titleSmall?.copyWith(
                       color: arcaneGold,
                       letterSpacing: 4,
@@ -387,7 +373,7 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
             if (_cup.count >= 3) ...[
               const SizedBox(height: 16),
               Text(
-                'BY VALUE',
+                s.byValue,
                 style: textTheme.titleSmall?.copyWith(
                   color: arcaneGold,
                   letterSpacing: 3,
@@ -408,7 +394,7 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
           if (many) ...[
             const SizedBox(height: 16),
             Text(
-              'Tap a die to keep it for the next roll',
+              s.tapToKeep,
               style: textTheme.bodySmall?.copyWith(color: Colors.white70),
             ),
           ],
@@ -427,7 +413,7 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
         color: Colors.black26,
       ),
       child: Text(
-        'Roll ${_cup.rolls}',
+        Strings.of(context).rollNumber(_cup.rolls),
         style: Theme.of(context).textTheme.labelLarge
             ?.copyWith(color: arcaneGold, letterSpacing: 2),
       ),
@@ -436,6 +422,7 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
 
   /// Explains gold and red, only when one of them is on the table.
   Widget _criticalKey(List<int> values) {
+    final s = Strings.of(context);
     final sides = _cup.sides;
     Widget entry(int value, String text, Color color) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -453,9 +440,8 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
     );
     final entries = [
       if (values.contains(sides))
-        entry(sides, 'Critical success', const Color(0xFFFFE082)),
-      if (values.contains(1))
-        entry(1, 'Critical fail', const Color(0xFFFF8A80)),
+        entry(sides, s.criticalSuccess, const Color(0xFFFFE082)),
+      if (values.contains(1)) entry(1, s.criticalFail, const Color(0xFFFF8A80)),
     ];
     if (entries.isEmpty) return const SizedBox.shrink();
     return Padding(
@@ -494,16 +480,17 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
           ? (index.isEven ? 1 : -1) * 3 * pi * (1 - t) * (1 - t)
           : 0,
     );
+    final strings = Strings.of(context);
     final critical = switch (look) {
-      DieLook.best => ', critical success',
-      DieLook.worst => ', critical fail',
-      DieLook.plain => '',
+      DieLook.best => strings.criticalSuccess,
+      DieLook.worst => strings.criticalFail,
+      DieLook.plain => null,
     };
     // A single die has nothing to keep it for. The tap is given to screen
     // readers too, as excludeSemantics hides the GestureDetector's own.
     final onTap = _cup.count > 1 ? () => _toggleHold(index) : null;
     return Semantics(
-      label: 'Die ${index + 1}: $value$critical${held ? ', kept' : ''}',
+      label: strings.die(index + 1, value, critical: critical, kept: held),
       button: onTap != null,
       onTap: onTap,
       excludeSemantics: true,

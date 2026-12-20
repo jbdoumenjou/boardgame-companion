@@ -1,3 +1,5 @@
+import '../../l10n/strings.dart';
+
 import 'dart:math';
 
 import 'package:flutter/animation.dart';
@@ -30,9 +32,13 @@ class CatPainter extends CustomPainter {
     required this.time,
     required this.countdownProgress,
     required this.battleTime,
+    required this.strings,
   });
 
   final List<Finger> fingers;
+
+  /// The shouts and the victory text, in the app's language.
+  final Strings strings;
 
   /// Null until the first player is picked.
   final CatBattle? battle;
@@ -115,7 +121,7 @@ class CatPainter extends CustomPainter {
     if (winner != null && victory > 0) {
       _paintText(
         canvas,
-        'Victory!',
+        strings.victory,
         winner,
         _r * 2.8,
         size: 30,
@@ -160,7 +166,7 @@ class CatPainter extends CustomPainter {
     if (t < hit) {
       _paintText(
         canvas,
-        a.power.shout,
+        strings.shout(a.power),
         from,
         _r * 2.2,
         opacity: min(1, t / 0.15),
@@ -183,7 +189,7 @@ class CatPainter extends CustomPainter {
     }
     _paintText(
       canvas,
-      a.knockOut ? 'KO!' : 'Miss!',
+      a.knockOut ? strings.knockOut : strings.miss,
       to,
       _r * 1.9 + 24 * k,
       size: a.knockOut ? 28 : 22,
