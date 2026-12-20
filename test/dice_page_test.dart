@@ -15,8 +15,11 @@ void main() {
   Future<void> roll(WidgetTester tester) async {
     await tester.tap(find.byIcon(Icons.casino));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(seconds: 1));
   }
+
+  int valueOf(String label) =>
+      int.parse(RegExp(r': (\d+)').firstMatch(label)!.group(1)!);
 
   Iterable<String> dieLabels(WidgetTester tester) => tester
       .widgetList<Semantics>(find.byType(Semantics))
@@ -32,7 +35,7 @@ void main() {
     await roll(tester);
     final labels = dieLabels(tester).toList();
     expect(labels, hasLength(2));
-    final values = [for (final l in labels) int.parse(l.split(': ').last)];
+    final values = [for (final l in labels) valueOf(l)];
     expect(find.bySemanticsLabel('Total ${values[0] + values[1]}'), findsOne);
     expect(find.text('Roll again'), findsOneWidget);
     // Two dice: no count per face yet.
@@ -87,7 +90,7 @@ void main() {
 
     await roll(tester);
     for (final label in dieLabels(tester)) {
-      expect(int.parse(label.split(': ').last), inInclusiveRange(1, 20));
+      expect(valueOf(label), inInclusiveRange(1, 20));
     }
   });
 
@@ -122,5 +125,54 @@ void main() {
     expect(find.text('20 dice'), findsOneWidget);
     await roll(tester);
     expect(dieLabels(tester), hasLength(20));
+  });
+
+  testWidgets('tumbles, then shows the total once the dice land', (
+    tester,
+  ) async {
+    await openDice(tester);
+    await tester.tap(find.byIcon(Icons.casino));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.bySemanticsLabel('Rolling'), findsOneWidget);
+    expect(find.text('?'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.bySemanticsLabel('Rolling'), findsNothing);
+    expect(find.text('?'), findsNothing);
+  });
+
+  testWidgets('explains gold and red when a critical is rolled', (
+    tester,
+  ) async {
+    await openDice(tester);
+    await tester.tap(find.text('d4'));
+    for (var i = 0; i < 18; i++) {
+      await tester.tap(find.byTooltip('More dice'));
+    }
+    await tester.pump();
+    await roll(tester);
+
+    final labels = dieLabels(tester).toList();
+    for (final label in labels) {
+      final value = valueOf(label);
+      expect(label.contains('critical success'), value == 4, reason: label);
+      expect(label.contains('critical fail'), value == 1, reason: label);
+    }
+    // Twenty d4: both show up with this seed.
+    expect(find.text('Critical success'), findsOneWidget);
+    expect(find.text('Critical fail'), findsOneWidget);
+  });
+
+  testWidgets('no key without a critical', (tester) async {
+    await openDice(tester);
+    await tester.tap(find.text('d100'));
+    await tester.pump();
+    await roll(tester);
+    for (final label in dieLabels(tester)) {
+      expect(valueOf(label), inInclusiveRange(2, 99));
+    }
+    expect(find.text('Critical success'), findsNothing);
+    expect(find.text('Critical fail'), findsNothing);
   });
 }

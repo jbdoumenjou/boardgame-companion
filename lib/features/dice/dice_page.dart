@@ -6,10 +6,10 @@ import 'package:material_ui/material_ui.dart';
 import 'dice_cup.dart';
 import 'die_face.dart';
 
-/// Rolls any number of identical dice. The display suits every kind of game:
-/// the total for board games, pips on a d6, gold highest face and red 1 for
-/// role-playing games, held dice for Yahtzee-like games, and a count per face
-/// for dice pools.
+/// Rolls any number of identical dice on a felt tray. The display suits
+/// every kind of game: the total for board games, pips on a d6, a gold
+/// highest face and a red 1 for role-playing games, held dice for
+/// Yahtzee-like games, and a count per face for dice pools.
 class DicePage extends StatefulWidget {
   const DicePage({super.key, this.random});
 
@@ -23,13 +23,22 @@ class DicePage extends StatefulWidget {
 class _DicePageState extends State<DicePage>
     with SingleTickerProviderStateMixin {
   late final DiceCup _cup = DiceCup(random: widget.random ?? Random.secure());
-  late final AnimationController _shake = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 400),
-  )..addListener(() => setState(() {}));
+  late final AnimationController _shake =
+      AnimationController(vsync: this, duration: rollDuration)
+        ..addListener(() => setState(() {}))
+        ..addStatusListener((status) {
+          if (status == AnimationStatus.completed) {
+            HapticFeedback.lightImpact();
+          }
+        });
 
-  /// The dice that changed in the last roll; they shake.
+  /// The dice that changed in the last roll; they tumble.
   Set<int> _rolled = {};
+
+  static const rollDuration = Duration(milliseconds: 900);
+
+  /// Results are only shown once the dice have landed.
+  bool get _rolling => _shake.isAnimating;
 
   @override
   void dispose() {
@@ -145,64 +154,103 @@ class _DicePageState extends State<DicePage>
   }
 
   Widget _results(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    if (!_cup.hasRolled) {
-      return Center(
-        child: Text(
-          'Choose your dice, then tap Roll',
-          style: textTheme.titleMedium?.copyWith(color: Colors.white70),
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        // A dice tray: green felt in a wooden frame.
+        gradient: const RadialGradient(
+          radius: 1.1,
+          colors: [Color(0xFF2F7A4D), Color(0xFF123B24)],
         ),
-      );
-    }
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: const Color(0xFF6B4226), width: 8),
+        boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 12)],
+      ),
+      child: _cup.hasRolled
+          ? _landed(context)
+          : const Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Text(
+                  'Choose your dice, then tap Roll',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white70, fontSize: 18),
+                ),
+              ),
+            ),
+    );
+  }
+
+  Widget _landed(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    const onFelt = Colors.white;
     final many = _cup.count > 1;
+    final values = _cup.values;
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
         children: [
           if (many)
             Semantics(
-              label: 'Total ${_cup.total}',
+              label: _rolling ? 'Rolling' : 'Total ${_cup.total}',
               excludeSemantics: true,
               child: Column(
                 children: [
-                  Text('Total', style: textTheme.titleMedium),
                   Text(
-                    '${_cup.total}',
+                    'Total',
+                    style: textTheme.titleMedium?.copyWith(color: onFelt),
+                  ),
+                  Text(
+                    _rolling ? '?' : '${_cup.total}',
                     style: textTheme.displayLarge?.copyWith(
-                      fontWeight: FontWeight.w800,
+                      color: onFelt,
+                      fontWeight: FontWeight.w900,
+                      shadows: const [
+                        Shadow(
+                          color: Colors.black54,
+                          offset: Offset(0, 3),
+                          blurRadius: 6,
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
             ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           Wrap(
             alignment: WrapAlignment.center,
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              for (final (i, value) in _cup.values.indexed) _die(i, value),
-            ],
+            spacing: 14,
+            runSpacing: 14,
+            children: [for (final (i, value) in values.indexed) _die(i, value)],
           ),
-          if (_cup.count >= 3) ...[
-            const SizedBox(height: 20),
-            Text('By value', style: textTheme.titleSmall),
-            const SizedBox(height: 4),
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                for (final (:face, :count) in _cup.byFace)
-                  Chip(label: Text('$face × $count')),
-              ],
-            ),
+          if (!_rolling) ...[
+            _criticalKey(values),
+            if (_cup.count >= 3) ...[
+              const SizedBox(height: 16),
+              Text(
+                'By value',
+                style: textTheme.titleSmall?.copyWith(color: onFelt),
+              ),
+              const SizedBox(height: 4),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  for (final (:face, :count) in _cup.byFace)
+                    Chip(label: Text('$face × $count')),
+                ],
+              ),
+            ],
           ],
           if (many) ...[
             const SizedBox(height: 16),
             Text(
               'Tap a die to keep it for the next roll',
-              style: textTheme.bodySmall?.copyWith(color: Colors.white60),
+              style: textTheme.bodySmall?.copyWith(color: Colors.white70),
             ),
           ],
         ],
@@ -210,26 +258,69 @@ class _DicePageState extends State<DicePage>
     );
   }
 
+  /// Explains gold and red, only when one of them is on the table.
+  Widget _criticalKey(List<int> values) {
+    final sides = _cup.sides;
+    Widget entry(int value, String text, Color color) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          DieFace(value: value, sides: sides, size: 30),
+          const SizedBox(width: 8),
+          Text(
+            text,
+            style: TextStyle(color: color, fontWeight: FontWeight.w800),
+          ),
+        ],
+      ),
+    );
+    final entries = [
+      if (values.contains(sides))
+        entry(sides, 'Critical success', const Color(0xFFFFE082)),
+      if (values.contains(1))
+        entry(1, 'Critical fail', const Color(0xFFFF8A80)),
+    ];
+    if (entries.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: Wrap(alignment: WrapAlignment.center, children: entries),
+    );
+  }
+
   Widget _die(int index, int value) {
     final held = _cup.isHeld(index);
+    final tumbling = _rolled.contains(index) && _rolling;
     final t = _shake.value;
-    final shaking = _rolled.contains(index) && _shake.isAnimating;
+    final sides = _cup.sides;
+    // While tumbling, the die shows passing faces, then settles on its value.
+    final shown = tumbling && t < 0.75
+        ? (value + (t * 24).floor() * (index + 3)) % sides + 1
+        : value;
     final face = DieFace(
-      value: value,
-      sides: _cup.sides,
+      value: shown,
+      sides: sides,
       size: _dieSize,
       held: held,
+      showCritical: !tumbling,
+      // Two bounces, each lower than the last.
+      lift: tumbling ? (sin(2 * pi * t)).abs() * (1 - t) : 0,
+      angle: tumbling
+          ? (index.isEven ? 1 : -1) * 3 * pi * (1 - t) * (1 - t)
+          : 0,
     );
+    final critical = switch (DieLook.of(value, sides)) {
+      DieLook.best => ', critical success',
+      DieLook.worst => ', critical fail',
+      DieLook.plain => '',
+    };
     return Semantics(
-      label: 'Die ${index + 1}: $value${held ? ', kept' : ''}',
+      label: 'Die ${index + 1}: $value$critical${held ? ', kept' : ''}',
       button: _cup.count > 1,
       excludeSemantics: true,
       child: GestureDetector(
         onTap: _cup.count > 1 ? () => _toggleHold(index) : null,
-        child: Transform.rotate(
-          angle: shaking ? 0.35 * sin(t * pi * 4) * (1 - t) : 0,
-          child: face,
-        ),
+        child: face,
       ),
     );
   }

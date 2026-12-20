@@ -11,10 +11,11 @@ Helpers for our board game nights. Android only for now; iOS may come later.
   <img src="docs/images/cat-battle.gif" alt="Four cats summoned around the screen fight with a fish slap and spells until the green cat is crowned" width="300">
 </p>
 
-- **Dice**: roll 1 to 20 dice of 4, 6, 8, 10, 12, 20 or 100 sides. Shows the
-  total, pips on six-sided dice, the highest face in gold and 1 in red. Tap a
-  die to keep it for the next roll, as in Yahtzee; with 3 dice or more, a
-  count per face helps with dice pools.
+- **Dice**: roll 1 to 20 dice of 4, 6, 8, 10, 12, 20 or 100 sides on a felt
+  tray. Each die is drawn with its real shape and tumbles when rolled. A
+  critical success (the highest face) lands in sparkling gold, a critical fail
+  (a 1) in cracked red. Tap a die to keep it for the next roll, as in Yahtzee;
+  with 3 dice or more, a count per face helps with dice pools.
 
 ## Install on Android
 
