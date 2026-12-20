@@ -1,24 +1,23 @@
 package com.jbdoumenjou.boardgame_companion
 
+import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioTrack
-import kotlin.math.PI
+import android.media.MediaPlayer
 import kotlin.math.abs
-import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.pow
-import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * The sand timer's sounds, made here rather than recorded: a chiptune
- * loop whose tempo the timer raises as the sand runs out, and a snail
- * phone's ring when the time is up. Our own, free of any rights.
+ * The sand timer's sounds: a chiptune loop, our own tune made here, whose
+ * tempo the timer raises as the sand runs out; and a snail phone's ring
+ * when the time is up.
  */
-class TimerSound {
+class TimerSound(private val context: Context) {
     private val rate = 22050
 
     @Volatile private var bpm = 100.0
@@ -42,115 +41,20 @@ class TimerSound {
     }
 
     /**
-     * The end of a turn, like a snail phone in a pirate cartoon: two
-     * rings of "purupurupuru", then "gacha!", the receiver picked up. Made
-     * off the main thread, played on the alarm volume like a ring.
+     * The end of a turn, like a snail phone in a pirate cartoon: two rings
+     * of "purupurupuru", voiced by the app's author, then a "gacha!" made
+     * here, the receiver picked up (res/raw/ring.wav). On the alarm
+     * volume, like a ring.
      */
     fun ring() {
-        Thread(::snailPhone).start()
-    }
-
-    private fun snailPhone() {
-        val out = ArrayList<Float>()
-        ring(out, Random(1))
-        rest(out, 0.45)
-        ring(out, Random(2))
-        rest(out, 0.3)
-        gacha(out, Random(3))
-        val peak = out.maxOf { abs(it) }.coerceAtLeast(1e-6f)
-        val pcm = ShortArray(out.size) { (out[it] / peak * 0.9f * 32000).toInt().toShort() }
-        val track = track(AudioAttributes.USAGE_ALARM, pcm.size * 2, AudioTrack.MODE_STATIC)
-        track.write(pcm, 0, pcm.size)
-        track.setNotificationMarkerPosition(pcm.size)
-        track.setPlaybackPositionUpdateListener(object : AudioTrack.OnPlaybackPositionUpdateListener {
-            override fun onMarkerReached(t: AudioTrack) = t.release()
-            override fun onPeriodicNotification(t: AudioTrack) {}
-        })
-        track.play()
-    }
-
-    /** "purupurupuru": four "puru" in a round voice, the "pu" popping
-     * from silence, the "ru" rolled; the pitch swaps like an old ring. */
-    private fun ring(out: ArrayList<Float>, random: Random) {
-        val syllable = 0.25
-        val count = 4
-        fun part(t: Double) = (t * count) % 1.0
-        voice(
-            out, syllable * count,
-            pitch = { t, s -> (if (part(t) < 0.45) 330.0 else 290.0) * (1 + 0.03 * sin(2 * PI * 6 * s)) },
-            mouth = { t -> if (part(t) < 0.45) doubleArrayOf(320.0, 800.0) else doubleArrayOf(380.0, 1000.0) },
-            loud = { t ->
-                val u = part(t)
-                val level = if (u < 0.45) min(1.0, u / 0.06)
-                else 0.55 + 0.45 * sin(2 * PI * 26 * t * syllable * count)
-                level * min(1.0, (1 - t) / 0.08)
-            },
-            random = random,
-        )
-    }
-
-    /** The receiver picked up: a low clack, then a short click. */
-    private fun gacha(out: ArrayList<Float>, random: Random) {
-        repeat((0.12 * rate).toInt()) { i ->
-            val s = i.toDouble() / rate
-            val clack = sin(2 * PI * 140 * s) * exp(-s * 45) * 0.9
-            val click = if (s > 0.06) exp(-(s - 0.06) * 120) * 0.5 else 0.0
-            val noise = (random.nextDouble() * 2 - 1) * (exp(-s * 90) * 0.7 + click)
-            out.add(((clack + noise) * 0.5).toFloat())
-        }
-    }
-
-    /**
-     * A voice: harmonics shaped by two mouth resonances that move.
-     * [pitch] in Hz and [mouth] (two resonances) and [loud] follow t, from
-     * 0 to 1 through the sound, s in seconds.
-     */
-    private fun voice(
-        out: ArrayList<Float>,
-        duration: Double,
-        pitch: (Double, Double) -> Double,
-        mouth: (Double) -> DoubleArray,
-        loud: (Double) -> Double,
-        random: Random,
-    ) {
-        val n = (duration * rate).toInt()
-        var phase = 0.0
-        var gains = DoubleArray(0)
-        for (i in 0 until n) {
-            val t = i.toDouble() / n
-            val s = i.toDouble() / rate
-            val f0 = pitch(t, s)
-            phase += 2 * PI * f0 / rate
-            if (i % 32 == 0) {
-                val (f1, f2) = mouth(t)
-                gains = DoubleArray(min(20, (8000 / f0).toInt())) {
-                    val f = (it + 1) * f0
-                    (1 / (1 + ((f - f1) / 200).pow(2)) + 0.7 / (1 + ((f - f2) / 300).pow(2)) + 0.03) /
-                        (it + 1.0).pow(0.4)
-                }
-            }
-            var v = 0.0
-            for (k in gains.indices) v += gains[k] * sin((k + 1) * phase)
-            v += (random.nextDouble() * 2 - 1) * 0.03
-            out.add((v * loud(t) * 0.25).toFloat())
-        }
-    }
-
-    /** Smoothly between keyframes of (time, values...). */
-    private fun between(keys: Array<DoubleArray>, t: Double): DoubleArray {
-        for (k in 1 until keys.size) {
-            val a = keys[k - 1]
-            val b = keys[k]
-            if (t <= b[0]) {
-                val u = 0.5 - 0.5 * cos(PI * (t - a[0]) / (b[0] - a[0]))
-                return DoubleArray(a.size - 1) { a[it + 1] + (b[it + 1] - a[it + 1]) * u }
-            }
-        }
-        return keys.last().copyOfRange(1, keys.last().size)
-    }
-
-    private fun rest(out: ArrayList<Float>, duration: Double) {
-        repeat((duration * rate).toInt()) { out.add(0f) }
+        val attributes = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ALARM)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+        val player = MediaPlayer.create(context, R.raw.ring, attributes, AudioManager.AUDIO_SESSION_ID_GENERATE)
+            ?: return
+        player.setOnCompletionListener { it.release() }
+        player.start()
     }
 
     private fun track(usage: Int, bytes: Int, mode: Int): AudioTrack = AudioTrack.Builder()
