@@ -8,13 +8,21 @@ const arcaneGold = Color(0xFFE0B54A);
 /// A dice mat for heroic fantasy: dark leather in a gold frame, with a rune
 /// circle that turns and lights up while the dice roll. Drawn in code.
 class ArcaneTrayPainter extends CustomPainter {
-  ArcaneTrayPainter({required this.spin, required this.glow});
+  ArcaneTrayPainter({
+    required this.spin,
+    required this.glow,
+    this.framed = true,
+  });
 
   /// Rotation of the rune circle, in radians.
   final double spin;
 
   /// Extra light while the dice roll, from 0 to 1.
   final double glow;
+
+  /// The leather and the gold frame; without them, only the rune circle,
+  /// as on the app icon.
+  final bool framed;
 
   /// Runes made of straight strokes, on a 2 by 3 grid. Invented shapes,
   /// not any real alphabet.
@@ -31,14 +39,16 @@ class ArcaneTrayPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final rect = (Offset.zero & size).deflate(4);
     final frame = RRect.fromRectAndRadius(rect, const Radius.circular(20));
-    canvas.drawRRect(
-      frame,
-      Paint()
-        ..shader = const RadialGradient(
-          radius: 0.9,
-          colors: [Color(0xFF3B2452), Color(0xFF150B23)],
-        ).createShader(rect),
-    );
+    if (framed) {
+      canvas.drawRRect(
+        frame,
+        Paint()
+          ..shader = const RadialGradient(
+            radius: 0.9,
+            colors: [Color(0xFF3B2452), Color(0xFF150B23)],
+          ).createShader(rect),
+      );
+    }
 
     final c = rect.center;
     final r = rect.shortestSide * 0.44;
@@ -100,6 +110,7 @@ class ArcaneTrayPainter extends CustomPainter {
       canvas.restore();
     }
 
+    if (!framed) return;
     // Gold frame: a thick and a thin line, with a jewel in each corner.
     canvas
       ..drawRRect(frame, stroke(0.9, 3))
@@ -124,5 +135,7 @@ class ArcaneTrayPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(ArcaneTrayPainter oldDelegate) =>
-      oldDelegate.spin != spin || oldDelegate.glow != glow;
+      oldDelegate.spin != spin ||
+      oldDelegate.glow != glow ||
+      oldDelegate.framed != framed;
 }
