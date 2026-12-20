@@ -297,7 +297,11 @@ class _ScorePageState extends State<ScorePage> {
     });
     _save();
     HapticFeedback.mediumImpact();
-    if (game.finished) return;
+    if (game.finished) {
+      // The last score's undo bar must not follow onto the victory screen.
+      ScaffoldMessenger.of(context).removeCurrentSnackBar();
+      return;
+    }
     final s = Strings.of(context);
     ScaffoldMessenger.of(context)
       ..removeCurrentSnackBar()

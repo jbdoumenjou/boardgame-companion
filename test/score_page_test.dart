@@ -117,6 +117,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Hugo triumphs!'), findsOneWidget);
     expect(saved(store).finished, isTrue);
+    expect(find.byType(SnackBar), findsNothing);
 
     await tester.tap(find.text('Resume the quest'));
     await tester.pumpAndSettle();
@@ -394,6 +395,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Hugo triumphs!'), findsOneWidget);
     expect(saved(store).finished, isTrue);
+    expect(find.byType(SnackBar), findsNothing);
 
     // A mistaken tap: undo it and play on.
     await tester.tap(find.text('Undo the last change'));
@@ -566,6 +568,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Hugo triumphs!'), findsOneWidget);
     expect(saved(store).finished, isTrue);
+    // The last score's undo bar does not follow onto the victory screen.
+    expect(find.byType(SnackBar), findsNothing);
 
     // Ended too early: undo reopens the last round.
     await tester.tap(find.text('Undo the last change'));
