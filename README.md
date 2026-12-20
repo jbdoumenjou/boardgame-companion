@@ -11,6 +11,20 @@ Helpers for our board game nights. Android only for now; iOS may come later.
   <img src="docs/images/cat-battle.gif" alt="Four cats summoned around the screen fight with a fish slap and spells until the green cat is crowned" width="300">
 </p>
 
+- **Dice**: roll 1 to 20 dice of 3, 4, 6, 8, 10, 12, 20 or 100 sides on a
+  heroic fantasy mat, where a rune circle lights up as the dice tumble.
+  - **Criticals:** the highest face lands in gold with a burst of light; a 1
+    lands in cracked red and shudders.
+  - **Keep dice:** tap a die to seal it; the next roll leaves it as it is, as
+    in Yahtzee.
+  - **Turns:** a badge counts the rolls; the ↻ button starts a new turn.
+  - **Dice pools:** with 3 dice or more, a count per face.
+  - **Help:** the ? button explains it all in a few lines.
+
+<p align="center">
+  <img src="docs/images/dice.gif" alt="Four twenty-sided dice tumble on a rune mat: two land on a golden 20, one on a red 1. A 20 is kept, the others are rerolled, then the turn is reset" width="300">
+</p>
+
 ## Install on Android
 
 No Play Store needed. Takes two minutes, on any phone with Android 7 or newer.
