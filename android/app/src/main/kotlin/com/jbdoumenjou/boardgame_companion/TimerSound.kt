@@ -53,9 +53,9 @@ class TimerSound {
     private fun snailPhone() {
         val out = ArrayList<Float>()
         ring(out, Random(1))
-        rest(out, 0.3)
+        rest(out, 0.45)
         ring(out, Random(2))
-        rest(out, 0.25)
+        rest(out, 0.3)
         gacha(out, Random(3))
         val peak = out.maxOf { abs(it) }.coerceAtLeast(1e-6f)
         val pcm = ShortArray(out.size) { (out[it] / peak * 0.9f * 32000).toInt().toShort() }
@@ -72,17 +72,17 @@ class TimerSound {
     /** "purupurupuru": four "puru" in a round voice, the "pu" popping
      * from silence, the "ru" rolled; the pitch swaps like an old ring. */
     private fun ring(out: ArrayList<Float>, random: Random) {
-        val syllable = 0.15
+        val syllable = 0.25
         val count = 4
         fun part(t: Double) = (t * count) % 1.0
         voice(
             out, syllable * count,
-            pitch = { t, s -> (if (part(t) < 0.45) 700.0 else 610.0) * (1 + 0.03 * sin(2 * PI * 9 * s)) },
+            pitch = { t, s -> (if (part(t) < 0.45) 330.0 else 290.0) * (1 + 0.03 * sin(2 * PI * 6 * s)) },
             mouth = { t -> if (part(t) < 0.45) doubleArrayOf(320.0, 800.0) else doubleArrayOf(380.0, 1000.0) },
             loud = { t ->
                 val u = part(t)
                 val level = if (u < 0.45) min(1.0, u / 0.06)
-                else 0.55 + 0.45 * sin(2 * PI * 34 * t * syllable * count)
+                else 0.55 + 0.45 * sin(2 * PI * 26 * t * syllable * count)
                 level * min(1.0, (1 - t) / 0.08)
             },
             random = random,
