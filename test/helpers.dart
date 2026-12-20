@@ -1,15 +1,37 @@
 import 'package:boardgame_companion/l10n/strings.dart';
+import 'package:boardgame_companion/shared/store.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// An app around [home] with the app's texts, in English unless [locale]
-/// says otherwise.
-Widget localized(Widget home, {Locale locale = const Locale('en')}) =>
-    MaterialApp(
-      locale: locale,
-      supportedLocales: Strings.supportedLocales,
-      localizationsDelegates: [
-        Strings.delegate,
-        ...GlobalMaterialLocalizations.delegates,
-      ],
-      home: home,
-    );
+/// says otherwise, and [store] (empty by default) for screens that keep
+/// things.
+Widget localized(
+  Widget home, {
+  Locale locale = const Locale('en'),
+  Store? store,
+}) => StoreScope(
+  store: store ?? MemoryStore(),
+  child: MaterialApp(
+    locale: locale,
+    supportedLocales: Strings.supportedLocales,
+    localizationsDelegates: [
+      Strings.delegate,
+      ...GlobalMaterialLocalizations.delegates,
+    ],
+    home: home,
+  ),
+);
+
+/// A storage that reads [values] but fails every write, like a full disk.
+class FullStore extends MemoryStore {
+  FullStore([super.values]);
+
+  @override
+  Future<void> write(String key, String value) async =>
+      throw PlatformException(code: 'full');
+
+  @override
+  Future<void> remove(String key) async =>
+      throw PlatformException(code: 'full');
+}

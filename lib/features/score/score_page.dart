@@ -1,0 +1,1546 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../l10n/strings.dart';
+import '../../shared/arcane_theme.dart';
+import '../../shared/arcane_tray.dart';
+import '../../shared/cat_art.dart';
+import '../../shared/store.dart';
+import 'score_game.dart';
+
+/// Keeps the score of any game: gather a party of cat heroes, then add and
+/// take points in the Hall of Legends until the quest ends. The game is
+/// saved after every change, so it survives the app closing.
+class ScorePage extends StatefulWidget {
+  const ScorePage({super.key});
+
+  static const gameKey = 'score_game';
+  static const heroesKey = 'score_heroes';
+  static const keys = {gameKey, heroesKey};
+
+  /// Amounts every hero's buttons add, and take away.
+  static const amounts = [1, 5, 10];
+
+  /// Rows wait this long after the last change before moving to their new
+  /// rank, so a row never jumps away from under a finger.
+  static const sortDelay = Duration(milliseconds: 1500);
+
+  @override
+  State<ScorePage> createState() => _ScorePageState();
+}
+
+class _ScorePageState extends State<ScorePage> {
+  /// Past heroes shown as chips.
+  static const _recentChips = 8;
+
+  late final Store _store = StoreScope.of(context);
+
+  /// The page's own messenger: its undo bars leave with it, so none can
+  /// act on a page that is gone.
+  final _messenger = GlobalKey<ScaffoldMessengerState>();
+  late final Heroes _heroes = _readHeroes();
+  late ScoreGame? _game = _readGame();
+
+  // Gathering the party.
+  final _party = <Player>[];
+  var _goal = Goal.highest;
+  final _name = TextEditingController();
+  final _nameFocus = FocusNode();
+  final _target = TextEditingController();
+  final _rounds = TextEditingController();
+
+  // The Hall: rows in their shown order, and the last change of each.
+  late List<int> _order = _game?.ranking() ?? [];
+  final _pops = <int, ({int amount, int id})>{};
+  var _popId = 0;
+  Timer? _sortTimer;
+
+  Heroes _readHeroes() {
+    final json = _store.read(ScorePage.heroesKey);
+    if (json == null) return Heroes();
+    try {
+      return Heroes.fromJson(json);
+    } on Object catch (error) {
+      debugPrint('Past heroes unreadable, starting over: $error');
+      return Heroes();
+    }
+  }
+
+  ScoreGame? _readGame() {
+    final json = _store.read(ScorePage.gameKey);
+    if (json == null) return null;
+    try {
+      return ScoreGame.fromJson(json);
+    } on Object catch (error) {
+      debugPrint('Saved game unreadable, starting over: $error');
+      return null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _sortTimer?.cancel();
+    _name.dispose();
+    _nameFocus.dispose();
+    _target.dispose();
+    _rounds.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final game = _game;
+    if (game == null) {
+      unawaited(_store.tryRemove(ScorePage.gameKey));
+    } else {
+      unawaited(_store.tryWrite(ScorePage.gameKey, game.toJson()));
+    }
+  }
+
+  // Party
+
+  void _addToParty(String raw) {
+    // A known hero comes back under their own name: "lea" is Léa.
+    final name = _heroes.known(raw) ?? raw.trim();
+    if (name.isEmpty || _party.any((p) => Heroes.same(p.name, name))) {
+      _name.clear();
+      return;
+    }
+    final taken = {for (final p in _party) p.cat};
+    setState(() {
+      _party.add(Player(name: name, cat: _heroes.catFor(name, taken)));
+      _name.clear();
+    });
+  }
+
+  void _forget(String name) {
+    final forgotten = _heroes.forget(name);
+    if (forgotten == null) return;
+    setState(() {});
+    _saveHeroes();
+    final s = Strings.of(context);
+    _messenger.currentState!
+      ..removeCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          backgroundColor: const Color(0xFF2A1B3D),
+          content: Text(
+            s.forgotten(name),
+            style: const TextStyle(color: Colors.white, fontFamily: 'serif'),
+          ),
+          action: SnackBarAction(
+            label: s.undo,
+            textColor: arcaneGold,
+            onPressed: () {
+              setState(() => _heroes.restore(name, forgotten));
+              _saveHeroes();
+            },
+          ),
+        ),
+      );
+  }
+
+  void _saveHeroes() =>
+      unawaited(_store.tryWrite(ScorePage.heroesKey, _heroes.toJson()));
+
+  void _begin() {
+    for (final p in _party) {
+      _heroes.remember(p.name, p.cat);
+    }
+    _saveHeroes();
+    int? positive(TextEditingController field) {
+      final n = int.tryParse(field.text);
+      return n == null || n <= 0 ? null : n;
+    }
+
+    _start(
+      ScoreGame(
+        players: List.of(_party),
+        goal: _goal,
+        target: positive(_target),
+        rounds: positive(_rounds),
+      ),
+    );
+    _party.clear();
+  }
+
+  void _start(ScoreGame? game) {
+    _sortTimer?.cancel();
+    // A bar left from the previous game must not undo in this one.
+    _messenger.currentState!.removeCurrentSnackBar();
+    setState(() {
+      _game = game;
+      _order = game?.ranking() ?? [];
+      _pops.clear();
+    });
+    _save();
+  }
+
+  // Hall
+
+  /// Changes a score by [amount]. A held button repeats with [merge], so
+  /// that the whole hold is a single change, shown and undone as one.
+  void _change(int player, int amount, {bool merge = false}) {
+    final game = _game!;
+    final wasReached = game.reached;
+    setState(() {
+      game.add(player, amount, merge: merge);
+      final total = merge && game.history.isNotEmpty
+          ? game.history.last.amount
+          : amount;
+      _pops[player] = (amount: total, id: _popId++);
+      // Reaching the goal ends the quest; the victory screen can undo it.
+      if (!wasReached && game.reached) game.finished = true;
+    });
+    HapticFeedback.selectionClick();
+    _sortSoon();
+    _save();
+    if (game.finished) {
+      _messenger.currentState!.removeCurrentSnackBar();
+    } else if (!merge) {
+      // A hold shows its total when released.
+      _announce();
+    }
+  }
+
+  /// Shows the last change in a bar that can undo it.
+  void _announce() {
+    final game = _game!;
+    if (game.finished || game.history.isEmpty) return;
+    final last = game.history.last;
+    final s = Strings.of(context);
+    // Replaced at once, so bars never queue up.
+    _messenger.currentState!
+      ..removeCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          backgroundColor: const Color(0xFF2A1B3D),
+          content: Text(
+            s.changed(game.players[last.player].name, last.amount),
+            style: const TextStyle(color: Colors.white, fontFamily: 'serif'),
+          ),
+          duration: const Duration(seconds: 3),
+          action: SnackBarAction(
+            label: s.undo,
+            textColor: arcaneGold,
+            onPressed: _undo,
+          ),
+        ),
+      );
+  }
+
+  void _undo() {
+    // The bar told of the change just undone: its Undo would take another.
+    _messenger.currentState!.removeCurrentSnackBar();
+    setState(() {
+      final last = _game!.undo();
+      if (last != null) _pops.remove(last.player);
+    });
+    _sortSoon();
+    _save();
+  }
+
+  void _sortSoon() {
+    _sortTimer?.cancel();
+    _sortTimer = Timer(ScorePage.sortDelay, () {
+      if (mounted) setState(() => _order = _game!.ranking());
+    });
+  }
+
+  Future<void> _addHeroMidGame() async {
+    final name = await showDialog<String>(
+      context: context,
+      builder: (context) => _themed(
+        context,
+        _NameDialog(
+          heroes: _heroes,
+          taken: {for (final p in _game!.players) p.name},
+          takenCats: {for (final p in _game!.players) p.cat},
+        ),
+      ),
+    );
+    final game = _game!;
+    final trimmed = name == null ? '' : _heroes.known(name) ?? name.trim();
+    if (trimmed.isEmpty ||
+        game.players.any((p) => Heroes.same(p.name, trimmed))) {
+      return;
+    }
+    final cat = _heroes.catFor(trimmed, {for (final p in game.players) p.cat});
+    _heroes.remember(trimmed, cat);
+    _saveHeroes();
+    setState(() {
+      game.addPlayer(trimmed, cat);
+      _order = [..._order, game.players.length - 1];
+    });
+    // Joining at 0 may put them ahead of someone below 0.
+    _sortSoon();
+    _save();
+  }
+
+  Future<void> _leave() async {
+    final s = Strings.of(context);
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (context) => _themed(
+        context,
+        AlertDialog(
+          content: Text(s.leaveQuest),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(s.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(s.newParty),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (leave ?? false) _start(null);
+  }
+
+  void _endRound() {
+    final game = _game!;
+    final ended = game.round;
+    setState(() {
+      game.endRound();
+      // The last round played ends the quest; the victory screen can undo.
+      if (game.roundsOver) game.finished = true;
+    });
+    _save();
+    HapticFeedback.mediumImpact();
+    if (game.finished) {
+      // The last score's undo bar must not follow onto the victory screen.
+      _messenger.currentState!.removeCurrentSnackBar();
+      return;
+    }
+    final s = Strings.of(context);
+    _messenger.currentState!
+      ..removeCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          backgroundColor: const Color(0xFF2A1B3D),
+          content: Text(
+            s.roundEnded(ended),
+            style: const TextStyle(color: Colors.white, fontFamily: 'serif'),
+          ),
+          duration: const Duration(seconds: 3),
+          action: SnackBarAction(
+            label: s.undo,
+            textColor: arcaneGold,
+            onPressed: _undo,
+          ),
+        ),
+      );
+  }
+
+  /// "Round 3", and the score sheet.
+  Widget _roundBar(BuildContext context, ScoreGame game) {
+    final s = Strings.of(context);
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 12,
+      runSpacing: 8,
+      children: [
+        Text(
+          game.lastRound
+              ? s.lastRound
+              : game.rounds == null
+              ? s.round(game.round)
+              : s.roundOf(game.round, game.rounds!),
+          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+            color: game.lastRound ? const Color(0xFFFFE9A8) : arcaneGold,
+            fontWeight: game.lastRound ? FontWeight.w900 : FontWeight.w700,
+            letterSpacing: 1,
+            shadows: game.lastRound
+                ? const [Shadow(color: arcaneGold, blurRadius: 12)]
+                : null,
+          ),
+        ),
+        IconButton.outlined(
+          icon: const Icon(Icons.table_chart_outlined),
+          tooltip: s.scoreSheet,
+          onPressed: () => _showSheet(game),
+        ),
+      ],
+    );
+  }
+
+  void _showSheet(ScoreGame game) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: const Color(0xFF221533),
+      builder: (context) => _themed(context, _ScoreSheet(game: game)),
+    );
+  }
+
+  void _finish(bool finished) {
+    _messenger.currentState!.hideCurrentSnackBar();
+    setState(() => _game!.finished = finished);
+    _save();
+  }
+
+  Future<void> _editScore(int player) async {
+    final amount = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: const Color(0xFF221533),
+      builder: (context) =>
+          _themed(context, _ScorePad(player: _game!.players[player])),
+    );
+    if (amount != null && amount != 0) _change(player, amount);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ScaffoldMessenger(
+      key: _messenger,
+      child: Theme(
+        data: arcaneTheme(Theme.of(context)),
+        child: Builder(
+          builder: (context) {
+            final game = _game;
+            if (game == null) return _partyView(context);
+            if (game.finished) return _victoryView(context, game);
+            return _hallView(context, game);
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _partyView(BuildContext context) {
+    final s = Strings.of(context);
+    final textTheme = Theme.of(context).textTheme;
+    final past = [
+      for (final name in _heroes.names)
+        if (!_party.any((p) => p.name == name)) name,
+    ];
+    return Scaffold(
+      appBar: AppBar(title: Text(s.scores)),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Text(
+              s.partyTitle,
+              textAlign: TextAlign.center,
+              style: textTheme.headlineSmall?.copyWith(color: arcaneGold),
+            ),
+            const SizedBox(height: 16),
+            _HeroNameField(
+              controller: _name,
+              focusNode: _nameFocus,
+              heroes: _heroes,
+              taken: {for (final p in _party) p.name},
+              takenCats: {for (final p in _party) p.cat},
+              onName: _addToParty,
+              decoration: InputDecoration(
+                labelText: s.heroName,
+                border: const OutlineInputBorder(),
+                suffixIcon: IconButton(
+                  icon: const Icon(Icons.person_add_alt_1),
+                  tooltip: s.addHero,
+                  onPressed: () => _addToParty(_name.text),
+                ),
+              ),
+            ),
+            if (past.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              Text(s.pastHeroes, style: textTheme.titleSmall),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  // The most recent; suggestions search them all.
+                  for (final name in past.take(_recentChips))
+                    InputChip(
+                      avatar: CatAvatar(
+                        look: CatLook.forIndex(_heroes.catOf(name)!),
+                        size: 24,
+                      ),
+                      label: Text(name),
+                      onPressed: () => _addToParty(name),
+                      // Forgets the hero for good, unlike removing them
+                      // from the party below.
+                      onDeleted: () => _forget(name),
+                      deleteButtonTooltipMessage: s.forgetHero(name),
+                    ),
+                ],
+              ),
+            ],
+            const SizedBox(height: 16),
+            for (final p in _party)
+              ListTile(
+                leading: CatAvatar(look: CatLook.forIndex(p.cat), size: 48),
+                title: Text(p.name, style: textTheme.titleMedium),
+                trailing: IconButton(
+                  icon: const Icon(Icons.close),
+                  tooltip: s.removeHero(p.name),
+                  onPressed: () => setState(() => _party.remove(p)),
+                ),
+              ),
+            const SizedBox(height: 16),
+            SegmentedButton<Goal>(
+              segments: [
+                ButtonSegment(
+                  value: Goal.highest,
+                  icon: const Icon(Icons.arrow_upward),
+                  label: Text(s.highestWins),
+                ),
+                ButtonSegment(
+                  value: Goal.lowest,
+                  icon: const Icon(Icons.arrow_downward),
+                  label: Text(s.lowestWins),
+                ),
+              ],
+              selected: {_goal},
+              onSelectionChanged: (goal) => setState(() => _goal = goal.single),
+            ),
+            const SizedBox(height: 20),
+            TextField(
+              controller: _target,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: InputDecoration(
+                labelText: s.endsAt,
+                hintText: s.noLimit,
+                prefixIcon: const Icon(Icons.flag),
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _rounds,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: InputDecoration(
+                labelText: s.roundsLimit,
+                hintText: s.noLimit,
+                prefixIcon: const Icon(Icons.repeat),
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 24),
+            ConstrainedBox(
+              // Grows with large text instead of cutting it.
+              constraints: const BoxConstraints(minHeight: 56),
+              child: FilledButton.icon(
+                icon: const Icon(Icons.auto_awesome),
+                label: Text(
+                  s.beginQuest,
+                  style: const TextStyle(
+                    fontFamily: 'serif',
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                onPressed: _party.isEmpty ? null : _begin,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _hallView(BuildContext context, ScoreGame game) {
+    final s = Strings.of(context);
+    // Rows grow with the phone's text size, and with a goal's bar.
+    final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
+    // Name and score on top, the six buttons below; grows with the text.
+    final bar = game.target == null ? 0.0 : 12.0;
+    // Name over score take about 66 at 1× text; the buttons stay 48.
+    final rowHeight = 82 + 48 + bar + 66 * max(textScale, 1) - 66 + 18;
+    final leaders = game.leaders;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(s.hallTitle),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.undo),
+            tooltip: s.undo,
+            onPressed: game.history.isEmpty ? null : _undo,
+          ),
+          PopupMenuButton<void Function()>(
+            onSelected: (action) => action(),
+            itemBuilder: (_) => [
+              PopupMenuItem(value: _addHeroMidGame, child: Text(s.addHero)),
+              PopupMenuItem(
+                value: () => _finish(true),
+                child: Text(s.endQuest),
+              ),
+              PopupMenuItem(value: _leave, child: Text(s.newParty)),
+            ],
+          ),
+        ],
+      ),
+      // At the thumb, where scoring down the list ends.
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 56),
+            child: FilledButton.icon(
+              icon: Icon(game.lastRound ? Icons.flag : Icons.skip_next),
+              label: Text(
+                game.lastRound ? s.endQuest : s.nextRound,
+                style: const TextStyle(
+                  fontFamily: 'serif',
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              onPressed: game.roundStarted ? _endRound : null,
+            ),
+          ),
+        ),
+      ),
+      body: SafeArea(
+        child: Container(
+          margin: const EdgeInsets.all(12),
+          child: CustomPaint(
+            painter: ArcaneTrayPainter(spin: 0.2, glow: 0),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 20),
+              child: Column(
+                children: [
+                  _roundBar(context, game),
+                  const SizedBox(height: 12),
+                  if (game.history.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.touch_app, color: arcaneGold),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              s.anyAmountHint,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(color: Colors.white70),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  SizedBox(
+                    height: _order.length * rowHeight,
+                    child: Stack(
+                      children: [
+                        for (final (position, player) in _order.indexed)
+                          AnimatedPositioned(
+                            key: ValueKey(player),
+                            duration: const Duration(milliseconds: 450),
+                            curve: Curves.easeInOutCubic,
+                            top: position * rowHeight,
+                            left: 0,
+                            right: 0,
+                            height: rowHeight - 8,
+                            child: _HeroCard(
+                              player: game.players[player],
+                              rank: game.rank(player),
+                              leader: leaders.contains(player),
+                              pop: _pops[player],
+                              progress: game.target == null
+                                  ? null
+                                  : game.progress(player),
+                              lowestWins: game.goal == Goal.lowest,
+                              roundPoints: game.roundPoints(player),
+                              onAmount: (amount, {merge = false}) =>
+                                  _change(player, amount, merge: merge),
+                              onHoldEnd: _announce,
+                              onEdit: () => _editScore(player),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _victoryView(BuildContext context, ScoreGame game) {
+    final s = Strings.of(context);
+    final textTheme = Theme.of(context).textTheme;
+    final leaders = game.leaders;
+    // Everyone level: everyone wins.
+    final winners = leaders.isEmpty
+        ? [for (var i = 0; i < game.players.length; i++) i]
+        : [
+            for (final i in game.ranking())
+              if (leaders.contains(i)) i,
+          ];
+    return Scaffold(
+      appBar: AppBar(title: Text(s.victoryTitle)),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            SizedBox(
+              height: 200,
+              child: CustomPaint(
+                painter: _RaysPainter(),
+                child: Center(
+                  child: Wrap(
+                    alignment: WrapAlignment.center,
+                    children: [
+                      for (final w in winners.take(3))
+                        CatAvatar(
+                          look: CatLook.forIndex(game.players[w].cat),
+                          size: winners.length == 1 ? 150 : 100,
+                          crowned: true,
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Text(
+              s.triumph([for (final w in winners) game.players[w].name]),
+              textAlign: TextAlign.center,
+              style: textTheme.headlineMedium?.copyWith(
+                color: const Color(0xFFFFE9A8),
+                fontWeight: FontWeight.w900,
+                shadows: const [Shadow(color: arcaneGold, blurRadius: 16)],
+              ),
+            ),
+            const SizedBox(height: 16),
+            for (final i in game.ranking())
+              ListTile(
+                leading: CatAvatar(
+                  look: CatLook.forIndex(game.players[i].cat),
+                  size: 40,
+                ),
+                // Tied heroes share their place: 1, 1, 3.
+                title: Text('${game.rank(i)}. ${game.players[i].name}'),
+                trailing: Text(
+                  '${game.players[i].score}',
+                  style: textTheme.titleLarge?.copyWith(color: arcaneGold),
+                ),
+              ),
+            const SizedBox(height: 16),
+            if (game.round > 1 || game.roundStarted) ...[
+              OutlinedButton.icon(
+                icon: const Icon(Icons.table_chart_outlined),
+                label: Text(s.scoreSheet),
+                onPressed: () => _showSheet(game),
+              ),
+              const SizedBox(height: 8),
+            ],
+            FilledButton.icon(
+              icon: const Icon(Icons.replay),
+              label: Text(s.rematch),
+              onPressed: () => _start(game.rematch()),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.group_add),
+              label: Text(s.newParty),
+              onPressed: () => _start(null),
+            ),
+            if (game.history.isNotEmpty)
+              TextButton.icon(
+                icon: const Icon(Icons.undo),
+                label: Text(s.undoLast),
+                onPressed: () {
+                  _undo();
+                  _finish(false);
+                },
+              ),
+            // After the last round there is none to resume: Undo the last
+            // change reopens it.
+            if (!game.roundsOver)
+              TextButton(
+                onPressed: () => _finish(false),
+                child: Text(s.resumeQuest),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One hero in the Hall: rank, cat, name and score on top; below, a
+/// button for each amount to take away or add.
+class _HeroCard extends StatelessWidget {
+  const _HeroCard({
+    required this.player,
+    required this.rank,
+    required this.leader,
+    required this.pop,
+    required this.progress,
+    required this.lowestWins,
+    required this.roundPoints,
+    required this.onAmount,
+    required this.onHoldEnd,
+    required this.onEdit,
+  });
+
+  final Player player;
+  final int rank;
+  final bool leader;
+  final ({int amount, int id})? pop;
+
+  /// Way to the goal, from 0 to 1; null without a goal.
+  final double? progress;
+  final bool lowestWins;
+
+  /// Points made in the round being played.
+  final int roundPoints;
+  final void Function(int amount, {bool merge}) onAmount;
+  final VoidCallback onHoldEnd;
+  final VoidCallback onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Strings.of(context);
+    final textTheme = Theme.of(context).textTheme;
+    final progress = this.progress;
+    Widget button(int amount) => _AmountButton(
+      amount: amount,
+      tooltip: amount > 0
+          ? s.morePoint(player.name, amount)
+          : s.lessPoint(player.name, -amount),
+      onAmount: onAmount,
+      onHoldEnd: onHoldEnd,
+    );
+
+    return Semantics(
+      label: s.heroLabel(
+        player.name,
+        player.score,
+        rank,
+        leader: leader,
+        roundPoints: roundPoints,
+      ),
+      container: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.35),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: leader ? arcaneGold : Colors.white24,
+            width: leader ? 2 : 1,
+          ),
+          boxShadow: leader
+              ? [
+                  BoxShadow(
+                    color: arcaneGold.withValues(alpha: 0.35),
+                    blurRadius: 14,
+                  ),
+                ]
+              : null,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(4, 8, 8, 8),
+          child: Column(
+            children: [
+              Expanded(
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 28,
+                      // The card's label already says rank, name and score.
+                      child: ExcludeSemantics(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            '$rank',
+                            style: textTheme.titleMedium?.copyWith(
+                              color: arcaneGold,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    CatAvatar(
+                      look: CatLook.forIndex(player.cat),
+                      size: 60,
+                      crowned: leader,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(child: _nameAndScore(context, s, textTheme)),
+                    if (roundPoints != 0)
+                      _RoundPill(
+                        s.thisRound(roundPoints),
+                        clearLabel: s.clearRound(player.name),
+                        onClear: () => onAmount(-roundPoints),
+                      ),
+                  ],
+                ),
+              ),
+              if (progress != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(28, 4, 0, 6),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(3),
+                    child: LinearProgressIndicator(
+                      value: progress,
+                      minHeight: 6,
+                      backgroundColor: Colors.white12,
+                      // Toward a win in gold; toward the limit that ends a
+                      // lowest-wins game in red.
+                      color: lowestWins ? const Color(0xFFE57373) : arcaneGold,
+                    ),
+                  ),
+                ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  for (final amount in ScorePage.amounts.reversed)
+                    button(-amount),
+                  for (final amount in ScorePage.amounts) button(amount),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The name, and below it the score, which opens the pad for any amount.
+  Widget _nameAndScore(BuildContext context, Strings s, TextTheme textTheme) {
+    return Tooltip(
+      message: s.editScore(player.name),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onEdit,
+        child: Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.centerLeft,
+          children: [
+            ExcludeSemantics(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    player.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.titleMedium,
+                  ),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            '${player.score}',
+                            style: textTheme.headlineMedium?.copyWith(
+                              fontWeight: FontWeight.w900,
+                              color: leader ? const Color(0xFFFFE9A8) : null,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      // Says the score can be tapped.
+                      const Icon(Icons.edit, size: 16, color: Colors.white54),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            if (pop case final pop?) _ScorePop(pop: pop),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Adds or takes away [amount]. Held down, it repeats, faster and faster,
+/// as a single change.
+class _AmountButton extends StatefulWidget {
+  const _AmountButton({
+    required this.amount,
+    required this.tooltip,
+    required this.onAmount,
+    required this.onHoldEnd,
+  });
+
+  final int amount;
+  final String tooltip;
+  final void Function(int amount, {bool merge}) onAmount;
+  final VoidCallback onHoldEnd;
+
+  /// Delay between repeats: from [firstRepeat] down to [fastestRepeat].
+  static const firstRepeat = Duration(milliseconds: 400);
+  static const fastestRepeat = Duration(milliseconds: 80);
+
+  @override
+  State<_AmountButton> createState() => _AmountButtonState();
+}
+
+class _AmountButtonState extends State<_AmountButton> {
+  Timer? _repeat;
+
+  void _start() {
+    // The long press itself counts as the first step of the change.
+    widget.onAmount(widget.amount);
+    _next(_AmountButton.firstRepeat);
+  }
+
+  void _next(Duration delay) {
+    _repeat = Timer(delay, () {
+      widget.onAmount(widget.amount, merge: true);
+      final faster = delay * 0.75;
+      _next(
+        faster < _AmountButton.fastestRepeat
+            ? _AmountButton.fastestRepeat
+            : faster,
+      );
+    });
+  }
+
+  void _stop() {
+    if (_repeat == null) return;
+    _repeat!.cancel();
+    _repeat = null;
+    widget.onHoldEnd();
+  }
+
+  @override
+  void dispose() {
+    _repeat?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final amount = widget.amount;
+    final face = Text(
+      amount > 0 ? '+$amount' : '−${-amount}',
+      // Short and bold: capped so that it stays inside its circle.
+      textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2),
+      style: const TextStyle(fontWeight: FontWeight.w900),
+    );
+    final style = IconButton.styleFrom(
+      minimumSize: const Size.square(48),
+      padding: EdgeInsets.zero,
+    );
+    void tap() => widget.onAmount(amount);
+    // The tooltip names the button for screen readers, but must not take
+    // the long press, which repeats.
+    return Tooltip(
+      message: widget.tooltip,
+      triggerMode: TooltipTriggerMode.manual,
+      child: GestureDetector(
+        onLongPressStart: (_) => _start(),
+        onLongPressEnd: (_) => _stop(),
+        child: amount > 0
+            ? IconButton.filled(style: style, icon: face, onPressed: tap)
+            : IconButton.filledTonal(style: style, icon: face, onPressed: tap),
+      ),
+    );
+  }
+}
+
+/// The last change floating away from the score: a golden rune for a gain,
+/// a puff of purple smoke for a loss.
+class _ScorePop extends StatelessWidget {
+  const _ScorePop({required this.pop});
+
+  final ({int amount, int id}) pop;
+
+  @override
+  Widget build(BuildContext context) {
+    final gain = pop.amount > 0;
+    return TweenAnimationBuilder<double>(
+      key: ValueKey(pop.id),
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 1100),
+      curve: Curves.easeOut,
+      builder: (context, t, _) => t == 1
+          ? const SizedBox.shrink()
+          : Positioned(
+              // Beside the score, rising.
+              left: 80,
+              top: 4 - 20 * t,
+              // Decoration: the card's label already says the score.
+              child: ExcludeSemantics(
+                child: IgnorePointer(
+                  child: Opacity(
+                    opacity: 1 - t,
+                    child: Text(
+                      gain ? '+${pop.amount}' : '${pop.amount}',
+                      style: TextStyle(
+                        fontFamily: 'serif',
+                        fontSize: 20 + 6 * t,
+                        fontWeight: FontWeight.w900,
+                        color: gain
+                            ? const Color(0xFFFFE680)
+                            : const Color(0xFFB39DDB),
+                        shadows: [
+                          Shadow(
+                            color: gain ? arcaneGold : const Color(0xFF4A2D66),
+                            blurRadius: gain ? 10 : 6 + 14 * t,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+    );
+  }
+}
+
+/// Picks any amount for a player: quick chips, or a number to add or
+/// subtract. Pops the signed amount.
+class _ScorePad extends StatefulWidget {
+  const _ScorePad({required this.player});
+
+  final Player player;
+
+  @override
+  State<_ScorePad> createState() => _ScorePadState();
+}
+
+class _ScorePadState extends State<_ScorePad> {
+  final _amount = TextEditingController();
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    super.dispose();
+  }
+
+  void _apply(int sign) {
+    final value = int.tryParse(_amount.text);
+    if (value != null) Navigator.pop(context, sign * value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Strings.of(context);
+    // Scrolls above the keyboard, so that both buttons stay reachable on
+    // a phone on its side.
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                CatAvatar(look: CatLook.forIndex(widget.player.cat), size: 44),
+                const SizedBox(width: 12),
+                Text(
+                  '${widget.player.name} · ${widget.player.score}',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              alignment: WrapAlignment.center,
+              children: [
+                for (final amount in const [-10, -5, 5, 10, 20])
+                  ActionChip(
+                    label: Text(amount > 0 ? '+$amount' : '$amount'),
+                    onPressed: () => Navigator.pop(context, amount),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _amount,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.headlineSmall,
+              decoration: const InputDecoration(border: OutlineInputBorder()),
+              onSubmitted: (_) => _apply(1),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.tonalIcon(
+                    icon: const Icon(Icons.remove),
+                    label: Text(s.subtract),
+                    onPressed: () => _apply(-1),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton.icon(
+                    icon: const Icon(Icons.add),
+                    label: Text(s.add),
+                    onPressed: () => _apply(1),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Golden light behind the winners.
+class _RaysPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final r = size.shortestSide * 0.7;
+    final paint = Paint()
+      ..shader = RadialGradient(
+        colors: [
+          arcaneGold.withValues(alpha: 0.55),
+          arcaneGold.withValues(alpha: 0),
+        ],
+      ).createShader(Rect.fromCircle(center: c, radius: r));
+    const rays = 16;
+    for (var i = 0; i < rays; i++) {
+      final a = i * 2 * pi / rays;
+      final w = i.isEven ? 0.08 : 0.04;
+      canvas.drawPath(
+        Path()
+          ..moveTo(c.dx, c.dy)
+          ..lineTo(c.dx + cos(a - w) * r, c.dy + sin(a - w) * r)
+          ..lineTo(c.dx + cos(a + w) * r, c.dy + sin(a + w) * r)
+          ..close(),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RaysPainter oldDelegate) => false;
+}
+
+/// Dialogs and sheets open above the page's theme: give them the hall's.
+Widget _themed(BuildContext context, Widget child) =>
+    Theme(data: arcaneTheme(Theme.of(context)), child: child);
+
+/// Asks the name of a hero joining mid-quest; pops it, or null.
+class _NameDialog extends StatefulWidget {
+  const _NameDialog({
+    required this.heroes,
+    required this.taken,
+    required this.takenCats,
+  });
+
+  final Heroes heroes;
+  final Set<String> taken;
+  final Set<int> takenCats;
+
+  @override
+  State<_NameDialog> createState() => _NameDialogState();
+}
+
+class _NameDialogState extends State<_NameDialog> {
+  final _field = TextEditingController();
+  final _focus = FocusNode();
+
+  @override
+  void dispose() {
+    _field.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Strings.of(context);
+    return AlertDialog(
+      title: Text(s.addHero),
+      content: _HeroNameField(
+        controller: _field,
+        focusNode: _focus,
+        autofocus: true,
+        heroes: widget.heroes,
+        taken: widget.taken,
+        takenCats: widget.takenCats,
+        onName: (name) => Navigator.pop(context, name),
+        decoration: InputDecoration(labelText: s.heroName),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(s.cancel),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _field.text),
+          child: Text(s.addHero),
+        ),
+      ],
+    );
+  }
+}
+
+/// The game on paper: a row per round, a column per hero, totals below.
+class _ScoreSheet extends StatelessWidget {
+  const _ScoreSheet({required this.game});
+
+  final ScoreGame game;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Strings.of(context);
+    final textTheme = Theme.of(context).textTheme;
+    final rounds = game.sheet;
+    final gold = textTheme.titleMedium?.copyWith(
+      color: arcaneGold,
+      fontWeight: FontWeight.w900,
+    );
+    String signed(int n) => n > 0 ? '+$n' : '$n';
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(s.scoreSheet, style: textTheme.titleLarge),
+            const SizedBox(height: 8),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: DataTable(
+                columnSpacing: 20,
+                horizontalMargin: 8,
+                columns: [
+                  const DataColumn(label: SizedBox()),
+                  for (final p in game.players)
+                    DataColumn(
+                      numeric: true,
+                      label: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          CatAvatar(look: CatLook.forIndex(p.cat), size: 28),
+                          Text(p.name),
+                        ],
+                      ),
+                    ),
+                ],
+                dataRowMinHeight: 40,
+                // Cat and name; taller with large text.
+                headingRowHeight:
+                    36 + 30 * MediaQuery.textScalerOf(context).scale(1),
+                rows: [
+                  for (final (i, points) in rounds.indexed)
+                    DataRow(
+                      cells: [
+                        DataCell(
+                          Text(
+                            i + 1 == game.round
+                                ? s.roundInProgress(i + 1)
+                                : s.round(i + 1),
+                          ),
+                        ),
+                        for (final p in points) DataCell(Text(signed(p))),
+                      ],
+                    ),
+                  DataRow(
+                    cells: [
+                      DataCell(Text(s.sheetTotal, style: gold)),
+                      for (final p in game.players)
+                        DataCell(Text('${p.score}', style: gold)),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "+15 this round", small beside the score; its ✕ clears the round's
+/// points.
+class _RoundPill extends StatelessWidget {
+  const _RoundPill(
+    this.text, {
+    required this.clearLabel,
+    required this.onClear,
+  });
+
+  final String text;
+  final String clearLabel;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    // A comfortable target, with "+15" over "this round" to stay narrow.
+    constraints: const BoxConstraints(minHeight: 48, maxWidth: 120),
+    child: Tooltip(
+      message: clearLabel,
+      child: Material(
+        color: arcaneGold.withValues(alpha: 0.15),
+        shape: StadiumBorder(
+          side: BorderSide(color: arcaneGold.withValues(alpha: 0.5)),
+        ),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onClear,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    text,
+                    textAlign: TextAlign.center,
+                    textScaler: MediaQuery.textScalerOf(context)
+                        .clamp(maxScaleFactor: 1.3),
+                    style: const TextStyle(
+                      color: Color(0xFFFFE9A8),
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                const Icon(Icons.close, size: 16, color: Color(0xFFFFE9A8)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// A choice under the name field: a remembered hero, or a new one.
+typedef _HeroChoice = ({String name, bool isNew});
+
+/// A hero's name, in one field to pick a remembered hero or make a new
+/// one: "le" suggests Léa and Léon with their cats, then "+ New hero: le".
+/// Picking one, or submitting the text, calls [onName].
+class _HeroNameField extends StatelessWidget {
+  const _HeroNameField({
+    required this.controller,
+    required this.focusNode,
+    required this.heroes,
+    required this.taken,
+    required this.takenCats,
+    required this.onName,
+    required this.decoration,
+    this.autofocus = false,
+  });
+
+  final TextEditingController controller;
+  final FocusNode focusNode;
+  final Heroes heroes;
+
+  /// Names already in the party, not suggested again.
+  final Set<String> taken;
+
+  /// Their cats, so that a new hero's preview shows the cat they will get.
+  final Set<int> takenCats;
+  final ValueChanged<String> onName;
+  final InputDecoration decoration;
+  final bool autofocus;
+
+  List<_HeroChoice> _choices(String text) {
+    final typed = text.trim();
+    if (typed.isEmpty) return [];
+    return [
+      for (final name in heroes.suggest(typed, exclude: taken))
+        (name: name, isNew: false),
+      // Only when the text names nobody known or already in the party.
+      if (heroes.known(typed) == null &&
+          !taken.any((name) => Heroes.same(name, typed)))
+        (name: typed, isNew: true),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Strings.of(context);
+    return RawAutocomplete<_HeroChoice>(
+      textEditingController: controller,
+      focusNode: focusNode,
+      optionsBuilder: (value) => _choices(value.text),
+      displayStringForOption: (choice) => choice.name,
+      onSelected: (choice) => onName(choice.name),
+      fieldViewBuilder: (context, controller, focusNode, _) => TextField(
+        controller: controller,
+        focusNode: focusNode,
+        autofocus: autofocus,
+        textCapitalization: TextCapitalization.words,
+        textInputAction: TextInputAction.done,
+        decoration: decoration,
+        // Done adds what was typed: a known hero if it names one.
+        onSubmitted: onName,
+      ),
+      optionsViewBuilder: (context, onSelected, options) => Align(
+        alignment: Alignment.topLeft,
+        child: Material(
+          color: const Color(0xFF2A1B3D),
+          elevation: 8,
+          borderRadius: BorderRadius.circular(12),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 320, maxWidth: 360),
+            child: ListView(
+              padding: EdgeInsets.zero,
+              shrinkWrap: true,
+              children: [
+                for (final choice in options)
+                  ListTile(
+                    leading: CatAvatar(
+                      look: CatLook.forIndex(
+                        choice.isNew
+                            ? heroes.catFor(choice.name, takenCats)
+                            : heroes.catOf(choice.name)!,
+                      ),
+                      size: 36,
+                    ),
+                    title: choice.isNew
+                        ? Text.rich(
+                            TextSpan(
+                              children: [
+                                const WidgetSpan(
+                                  alignment: PlaceholderAlignment.middle,
+                                  child: Icon(
+                                    Icons.add,
+                                    size: 18,
+                                    color: arcaneGold,
+                                  ),
+                                ),
+                                TextSpan(
+                                  text: ' ${s.newHero(choice.name)}',
+                                  style: const TextStyle(color: arcaneGold),
+                                ),
+                              ],
+                            ),
+                          )
+                        : Text(choice.name),
+                    onTap: () => onSelected(choice),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

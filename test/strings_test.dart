@@ -1,8 +1,11 @@
 import 'package:boardgame_companion/features/first_player/cat_battle.dart';
 import 'package:boardgame_companion/l10n/language_setting.dart';
 import 'package:boardgame_companion/l10n/strings.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:boardgame_companion/shared/store.dart';
+
+import 'helpers.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 /// Every text of [s], so that both languages are checked whole.
@@ -51,6 +54,54 @@ List<String> everyText(Strings s) => [
   s.criticalSuccess,
   s.criticalFail,
   s.die(1, 20, critical: s.criticalSuccess, kept: true),
+  s.scores,
+  s.partyTitle,
+  s.heroName,
+  s.addHero,
+  s.removeHero('Léa'),
+  s.pastHeroes,
+  s.highestWins,
+  s.lowestWins,
+  s.beginQuest,
+  s.hallTitle,
+  s.undo,
+  s.endQuest,
+  s.newParty,
+  s.leaveQuest,
+  s.cancel,
+  s.points(0),
+  s.changed('Léa', 5),
+  s.heroLabel('Léa', 3, 1, leader: true),
+  s.morePoint('Léa'),
+  s.lessPoint('Léa'),
+  s.morePoint('Léa', 5),
+  s.lessPoint('Léa', 5),
+  s.editScore('Léa'),
+  s.add,
+  s.subtract,
+  s.victoryTitle,
+  s.triumph(['Léa']),
+  s.rematch,
+  s.resumeQuest,
+  s.endsAt,
+  s.noLimit,
+  s.anyAmountHint,
+  s.undoLast,
+  s.toGo(30),
+  s.round(2),
+  s.roundInProgress(3),
+  s.nextRound,
+  s.roundEnded(2),
+  s.scoreSheet,
+  s.sheetTotal,
+  s.roundsLimit,
+  s.roundOf(3, 10),
+  s.lastRound,
+  s.thisRound(15),
+  s.clearRound('Léa'),
+  s.newHero('Léa'),
+  s.forgetHero('Léa'),
+  s.forgotten('Léa'),
 ];
 
 void main() {
@@ -59,12 +110,12 @@ void main() {
     final fr = everyText(const FrenchStrings());
     expect(en.where((t) => t.trim().isEmpty), isEmpty);
     expect(fr.where((t) => t.trim().isEmpty), isEmpty);
-    // A few texts are the same in both languages, like TOTAL.
+    // A few texts are the same in both languages: TOTAL, Total, Scores…
     var same = 0;
     for (var i = 0; i < en.length; i++) {
       if (en[i] == fr[i]) same++;
     }
-    expect(same, lessThan(4));
+    expect(same, lessThan(5));
   });
 
   test('counts and screen reader labels read naturally', () {
@@ -85,6 +136,30 @@ void main() {
     );
   });
 
+  test('score texts read naturally', () {
+    const en = EnglishStrings();
+    const fr = FrenchStrings();
+    expect(
+      [en.points(1), en.points(0), en.points(-1)],
+      ['1 point', '0 points', '-1 point'],
+    );
+    // In French, 0 takes the singular.
+    expect([fr.points(0), fr.points(2)], ['0 point', '2 points']);
+    expect(
+      [en.changed('Léa', 5), en.changed('Léa', -2)],
+      ['+5 for Léa', '-2 for Léa'],
+    );
+    expect(fr.changed('Léa', 5), '+5 pour Léa');
+    expect(
+      en.heroLabel('Léa', 3, 1, leader: true),
+      'Léa, 3 points, rank 1, leading',
+    );
+    expect(fr.heroLabel('Léa', 1, 2, leader: false), 'Léa, 1 point, rang 2');
+    expect(en.triumph(['Léa']), 'Léa triumphs!');
+    expect(en.triumph(['Léa', 'Hugo', 'Tom']), 'Léa, Hugo and Tom triumph!');
+    expect(fr.triumph(['Léa', 'Hugo']), 'Léa et Hugo triomphent\u00A0!');
+  });
+
   test('French for French, English for anything else', () async {
     expect(Strings.forLocale(const Locale('fr', 'CA')), isA<FrenchStrings>());
     expect(Strings.forLocale(const Locale('de')), isA<EnglishStrings>());
@@ -98,42 +173,18 @@ void main() {
   });
 
   test('the language choice is restored and saved', () async {
-    expect(LanguageSetting().value, isNull);
-    expect(LanguageSetting(saved: 'fr').value, const Locale('fr'));
-
-    final saved = <String>[];
-    final setting = LanguageSetting(save: (code) async => saved.add(code));
-    await setting.choose(const Locale('fr'));
+    expect(LanguageSetting(MemoryStore()).value, isNull);
+    final store = MemoryStore({LanguageSetting.key: 'fr'});
+    final setting = LanguageSetting(store);
     expect(setting.value, const Locale('fr'));
-    expect(saved, ['fr']);
 
-    // Without storage, the choice still applies until the app closes.
-    final memory = LanguageSetting();
-    await memory.choose(const Locale('en'));
-    expect(memory.value, const Locale('en'));
-  });
-
-  test('opens the saved choice', () async {
-    final saved = <String>[];
-    final setting = await LanguageSetting.open(
-      () async => (saved: 'fr', save: (String code) async => saved.add(code)),
-    );
-    expect(setting.value, const Locale('fr'));
     await setting.choose(const Locale('en'));
-    expect(saved, ['en']);
-  });
-
-  test('a storage that cannot be read follows the phone', () async {
-    final setting = await LanguageSetting.open(
-      () async => throw PlatformException(code: 'broken'),
-    );
-    expect(setting.value, isNull);
+    expect(setting.value, const Locale('en'));
+    expect(store.read(LanguageSetting.key), 'en');
   });
 
   test('a failed save keeps the choice for this session', () async {
-    final setting = LanguageSetting(
-      save: (_) async => throw PlatformException(code: 'full'),
-    );
+    final setting = LanguageSetting(FullStore());
     await setting.choose(const Locale('fr'));
     expect(setting.value, const Locale('fr'));
   });

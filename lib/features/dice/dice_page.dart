@@ -4,7 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/strings.dart';
-import 'arcane_tray.dart';
+import '../../shared/arcane_theme.dart';
+import '../../shared/arcane_tray.dart';
 import 'dice_cup.dart';
 import 'die_face.dart';
 
@@ -107,40 +108,10 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
     _ => 56,
   };
 
-  /// Heroic fantasy: a night-purple hall, gold, and a serif book font.
-  static const _night = Color(0xFF120A1E);
-
-  ThemeData _theme(BuildContext context) {
-    final base = Theme.of(context);
-    final scheme = ColorScheme.fromSeed(
-      seedColor: arcaneGold,
-      brightness: Brightness.dark,
-    ).copyWith(primary: arcaneGold, onPrimary: _night, surface: _night);
-    return base.copyWith(
-      colorScheme: scheme,
-      scaffoldBackgroundColor: _night,
-      appBarTheme: const AppBarTheme(
-        backgroundColor: _night,
-        titleTextStyle: TextStyle(
-          color: arcaneGold,
-          fontFamily: 'serif',
-          fontSize: 24,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 2,
-        ),
-      ),
-      textTheme: base.textTheme.apply(
-        fontFamily: 'serif',
-        bodyColor: Colors.white,
-        displayColor: Colors.white,
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Theme(
-      data: _theme(context),
+      data: arcaneTheme(Theme.of(context)),
       child: Builder(builder: _page),
     );
   }

@@ -2,22 +2,34 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
+import 'features/score/score_page.dart';
 import 'l10n/language_setting.dart';
-
-const _languageKey = 'language';
+import 'shared/store.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final language = await LanguageSetting.open(() async {
+  final store = await Store.open(() async {
     final prefs = await SharedPreferencesWithCache.create(
       cacheOptions: const SharedPreferencesWithCacheOptions(
-        allowList: {_languageKey},
+        allowList: {LanguageSetting.key, ...ScorePage.keys},
       ),
     );
-    return (
-      saved: prefs.getString(_languageKey),
-      save: (String code) => prefs.setString(_languageKey, code),
-    );
+    return _PrefsStore(prefs);
   });
-  runApp(BoardgameCompanionApp(language: language));
+  runApp(BoardgameCompanionApp(language: LanguageSetting(store), store: store));
+}
+
+class _PrefsStore extends Store {
+  _PrefsStore(this._prefs);
+
+  final SharedPreferencesWithCache _prefs;
+
+  @override
+  String? read(String key) => _prefs.getString(key);
+
+  @override
+  Future<void> write(String key, String value) => _prefs.setString(key, value);
+
+  @override
+  Future<void> remove(String key) => _prefs.remove(key);
 }

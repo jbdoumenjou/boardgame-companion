@@ -1,5 +1,7 @@
 # Boardgame Companion
 
+<p align="center"><img src="docs/images/icon.png" alt="App icon: a golden twenty-sided die with cat ears over a rune circle" width="128"></p>
+
 Helpers for our board game nights. Android only for now; iOS may come later.
 
 - **First player**: every player puts a finger on the screen; one is picked at
@@ -23,6 +25,28 @@ Helpers for our board game nights. Android only for now; iOS may come later.
 
 <p align="center">
   <img src="docs/images/dice.gif" alt="Four twenty-sided dice tumble on a rune mat: two land on a golden 20, one on a red 1. A 20 is kept, the others are rerolled, then the turn is reset" width="300">
+</p>
+
+- **Scores**: keep the score of any game in the Hall of Legends.
+  - **Party:** type each name; every hero gets a cat warrior, among 660.
+    One field finds or makes a hero: past heroes are suggested as you
+    type ("lea" finds Léa, with the same cat), then "+ New hero". The ✕
+    on a past hero's chip forgets them.
+  - **Score:** −10 −5 −1 +1 +5 +10 under each hero; hold one to repeat.
+    Tap a score for any amount.
+  - **Undo:** the bar under the screen, or the ↶ button, takes it back.
+  - **Rounds:** each hero shows the points made this round; its ✕ clears
+    them. "Next round", at the bottom of the screen, files them; the score sheet shows them round by round, with totals,
+    like on paper.
+  - **Ranks:** the leader wears the crown. Rows move to their rank a moment
+    after the last tap, never under a finger. Highest or lowest wins.
+  - **End:** optional, a goal or a number of rounds, whichever comes
+    first. When the lowest wins, the goal is the limit (Skyjo at 100).
+  - **Large text** and **saved** games: a game survives the phone closing
+    the app.
+
+<p align="center">
+  <img src="docs/images/scores.gif" alt="Arya, Saori and Olivia are picked from past heroes as their names are typed, and Tom is made with + New hero. In the Hall of Legends, taps on +10, +5 and +1 add points, the rows move to their rank and the leader is crowned. Next round, more points, the score sheet, then Arya triumphs" width="300">
 </p>
 
 The app speaks English and French. It follows the phone's language; the
