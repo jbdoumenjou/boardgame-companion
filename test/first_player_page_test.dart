@@ -71,4 +71,16 @@ void main() {
       await g.up();
     }
   });
+
+  testWidgets('moving a finger does not restart the countdown', (tester) async {
+    await openPicker(tester);
+    final a = await tester.startGesture(const Offset(100, 200), pointer: 1);
+    final b = await tester.startGesture(const Offset(300, 400), pointer: 2);
+    await tester.pump(const Duration(milliseconds: 1500));
+    await a.moveBy(const Offset(40, 40));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.bySemanticsLabel('First player picked'), findsOneWidget);
+    await a.up();
+    await b.up();
+  });
 }

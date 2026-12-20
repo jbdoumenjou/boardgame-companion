@@ -39,7 +39,7 @@ class HomePage extends StatelessWidget {
               child: InkWell(
                 onTap: () =>
                     Navigator.of(context)
-                        .push(MaterialPageRoute(builder: tool.builder)),
+                        .push(MaterialPageRoute<void>(builder: tool.builder)),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
