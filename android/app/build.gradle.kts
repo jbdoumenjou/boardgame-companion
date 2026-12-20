@@ -7,9 +7,21 @@ plugins {
 }
 
 // Release signing secrets stay out of git: see docs/release.md.
-val keyProperties = Properties().apply {
-    val file = rootProject.file("key.properties")
-    if (file.exists()) file.inputStream().use { load(it) }
+// KEY_PROPERTIES points to another file than android/key.properties.
+val keyPath = providers.environmentVariable("KEY_PROPERTIES").orNull
+val keyFile = rootProject.file(keyPath ?: "key.properties")
+val keyProperties: Properties? = when {
+    keyFile.exists() -> Properties().apply { keyFile.inputStream().use { load(it) } }
+    keyPath != null -> throw GradleException("KEY_PROPERTIES: $keyFile does not exist")
+    else -> null
+}
+keyProperties?.let { props ->
+    // A file that exists must be complete: never fall back to the debug key.
+    val missing = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+        .filter { props.getProperty(it).isNullOrBlank() }
+    if (missing.isNotEmpty()) {
+        throw GradleException("$keyFile is missing ${missing.joinToString()}: see docs/release.md")
+    }
 }
 
 android {
@@ -38,7 +50,7 @@ android {
     }
 
     signingConfigs {
-        if (!keyProperties.isEmpty) {
+        if (keyProperties != null) {
             create("release") {
                 storeFile = file(keyProperties.getProperty("storeFile"))
                 storePassword = keyProperties.getProperty("storePassword")
@@ -50,7 +62,7 @@ android {
 
     buildTypes {
         release {
-            // Without key.properties (CI, other machines), fall back to the
+            // Without a signing file (CI, other machines), fall back to the
             // debug key: such builds work but cannot update a shared install.
             signingConfig = signingConfigs.findByName("release")
                 ?: signingConfigs.getByName("debug")
