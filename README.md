@@ -5,6 +5,12 @@ Helpers for our board game nights, for Android and iOS.
 - **First player**: every player puts a finger on the screen; one is picked at
   random.
 
+## Install
+
+Android: download the APK from the latest
+[release](https://github.com/jbdoumenjou/boardgame-companion/releases/latest)
+and open it on your phone. Android asks to allow installs from that app once.
+
 ## Develop
 
 Requires the [Flutter SDK](https://docs.flutter.dev/get-started/install).
