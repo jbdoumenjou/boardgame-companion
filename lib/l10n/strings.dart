@@ -94,6 +94,7 @@ abstract class Strings {
     int roundPoints = 0,
   });
   String thisRound(int points);
+  String clearRound(String name);
   String morePoint(String name, [int step = 1]);
   String lessPoint(String name, [int step = 1]);
   String editScore(String name);
@@ -279,6 +280,8 @@ class EnglishStrings extends Strings {
   ].join(', ');
   @override
   String thisRound(int points) => '${points > 0 ? '+' : ''}$points this round';
+  @override
+  String clearRound(String name) => 'Clear the points of $name this round';
   @override
   String morePoint(String name, [int step = 1]) =>
       step == 1 ? 'One point more for $name' : '$step points more for $name';
@@ -493,6 +496,9 @@ class FrenchStrings extends Strings {
   @override
   String thisRound(int points) =>
       '${points > 0 ? '+' : ''}$points cette manche';
+  @override
+  String clearRound(String name) =>
+      'Effacer les points de $name pour cette manche';
   @override
   String morePoint(String name, [int step = 1]) => step == 1
       ? 'Un point de plus pour $name'

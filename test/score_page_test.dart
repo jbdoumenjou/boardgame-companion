@@ -479,6 +479,18 @@ void main() {
     await tester.pump();
     expect(find.text('+10 this round'), findsOneWidget);
     expect(find.text('+5 this round'), findsOneWidget);
+
+    // Léa's ✕ clears her round, and the bar can bring it back.
+    await tester.tap(find.byTooltip('Clear the points of Léa this round'));
+    await tester.pump();
+    expect(find.text('+10 this round'), findsNothing);
+    expect(saved(store).players[0].score, 0);
+    expect(find.text('-10 for Léa'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('Undo'));
+    await tester.pump();
+    expect(find.text('+10 this round'), findsOneWidget);
+    expect(saved(store).players[0].score, 10);
     await tester.tap(endRound);
     await tester.pump();
     expect(find.text('Round 2'), findsOneWidget);

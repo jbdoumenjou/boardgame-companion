@@ -806,6 +806,12 @@ class _HeroCard extends StatelessWidget {
                     ),
                     const SizedBox(width: 10),
                     Expanded(child: _nameAndScore(context, s, textTheme)),
+                    if (roundPoints != 0)
+                      _RoundPill(
+                        s.thisRound(roundPoints),
+                        clearLabel: s.clearRound(player.name),
+                        onClear: () => onAmount(-roundPoints),
+                      ),
                   ],
                 ),
               ),
@@ -878,10 +884,6 @@ class _HeroCard extends StatelessWidget {
                       const SizedBox(width: 6),
                       // Says the score can be tapped.
                       const Icon(Icons.edit, size: 16, color: Colors.white54),
-                      if (roundPoints != 0) ...[
-                        const SizedBox(width: 8),
-                        Flexible(child: _RoundPill(s.thisRound(roundPoints))),
-                      ],
                     ],
                   ),
                 ],
@@ -1287,30 +1289,55 @@ class _ScoreSheet extends StatelessWidget {
   }
 }
 
-/// "+15 this round", small beside the score.
+/// "+15 this round", small beside the score; its ✕ clears the round's
+/// points.
 class _RoundPill extends StatelessWidget {
-  const _RoundPill(this.text);
+  const _RoundPill(
+    this.text, {
+    required this.clearLabel,
+    required this.onClear,
+  });
 
   final String text;
+  final String clearLabel;
+  final VoidCallback onClear;
 
   @override
-  Widget build(BuildContext context) => FittedBox(
-    fit: BoxFit.scaleDown,
-    alignment: Alignment.centerLeft,
-    child: DecoratedBox(
-      decoration: BoxDecoration(
+  Widget build(BuildContext context) => ConstrainedBox(
+    // A comfortable target, with "+15" over "this round" to stay narrow.
+    constraints: const BoxConstraints(minHeight: 48, maxWidth: 120),
+    child: Tooltip(
+      message: clearLabel,
+      child: Material(
         color: arcaneGold.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: arcaneGold.withValues(alpha: 0.5)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        child: Text(
-          text,
-          style: const TextStyle(
-            color: Color(0xFFFFE9A8),
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
+        shape: StadiumBorder(
+          side: BorderSide(color: arcaneGold.withValues(alpha: 0.5)),
+        ),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onClear,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    text,
+                    textAlign: TextAlign.center,
+                    textScaler: MediaQuery.textScalerOf(context)
+                        .clamp(maxScaleFactor: 1.3),
+                    style: const TextStyle(
+                      color: Color(0xFFFFE9A8),
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                const Icon(Icons.close, size: 16, color: Color(0xFFFFE9A8)),
+              ],
+            ),
           ),
         ),
       ),

@@ -33,8 +33,8 @@ Helpers for our board game nights. Android only for now; iOS may come later.
   - **Score:** −10 −5 −1 +1 +5 +10 under each hero; hold one to repeat.
     Tap a score for any amount.
   - **Undo:** the bar under the screen, or the ↶ button, takes it back.
-  - **Rounds:** each hero shows the points made this round. "End round"
-    files them; the score sheet shows them round by round, with totals,
+  - **Rounds:** each hero shows the points made this round; its ✕ clears
+    them. "End round" files them; the score sheet shows them round by round, with totals,
     like on paper.
   - **Ranks:** the leader wears the crown. Rows move to their rank a moment
     after the last tap, never under a finger. Highest or lowest wins.
