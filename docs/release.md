@@ -115,7 +115,8 @@ overwrites them. Update both whenever the key changes:
 ## Publish a release
 
 Pushing a tag `vX.Y.Z` runs the release workflow: it checks that the tag
-matches `version` in `pubspec.yaml`, runs `make ci`, builds the APK signed
+matches `version` in `pubspec.yaml`, runs the formatting, analyzer and
+tests (the signing check already ran in CI on `main`), builds the APK signed
 with the upload key from the secrets, and publishes a GitHub release with the
 APK and its SHA-256 checksum. It refuses to publish an APK signed by any other
 key than the one whose fingerprint is `UPLOAD_CERT_SHA256` in the workflow:
