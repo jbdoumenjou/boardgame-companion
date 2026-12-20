@@ -184,6 +184,10 @@ class _TimerPageState extends State<TimerPage> with TickerProviderStateMixin {
             size: Size.infinite,
             painter: HourglassPainter(
               left: _timer.left,
+              spent:
+                  (_timer.total - _timer.remaining).inMicroseconds /
+                  Duration.microsecondsPerSecond,
+              total: _timer.total.inSeconds.toDouble(),
               running: _timer.running,
               warning: _warning,
               flash: _timer.done ? max(_flash.value, 0.3) : 0,

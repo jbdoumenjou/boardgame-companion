@@ -52,11 +52,12 @@ Helpers for our board game nights. Android only for now; iOS may come later.
 - **Sand timer**: a turn timer for Pictionary, Time's Up or Boggle.
   - Pick 30 s, 1, 2, 3 or 5 minutes, then tap the hourglass or the big
     button to start or pause.
-  - The glass turns red for the last 5 seconds, then the phone rings and
-    vibrates. The screen stays on while the sand runs.
+  - A wizard cat guards the glass, and tiny cats tumble through the neck
+    with the sand. The glass turns red for the last 5 seconds, then the
+    phone rings and vibrates, and the wizard is crowned. The screen stays on while the sand runs.
 
 <p align="center">
-  <img src="docs/images/timer.gif" alt="A golden hourglass with cat ears: 30 seconds are picked and started, the sand runs down, the glass turns red in the last seconds, then it glows and says Time's up" width="300">
+  <img src="docs/images/timer.gif" alt="A golden hourglass guarded by a wizard cat: 30 seconds are picked and started, tiny cats tumble through the neck and pile up below, the glass turns red and the wizard shakes in the last seconds, then he is crowned and the glass glows: Time's up" width="300">
 </p>
 
 The app speaks English and French. It follows the phone's language; the
