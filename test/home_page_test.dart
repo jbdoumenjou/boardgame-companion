@@ -125,4 +125,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Summon the party'), findsOneWidget);
   });
+
+  testWidgets('opens the sand timer', (tester) async {
+    await tester.pumpWidget(app());
+    await tester.ensureVisible(find.text('Sand timer'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sand timer'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tap the hourglass to start or pause'), findsOneWidget);
+  });
 }

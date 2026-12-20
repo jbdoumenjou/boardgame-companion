@@ -49,6 +49,16 @@ Helpers for our board game nights. Android only for now; iOS may come later.
   <img src="docs/images/scores.gif" alt="Arya, Saori and Olivia are picked from past heroes as their names are typed, and Tom is made with + New hero. In the Hall of Legends, taps on +10, +5 and +1 add points, the rows move to their rank and the leader is crowned. Next round, more points, the score sheet, then Arya triumphs" width="300">
 </p>
 
+- **Sand timer**: a turn timer for Pictionary, Time's Up or Boggle.
+  - Pick 30 s, 1, 2, 3 or 5 minutes, then tap the hourglass or the big
+    button to start or pause.
+  - The glass turns red for the last 5 seconds, then the phone rings and
+    vibrates. The screen stays on while the sand runs.
+
+<p align="center">
+  <img src="docs/images/timer.gif" alt="A golden hourglass with cat ears: 30 seconds are picked and started, the sand runs down, the glass turns red in the last seconds, then it glows and says Time's up" width="300">
+</p>
+
 The app speaks English and French. It follows the phone's language; the
 language button on the home screen switches it, and the app remembers the
 choice.

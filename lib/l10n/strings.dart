@@ -24,6 +24,14 @@ abstract class Strings {
   String get language;
   String get firstPlayer;
   String get dice;
+  String get sandTimer;
+  String get start;
+  String get pause;
+  String get resume;
+  String get again;
+  String get timesUp;
+  String get tapGlass;
+  String timeLeft(String clock);
 
   // First player
   String get back;
@@ -137,6 +145,22 @@ class EnglishStrings extends Strings {
   String get firstPlayer => 'First player';
   @override
   String get dice => 'Dice';
+  @override
+  String get sandTimer => 'Sand timer';
+  @override
+  String get start => 'Start';
+  @override
+  String get pause => 'Pause';
+  @override
+  String get resume => 'Resume';
+  @override
+  String get again => 'Again';
+  @override
+  String get timesUp => "Time's up!";
+  @override
+  String get tapGlass => 'Tap the hourglass to start or pause';
+  @override
+  String timeLeft(String clock) => 'Sand timer, $clock left';
 
   @override
   String get back => 'Back';
@@ -352,6 +376,22 @@ class FrenchStrings extends Strings {
   String get firstPlayer => 'Premier joueur';
   @override
   String get dice => 'Dés';
+  @override
+  String get sandTimer => 'Sablier';
+  @override
+  String get start => 'Lancer';
+  @override
+  String get pause => 'Pause';
+  @override
+  String get resume => 'Reprendre';
+  @override
+  String get again => 'Encore';
+  @override
+  String get timesUp => 'Temps écoulé\u00A0!';
+  @override
+  String get tapGlass => 'Touchez le sablier pour lancer ou mettre en pause';
+  @override
+  String timeLeft(String clock) => 'Sablier, il reste $clock';
 
   @override
   String get back => 'Retour';

@@ -13,6 +13,14 @@ List<String> everyText(Strings s) => [
   s.language,
   s.firstPlayer,
   s.dice,
+  s.sandTimer,
+  s.start,
+  s.pause,
+  s.resume,
+  s.again,
+  s.timesUp,
+  s.tapGlass,
+  s.timeLeft('0:42'),
   s.back,
   s.catBattle,
   s.newRoundHint,
@@ -110,12 +118,14 @@ void main() {
     final fr = everyText(const FrenchStrings());
     expect(en.where((t) => t.trim().isEmpty), isEmpty);
     expect(fr.where((t) => t.trim().isEmpty), isEmpty);
-    // A few texts are the same in both languages: TOTAL, Total, Scores…
-    var same = 0;
-    for (var i = 0; i < en.length; i++) {
-      if (en[i] == fr[i]) same++;
-    }
-    expect(same, lessThan(5));
+    // Only these are the same in both languages; any other is untranslated.
+    expect(
+      {
+        for (var i = 0; i < en.length; i++)
+          if (en[i] == fr[i]) en[i],
+      },
+      {'TOTAL', 'Total', 'Total 12', 'Scores', 'Pause'},
+    );
   });
 
   test('counts and screen reader labels read naturally', () {
