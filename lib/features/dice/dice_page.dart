@@ -130,14 +130,41 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
       ),
       body: SafeArea(
         child: LayoutBuilder(
-          builder: (context, constraints) =>
-              constraints.maxWidth > constraints.maxHeight
-              ? _landscape(context)
-              : _portrait(context),
+          builder: (context, constraints) {
+            final h = constraints.maxHeight;
+            // Side by side only if the dice still get a real tray.
+            if (constraints.maxWidth > h &&
+                constraints.maxWidth >= _sideColumn + 1 + _minTray) {
+              return _landscape(context);
+            }
+            return h >= _minPortrait ? _portrait(context) : _compact(context);
+          },
         ),
       ),
     );
   }
+
+  /// The side column of settings and buttons when the phone is sideways.
+  static const _sideColumn = 340.0;
+
+  /// The least width for the dice beside that column.
+  static const _minTray = 280.0;
+
+  /// The least height to stack settings, dice and buttons in one screen.
+  static const _minPortrait = 520.0;
+
+  /// A small window: the same stack, scrolling, the dice in a tray of
+  /// their own height.
+  Widget _compact(BuildContext context) => SingleChildScrollView(
+    child: Column(
+      children: [
+        _setup(context),
+        const Divider(height: 1),
+        SizedBox(height: 320, child: _results(context)),
+        _actions(context),
+      ],
+    ),
+  );
 
   /// Settings on top, dice in the middle, buttons at the thumb.
   Widget _portrait(BuildContext context) => Column(
@@ -154,7 +181,7 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
   Widget _landscape(BuildContext context) => Row(
     children: [
       SizedBox(
-        width: 340,
+        width: _sideColumn,
         child: Column(
           children: [
             Expanded(child: SingleChildScrollView(child: _setup(context))),
@@ -430,9 +457,12 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
         children: [
           DieFace(value: value, sides: sides, size: 30),
           const SizedBox(width: 8),
-          Text(
-            text,
-            style: TextStyle(color: color, fontWeight: FontWeight.w800),
+          // Wraps in a narrow tray rather than overflow.
+          Flexible(
+            child: Text(
+              text,
+              style: TextStyle(color: color, fontWeight: FontWeight.w800),
+            ),
           ),
         ],
       ),

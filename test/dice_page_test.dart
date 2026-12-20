@@ -365,4 +365,55 @@ void main() {
     expect(find.text('Relancer'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp(r'^Dé 1\u00A0: \d+')), findsOneWidget);
   });
+
+  for (final (size, locale, success, kept) in [
+    // A split-screen window: wider than tall once the bars are in.
+    (const Size(360, 400), const Locale('en'), 'Critical success', 'kept'),
+    // A small phone on its side, with the longer French key.
+    (const Size(480, 320), const Locale('fr'), 'Réussite critique', 'gardé'),
+  ]) {
+    testWidgets('a small window keeps dice reachable ($size)', (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        localized(DicePage(random: _Highest()), locale: locale),
+      );
+      final more = find.byIcon(Icons.add);
+      await tester.ensureVisible(more);
+      await tester.tap(more);
+      await tester.pump();
+      await tester.ensureVisible(find.byIcon(Icons.casino));
+      await tester.pumpAndSettle();
+      await roll(tester);
+      expect(tester.takeException(), isNull);
+
+      final die = find.byType(DieFace).first;
+      await tester.ensureVisible(die);
+      await tester.pumpAndSettle();
+      // A die is wide enough to see and to tap.
+      expect(tester.getSize(die).width, greaterThanOrEqualTo(48));
+      await tester.tap(die);
+      await tester.pump();
+      final labels = tester
+          .widgetList<Semantics>(find.byType(Semantics))
+          .map((s) => s.properties.label ?? '');
+      expect(labels.where((l) => l.endsWith(', $kept')), hasLength(1));
+      await tester.ensureVisible(find.text(success));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  }
+}
+
+/// Always the highest side: every die a critical success.
+class _Highest implements Random {
+  @override
+  int nextInt(int max) => max - 1;
+
+  @override
+  double nextDouble() => 0.5;
+
+  @override
+  bool nextBool() => true;
 }
