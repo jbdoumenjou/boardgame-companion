@@ -37,15 +37,18 @@ class HomePage extends StatelessWidget {
             Card(
               clipBehavior: Clip.antiAlias,
               child: InkWell(
-                onTap: () => Navigator.of(context)
-                    .push(MaterialPageRoute(builder: tool.builder)),
+                onTap: () =>
+                    Navigator.of(context)
+                        .push(MaterialPageRoute(builder: tool.builder)),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(tool.icon, size: 48),
                     const SizedBox(height: 12),
-                    Text(tool.name,
-                        style: Theme.of(context).textTheme.titleMedium),
+                    Text(
+                      tool.name,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
                   ],
                 ),
               ),

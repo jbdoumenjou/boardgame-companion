@@ -1,5 +1,4 @@
 import 'package:boardgame_companion/app.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -9,9 +8,12 @@ void main() {
     expect(find.text('First player'), findsOneWidget);
 
     await tester.tap(find.text('First player'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
 
-    expect(find.byType(AppBar), findsOneWidget);
-    expect(find.textContaining('Coming soon'), findsOneWidget);
+    expect(
+      find.text('Every player puts a finger on the screen'),
+      findsOneWidget,
+    );
   });
 }
