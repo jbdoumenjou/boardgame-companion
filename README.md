@@ -20,15 +20,22 @@ No Play Store needed. Takes two minutes, on any phone with Android 7 or newer.
 2. Tap the file whose name ends in **.apk** to download it.
 3. When the download ends, tap **Open**.
 4. If the phone asks, allow installing apps from this source, then go back.
+   On Android 7, turn on **Settings → Security → Unknown sources** instead,
+   and turn it off again once the app is installed.
 5. Tap **Install**, then **Open**. Done!
 
-If a warning says the app is unknown, tap **More details**, then
-**Install anyway**: it only means the app is not on the Play Store.
+If Play Protect offers to scan the app, let it scan. If it says the app may be
+harmful or blocks the install, **stop** and ask for help.
 
 **A new version is out?** Do the same steps. It replaces the old one and
 keeps everything; no need to uninstall.
 
-**It does not install?** Uninstall the app, then try again.
+**It does not install?** Download the `.apk` again from the link above and
+retry. If it still fails, keep the app you already have and ask for help,
+with the exact error message.
+
+To ask for help, contact the person who shared this page with you, or
+[open an issue](https://github.com/jbdoumenjou/boardgame-companion/issues).
 
 ## Develop
 
