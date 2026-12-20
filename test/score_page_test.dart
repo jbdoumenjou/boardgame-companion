@@ -464,4 +464,57 @@ void main() {
     expect(find.text('20'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('rounds: end one, undo it, read the score sheet', (tester) async {
+    final store = MemoryStore();
+    await open(tester, store);
+    await begin(tester, ['Léa', 'Hugo']);
+    expect(find.text('Round 1'), findsOneWidget);
+    final endRound = find.widgetWithText(FilledButton, 'End round');
+    // Nothing to end yet.
+    expect(tester.widget<FilledButton>(endRound).onPressed, isNull);
+
+    await tester.tap(find.byTooltip('10 points more for Léa'));
+    await tester.tap(find.byTooltip('5 points more for Hugo'));
+    await tester.pump();
+    await tester.tap(endRound);
+    await tester.pump();
+    expect(find.text('Round 2'), findsOneWidget);
+    expect(find.text('Round 1 ended'), findsOneWidget);
+    expect(saved(store).round, 2);
+
+    // Undo from the bar reopens the round.
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('Undo'));
+    await tester.pump();
+    expect(find.text('Round 1'), findsOneWidget);
+    await tester.tap(endRound);
+    await tester.pump();
+    await tester.tap(find.byTooltip('One point less for Léa'));
+    await tester.pump();
+
+    await tester.tap(find.byTooltip('Score sheet'));
+    await tester.pumpAndSettle();
+    final sheet = find.byType(DataTable);
+    Finder inSheet(String text) =>
+        find.descendant(of: sheet, matching: find.text(text));
+    expect(inSheet('Round 1'), findsOneWidget);
+    expect(inSheet('Round 2 (now)'), findsOneWidget);
+    expect(inSheet('+10'), findsOneWidget);
+    expect(inSheet('+5'), findsOneWidget);
+    expect(inSheet('-1'), findsOneWidget);
+    expect(inSheet('9'), findsOneWidget);
+    expect(inSheet('Total'), findsOneWidget);
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+
+    // The sheet is on the victory screen too.
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('End the quest'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Score sheet'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DataTable), findsOneWidget);
+  });
 }

@@ -239,6 +239,79 @@ class _ScorePageState extends State<ScorePage> {
     if (leave ?? false) _start(null);
   }
 
+  void _endRound() {
+    final game = _game!;
+    final ended = game.round;
+    setState(game.endRound);
+    _save();
+    HapticFeedback.mediumImpact();
+    final s = Strings.of(context);
+    ScaffoldMessenger.of(context)
+      ..removeCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          backgroundColor: const Color(0xFF2A1B3D),
+          content: Text(
+            s.roundEnded(ended),
+            style: const TextStyle(color: Colors.white, fontFamily: 'serif'),
+          ),
+          duration: const Duration(seconds: 3),
+          action: SnackBarAction(
+            label: s.undo,
+            textColor: arcaneGold,
+            onPressed: _undo,
+          ),
+        ),
+      );
+  }
+
+  /// "Round 3", and the button that ends it.
+  Widget _roundBar(BuildContext context, ScoreGame game) {
+    final s = Strings.of(context);
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 12,
+      runSpacing: 8,
+      children: [
+        Text(
+          s.round(game.round),
+          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+            color: arcaneGold,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 1,
+          ),
+        ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton.outlined(
+              icon: const Icon(Icons.table_chart_outlined),
+              tooltip: s.scoreSheet,
+              onPressed: () => _showSheet(game),
+            ),
+            const SizedBox(width: 8),
+            FilledButton.tonalIcon(
+              icon: const Icon(Icons.flag_outlined),
+              label: Text(s.endRound),
+              onPressed: game.roundStarted ? _endRound : null,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  void _showSheet(ScoreGame game) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: const Color(0xFF221533),
+      builder: (context) => _themed(context, _ScoreSheet(game: game)),
+    );
+  }
+
   void _finish(bool finished) {
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     setState(() => _game!.finished = finished);
@@ -443,6 +516,8 @@ class _ScorePageState extends State<ScorePage> {
               padding: const EdgeInsets.fromLTRB(16, 20, 16, 20),
               child: Column(
                 children: [
+                  _roundBar(context, game),
+                  const SizedBox(height: 12),
                   if (game.history.isEmpty)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 12),
@@ -560,6 +635,14 @@ class _ScorePageState extends State<ScorePage> {
                 ),
               ),
             const SizedBox(height: 16),
+            if (game.round > 1 || game.roundStarted) ...[
+              OutlinedButton.icon(
+                icon: const Icon(Icons.table_chart_outlined),
+                label: Text(s.scoreSheet),
+                onPressed: () => _showSheet(game),
+              ),
+              const SizedBox(height: 8),
+            ],
             FilledButton.icon(
               icon: const Icon(Icons.replay),
               label: Text(s.rematch),
@@ -1076,6 +1159,84 @@ class _NameDialogState extends State<_NameDialog> {
           child: Text(s.addHero),
         ),
       ],
+    );
+  }
+}
+
+/// The game on paper: a row per round, a column per hero, totals below.
+class _ScoreSheet extends StatelessWidget {
+  const _ScoreSheet({required this.game});
+
+  final ScoreGame game;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Strings.of(context);
+    final textTheme = Theme.of(context).textTheme;
+    final rounds = game.sheet;
+    final gold = textTheme.titleMedium?.copyWith(
+      color: arcaneGold,
+      fontWeight: FontWeight.w900,
+    );
+    String signed(int n) => n > 0 ? '+$n' : '$n';
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(s.scoreSheet, style: textTheme.titleLarge),
+            const SizedBox(height: 8),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: DataTable(
+                columnSpacing: 20,
+                horizontalMargin: 8,
+                columns: [
+                  const DataColumn(label: SizedBox()),
+                  for (final p in game.players)
+                    DataColumn(
+                      numeric: true,
+                      label: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          CatAvatar(look: CatLook.forIndex(p.cat), size: 28),
+                          Text(p.name),
+                        ],
+                      ),
+                    ),
+                ],
+                dataRowMinHeight: 40,
+                // Cat and name; taller with large text.
+                headingRowHeight:
+                    36 + 30 * MediaQuery.textScalerOf(context).scale(1),
+                rows: [
+                  for (final (i, points) in rounds.indexed)
+                    DataRow(
+                      cells: [
+                        DataCell(
+                          Text(
+                            i + 1 == game.round
+                                ? s.roundInProgress(i + 1)
+                                : s.round(i + 1),
+                          ),
+                        ),
+                        for (final p in points) DataCell(Text(signed(p))),
+                      ],
+                    ),
+                  DataRow(
+                    cells: [
+                      DataCell(Text(s.sheetTotal, style: gold)),
+                      for (final p in game.players)
+                        DataCell(Text('${p.score}', style: gold)),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

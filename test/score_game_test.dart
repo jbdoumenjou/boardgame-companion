@@ -146,6 +146,68 @@ void main() {
     });
   });
 
+  group('rounds', () {
+    test('a round ends only after a change, and fills the sheet', () {
+      final g = game([0, 0]);
+      expect(g.round, 1);
+      g.endRound();
+      expect(g.round, 1);
+      expect(g.sheet, isEmpty);
+
+      g
+        ..add(0, 5)
+        ..add(1, 2)
+        ..endRound();
+      expect(g.round, 2);
+      expect(g.roundStarted, isFalse);
+      g
+        ..add(1, 3)
+        ..add(1, -1);
+      expect(g.sheet, [
+        [5, 2],
+        [0, 2],
+      ]);
+    });
+
+    test('undo reopens the last round', () {
+      final g = game([0])
+        ..add(0, 4)
+        ..endRound();
+      expect(g.undo(), roundEnd);
+      expect(g.round, 1);
+      expect(g.players.single.score, 4);
+      expect(g.sheet, [
+        [4],
+      ]);
+    });
+
+    test('a late player made 0 in earlier rounds', () {
+      final g = game([0])
+        ..add(0, 7)
+        ..endRound()
+        ..addPlayer('Late', 1)
+        ..add(1, 3);
+      expect(g.sheet, [
+        [7, 0],
+        [0, 3],
+      ]);
+    });
+
+    test('rounds survive JSON, and a held change never crosses one', () {
+      final g = game([0])
+        ..add(0, 1)
+        ..endRound()
+        ..add(0, 1, merge: true);
+      expect(g.sheet, [
+        [1],
+        [1],
+      ]);
+      final back = ScoreGame.fromJson(g.toJson());
+      expect(back.round, 2);
+      expect(back.sheet, g.sheet);
+    });
+  });
+
   group('Heroes', () {
     test('remembers the most recent first, up to a limit', () {
       final heroes = Heroes()

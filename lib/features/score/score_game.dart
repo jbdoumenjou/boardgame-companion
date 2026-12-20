@@ -15,8 +15,12 @@ class Player {
   int score;
 }
 
-/// One change of a score, kept so that it can be undone.
+/// One change of a score, kept so that it can be undone. The end of a
+/// round is kept among them as [roundEnd].
 typedef ScoreChange = ({int player, int amount});
+
+/// Marks the end of a round in the history.
+const ScoreChange roundEnd = (player: -1, amount: 0);
 
 /// A game being scored, independent of any UI.
 class ScoreGame {
@@ -58,12 +62,41 @@ class ScoreGame {
       ? 0
       : (players[player].score / target!).clamp(0, 1).toDouble();
 
-  /// Takes back the last change; null when there is none.
+  /// Takes back the last change, or reopens the last round; null when
+  /// there is nothing to take back.
   ScoreChange? undo() {
     if (_history.isEmpty) return null;
     final last = _history.removeLast();
-    players[last.player].score -= last.amount;
+    if (last != roundEnd) players[last.player].score -= last.amount;
     return last;
+  }
+
+  /// The round being played, from 1.
+  int get round => 1 + _history.where((c) => c == roundEnd).length;
+
+  /// Whether a score changed since the round began.
+  bool get roundStarted => _history.isNotEmpty && _history.last != roundEnd;
+
+  /// Files the current round; it needs at least one change.
+  void endRound() {
+    if (roundStarted) _history.add(roundEnd);
+  }
+
+  /// Points each player made in each round, the current one last while it
+  /// has changes. A player who joined late made 0 in earlier rounds.
+  List<List<int>> get sheet {
+    final rounds = <List<int>>[];
+    var current = List.filled(players.length, 0);
+    for (final change in _history) {
+      if (change == roundEnd) {
+        rounds.add(current);
+        current = List.filled(players.length, 0);
+      } else {
+        current[change.player] += change.amount;
+      }
+    }
+    if (roundStarted) rounds.add(current);
+    return rounds;
   }
 
   void addPlayer(String name, int cat) =>

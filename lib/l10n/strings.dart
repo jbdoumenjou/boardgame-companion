@@ -101,6 +101,12 @@ abstract class Strings {
   String get anyAmountHint;
   String get undoLast;
   String toGo(int points);
+  String round(int n);
+  String roundInProgress(int n);
+  String get endRound;
+  String roundEnded(int n);
+  String get scoreSheet;
+  String get sheetTotal;
 }
 
 /// "a, b and c", with [and] in the language.
@@ -281,6 +287,18 @@ class EnglishStrings extends Strings {
   String get undoLast => 'Undo the last change';
   @override
   String toGo(int points) => '${this.points(points)} to go';
+  @override
+  String round(int n) => 'Round $n';
+  @override
+  String roundInProgress(int n) => 'Round $n (now)';
+  @override
+  String get endRound => 'End round';
+  @override
+  String roundEnded(int n) => 'Round $n ended';
+  @override
+  String get scoreSheet => 'Score sheet';
+  @override
+  String get sheetTotal => 'Total';
 }
 
 /// French typography puts a no-break space before : ! and ?.
@@ -467,6 +485,18 @@ class FrenchStrings extends Strings {
   String get undoLast => 'Annuler le dernier changement';
   @override
   String toGo(int points) => 'encore ${this.points(points)}';
+  @override
+  String round(int n) => 'Manche $n';
+  @override
+  String roundInProgress(int n) => 'Manche $n (en cours)';
+  @override
+  String get endRound => 'Fin de manche';
+  @override
+  String roundEnded(int n) => 'Manche $n terminée';
+  @override
+  String get scoreSheet => 'Feuille de score';
+  @override
+  String get sheetTotal => 'Total';
 }
 
 class _StringsDelegate extends LocalizationsDelegate<Strings> {
