@@ -231,9 +231,9 @@ class HourglassPainter extends CustomPainter {
         : 0.0;
     canvas.translate(shake, 0);
 
-    final shell = Offset(w * 0.38, -u * 0.5);
+    final shell = Offset(w * 0.44, -u * 0.5);
     final sr = u * 0.42;
-    final face = Offset(w * 0.8, -u * 0.62);
+    final face = Offset(w * 0.78, -u * 0.62);
     final r = u * 0.27;
 
     _body(canvas, w, u, face, r);
@@ -254,12 +254,13 @@ class HourglassPainter extends CustomPainter {
     ..strokeWidth = 2.5
     ..strokeJoin = StrokeJoin.round;
 
-  /// A snail's foot: a tapered tail on the left, a neck rising to the head.
+  /// A snail's foot, short: a little tail peeking out behind the shell,
+  /// a neck rising to the head.
   void _body(Canvas canvas, double w, double u, Offset face, double r) {
     final body = Path()
-      ..moveTo(w * 0.04, -u * 0.02)
-      ..quadraticBezierTo(w * 0.08, -u * 0.2, w * 0.26, -u * 0.22)
-      ..lineTo(w * 0.62, -u * 0.24)
+      ..moveTo(w * 0.17, -u * 0.02)
+      ..quadraticBezierTo(w * 0.2, -u * 0.16, w * 0.32, -u * 0.2)
+      ..lineTo(w * 0.6, -u * 0.24)
       ..quadraticBezierTo(
         face.dx - r * 0.7,
         -u * 0.26,
@@ -267,7 +268,7 @@ class HourglassPainter extends CustomPainter {
         face.dy,
       )
       ..lineTo(face.dx + r * 0.75, face.dy)
-      ..quadraticBezierTo(face.dx + r * 1.1, -u * 0.12, w * 0.9, 0)
+      ..quadraticBezierTo(face.dx + r * 1.05, -u * 0.12, w * 0.86, 0)
       ..close();
     final bounds = body.getBounds();
     canvas
@@ -283,10 +284,10 @@ class HourglassPainter extends CustomPainter {
       // A paler belly along the cap.
       ..drawPath(
         Path()
-          ..moveTo(w * 0.1, -u * 0.03)
-          ..quadraticBezierTo(w * 0.5, -u * 0.1, w * 0.88, -u * 0.03)
-          ..lineTo(w * 0.88, 0)
-          ..lineTo(w * 0.1, 0)
+          ..moveTo(w * 0.2, -u * 0.03)
+          ..quadraticBezierTo(w * 0.52, -u * 0.1, w * 0.84, -u * 0.03)
+          ..lineTo(w * 0.84, 0)
+          ..lineTo(w * 0.2, 0)
           ..close(),
         Paint()..color = const Color(0xFFE6DAF7).withValues(alpha: 0.7),
       )
