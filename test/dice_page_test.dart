@@ -2,7 +2,7 @@ import 'dart:math';
 
 import 'dart:ui' show SemanticsAction;
 
-import 'package:boardgame_companion/features/dice/arcane_tray.dart';
+import 'package:boardgame_companion/shared/arcane_tray.dart';
 import 'package:boardgame_companion/features/dice/dice_page.dart';
 import 'package:boardgame_companion/features/dice/die_face.dart';
 import 'package:flutter_test/flutter_test.dart';
