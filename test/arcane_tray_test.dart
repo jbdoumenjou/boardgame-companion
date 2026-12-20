@@ -1,7 +1,6 @@
-import 'package:boardgame_companion/features/dice/arcane_tray.dart';
-
 import 'dart:ui';
 
+import 'package:boardgame_companion/shared/arcane_tray.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

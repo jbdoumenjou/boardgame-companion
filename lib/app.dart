@@ -3,17 +3,26 @@ import 'package:material_ui/material_ui.dart';
 import 'features/home/home_page.dart';
 import 'l10n/language_setting.dart';
 import 'l10n/strings.dart';
+import 'shared/store.dart';
 
 class BoardgameCompanionApp extends StatelessWidget {
-  const BoardgameCompanionApp({super.key, required this.language});
+  const BoardgameCompanionApp({
+    super.key,
+    required this.language,
+    required this.store,
+  });
 
   final LanguageSetting language;
+  final Store store;
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder(
-      valueListenable: language,
-      builder: (context, locale, _) => _app(locale),
+    return StoreScope(
+      store: store,
+      child: ValueListenableBuilder(
+        valueListenable: language,
+        builder: (context, locale, _) => _app(locale),
+      ),
     );
   }
 

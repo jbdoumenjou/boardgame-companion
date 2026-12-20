@@ -5,7 +5,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:ui' as ui;
 
-import 'package:boardgame_companion/features/dice/arcane_tray.dart';
+import 'package:boardgame_companion/shared/arcane_tray.dart';
 import 'package:boardgame_companion/features/dice/die_face.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
