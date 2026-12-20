@@ -5,8 +5,8 @@ import android.media.AudioFormat
 import android.media.AudioTrack
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.exp
-import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -14,10 +14,9 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * The sand timer's sounds, made here rather than recorded, like on a
- * retro console: a chiptune loop whose tempo the timer raises as the sand
- * runs out, and a jingle with two meows when the time is up. Our own,
- * free of any rights.
+ * The sand timer's sounds, made here rather than recorded: a chiptune
+ * loop whose tempo the timer raises as the sand runs out, and a cartoon
+ * meow when the time is up. Our own, free of any rights.
  */
 class TimerSound {
     private val rate = 22050
@@ -43,21 +42,50 @@ class TimerSound {
     }
 
     /**
-     * The end of a turn, like a retro Japanese game: a stage-clear jingle,
-     * then "nya, nyaa~" in square waves. On the alarm volume, like a ring.
+     * The end of a turn, like a cartoon cat: a rolling "mrrp?" rising like
+     * a question, then a long "miiiaaou" whose pitch arches, from a
+     * stretched "i" to a wide "aou", with a little 8-bit grain. Made off
+     * the main thread, played on the alarm volume like a ring.
      */
     fun meow() {
+        Thread(::cartoon).start()
+    }
+
+    private fun cartoon() {
         val out = ArrayList<Float>()
-        // E4 G4 C5 E5, then a held G5 with a little vibrato.
-        for (n in intArrayOf(64, 67, 72, 76)) {
-            pulse(out, 0.12, { _, _ -> freq(n) }, { 0.25 }, { t -> 0.9 * (1 - 0.3 * t) })
-        }
-        pulse(out, 0.35, { _, s -> freq(79) * (1 + 0.02 * sin(2 * PI * 5 * s)) }, { 0.25 }, { t -> 0.9 * (1 - t) })
-        rest(out, 0.14)
-        nya(out, freq(69), 0.5)
-        rest(out, 0.1)
-        nya(out, freq(74), 0.8)
-        val pcm = ShortArray(out.size) { (out[it] * 30000).toInt().toShort() }
+        voice(
+            out, 0.28,
+            pitch = { t, _ -> 380 * (0.9 + 0.35 * t * t) },
+            mouth = { t -> between(arrayOf(doubleArrayOf(0.0, 400.0, 1000.0), doubleArrayOf(1.0, 700.0, 1600.0)), t) },
+            loud = { t -> min(1.0, t / 0.08) * min(1.0, (1 - t) / 0.15) },
+            trill = 0.8,
+            random = Random(1),
+        )
+        rest(out, 0.12)
+        voice(
+            out, 1.0,
+            pitch = { t, s ->
+                val arch = 0.85 + 0.35 * sin(PI * min(1.0, t / 0.75)) - 0.1 * max(0.0, t - 0.75) / 0.25
+                470 * arch * (1 + 0.025 * sin(2 * PI * 6 * s) * sin(PI * t))
+            },
+            mouth = { t ->
+                between(
+                    arrayOf(
+                        doubleArrayOf(0.0, 350.0, 1300.0),
+                        doubleArrayOf(0.2, 450.0, 2600.0), // i
+                        doubleArrayOf(0.5, 1100.0, 1700.0), // a
+                        doubleArrayOf(0.8, 750.0, 1000.0), // ou
+                        doubleArrayOf(1.0, 450.0, 800.0),
+                    ),
+                    t,
+                )
+            },
+            loud = { t -> min(1.0, t / 0.06) * (1 - max(0.0, t - 0.7) / 0.3) },
+            random = Random(2),
+        )
+        val peak = out.maxOf { abs(it) }.coerceAtLeast(1e-6f)
+        // A little 8-bit grain: 64 levels.
+        val pcm = ShortArray(out.size) { (Math.round(out[it] / peak * 0.9f * 32) / 32f * 32000).toInt().toShort() }
         val track = track(AudioAttributes.USAGE_ALARM, pcm.size * 2, AudioTrack.MODE_STATIC)
         track.write(pcm, 0, pcm.size)
         track.setNotificationMarkerPosition(pcm.size)
@@ -69,42 +97,55 @@ class TimerSound {
     }
 
     /**
-     * A meow on an 8-bit console: the pitch slides up on the "n", then
-     * settles with a vibrato on the "yaa~"; the pulse's width plays the
-     * mouth, narrow on the "n", square on the open "a".
+     * A cat's voice: harmonics shaped by two mouth resonances that move.
+     * [pitch] in Hz and [mouth] (two resonances) and [loud] follow t, from
+     * 0 to 1 through the sound, s in seconds. [trill] rolls the throat,
+     * for a "mrrp".
      */
-    private fun nya(out: ArrayList<Float>, base: Double, duration: Double) = pulse(
-        out,
-        duration,
-        { t, s ->
-            val bend = if (t < 0.2) 0.7 + 0.4 * (t / 0.2) else 1.1 - 0.25 * ((t - 0.2) / 0.8)
-            val vibrato = if (t > 0.4) 0.03 * sin(2 * PI * 5.5 * s) else 0.0
-            base * bend * (1 + vibrato)
-        },
-        { t -> if (t < 0.15) 0.125 else if (t < 0.45) 0.5 else 0.25 },
-        { t -> min(1.0, t / 0.05) * (1 - max(0.0, t - 0.6) / 0.4) },
-    )
-
-    /**
-     * Appends a pulse wave whose pitch, width and volume follow the time:
-     * t from 0 to 1 through the sound, s in seconds. The volume moves in
-     * 16 steps, like on old consoles.
-     */
-    private fun pulse(
+    private fun voice(
         out: ArrayList<Float>,
         duration: Double,
         pitch: (Double, Double) -> Double,
-        width: (Double) -> Double,
-        volume: (Double) -> Double,
+        mouth: (Double) -> DoubleArray,
+        loud: (Double) -> Double,
+        trill: Double = 0.0,
+        random: Random,
     ) {
         val n = (duration * rate).toInt()
         var phase = 0.0
+        var gains = DoubleArray(0)
         for (i in 0 until n) {
             val t = i.toDouble() / n
-            phase = (phase + pitch(t, i.toDouble() / rate) / rate) % 1.0
-            val level = floor(volume(t) * 15) / 15
-            out.add(((if (phase < width(t)) 1 else -1) * level * 0.5).toFloat())
+            val s = i.toDouble() / rate
+            val f0 = pitch(t, s)
+            phase += 2 * PI * f0 / rate
+            if (i % 32 == 0) {
+                val (f1, f2) = mouth(t)
+                gains = DoubleArray(min(20, (8000 / f0).toInt())) {
+                    val f = (it + 1) * f0
+                    (1 / (1 + ((f - f1) / 200).pow(2)) + 0.7 / (1 + ((f - f2) / 300).pow(2)) + 0.03) /
+                        (it + 1.0).pow(0.4)
+                }
+            }
+            var v = 0.0
+            for (k in gains.indices) v += gains[k] * sin((k + 1) * phase)
+            v += (random.nextDouble() * 2 - 1) * 0.03
+            val flutter = 1 - trill * (0.5 + 0.5 * sin(2 * PI * 28 * s))
+            out.add((v * loud(t) * flutter * 0.25).toFloat())
         }
+    }
+
+    /** Smoothly between keyframes of (time, values...). */
+    private fun between(keys: Array<DoubleArray>, t: Double): DoubleArray {
+        for (k in 1 until keys.size) {
+            val a = keys[k - 1]
+            val b = keys[k]
+            if (t <= b[0]) {
+                val u = 0.5 - 0.5 * cos(PI * (t - a[0]) / (b[0] - a[0]))
+                return DoubleArray(a.size - 1) { a[it + 1] + (b[it + 1] - a[it + 1]) * u }
+            }
+        }
+        return keys.last().copyOfRange(1, keys.last().size)
     }
 
     private fun rest(out: ArrayList<Float>, duration: Double) {

@@ -54,8 +54,8 @@ Helpers for our board game nights. Android only for now; iOS may come later.
     button to start or pause.
   - A wizard cat guards the glass, and tiny cats tumble through the neck
     with the sand. The glass turns red for the last 5 seconds. Then a
-    retro game jingle ends in "nya, nyaa~", the phone vibrates and the
-    wizard is crowned.
+    cartoon cat goes "mrrp? miiiaaou", the phone vibrates and the wizard
+    is crowned.
   - A little chiptune, made by the app, speeds up as the sand runs out.
     The note button in the top bar turns it off.
   - The screen stays on while the sand runs.
