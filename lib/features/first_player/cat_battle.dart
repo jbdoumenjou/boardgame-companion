@@ -3,19 +3,8 @@ import 'dart:math';
 /// The headgear of a cat warrior; purely cosmetic.
 enum CatHero { knight, wizard, viking, ranger }
 
-/// An attack, with what the attacker shouts while casting it.
-enum CatPower {
-  fireball('Fireball!'),
-  lightning('Thunder paw!'),
-  frost('Frost breath!'),
-  sword('Sword slash!'),
-  fish('Fish slap!'),
-  yarn('Yarn of doom!');
-
-  const CatPower(this.shout);
-
-  final String shout;
-}
+/// An attack. What the attacker shouts is in `Strings.shout`.
+enum CatPower { fireball, lightning, frost, sword, fish, yarn }
 
 class Attack {
   const Attack({

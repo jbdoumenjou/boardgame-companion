@@ -25,6 +25,10 @@ Helpers for our board game nights. Android only for now; iOS may come later.
   <img src="docs/images/dice.gif" alt="Four twenty-sided dice tumble on a rune mat: two land on a golden 20, one on a red 1. A 20 is kept, the others are rerolled, then the turn is reset" width="300">
 </p>
 
+The app speaks English and French. It follows the phone's language; the
+language button on the home screen switches it, and the app remembers the
+choice.
+
 ## Install on Android
 
 No Play Store needed. Takes two minutes, on any phone with Android 7 or newer.

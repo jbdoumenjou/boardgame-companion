@@ -6,9 +6,11 @@ import 'package:boardgame_companion/features/first_player/cat_painter.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'helpers.dart';
+
 void main() {
   Future<void> openPicker(WidgetTester tester) =>
-      tester.pumpWidget(MaterialApp(home: FirstPlayerPage(random: Random(42))));
+      tester.pumpWidget(localized(FirstPlayerPage(random: Random(42))));
 
   testWidgets('picks a first player 2 seconds after the last change', (
     tester,
@@ -172,6 +174,21 @@ void main() {
       );
       expect(find.bySemanticsLabel('0 players'), findsOneWidget);
     });
+  });
+
+  testWidgets('speaks French', (tester) async {
+    await tester.pumpWidget(
+      localized(
+        FirstPlayerPage(random: Random(42)),
+        locale: const Locale('fr'),
+      ),
+    );
+    expect(
+      find.text('Chaque joueur pose un doigt sur l’écran'),
+      findsOneWidget,
+    );
+    expect(find.byTooltip('Combat de chats'), findsOneWidget);
+    expect(find.byTooltip('Retour'), findsOneWidget);
   });
 }
 

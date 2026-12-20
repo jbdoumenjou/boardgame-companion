@@ -5,6 +5,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../l10n/strings.dart';
 import 'cat_battle.dart';
 import 'cat_painter.dart';
 import 'picker_painter.dart';
@@ -155,27 +156,25 @@ class _FirstPlayerPageState extends State<FirstPlayerPage>
   }
 
   String get _hint {
+    final s = Strings.of(context);
     if (_round.isPicked) {
-      return _round.touchCount == 0 && !_battleRunning
-          ? 'Touch the screen for a new round'
-          : '';
+      return _round.touchCount == 0 && !_battleRunning ? s.newRoundHint : '';
     }
     return switch (_round.fingers.length) {
-      0 when _cats =>
-        'Every player puts a finger on the screen '
-            'to summon a cat warrior',
-      0 => 'Every player puts a finger on the screen',
-      1 => 'Waiting for more players…',
+      0 when _cats => s.catHint,
+      0 => s.fingerHint,
+      1 => s.waitingHint,
       _ => '',
     };
   }
 
   String get _semanticsLabel {
+    final s = Strings.of(context);
     if (_round.isPicked) {
-      return _battleRunning ? 'Cat battle in progress' : 'First player picked';
+      return _battleRunning ? s.battleInProgress : s.firstPlayerPicked;
     }
     final n = _round.fingers.length;
-    return _round.canPick ? '$n players, picking soon' : '$n players';
+    return _round.canPick ? s.playersPickingSoon(n) : s.players(n);
   }
 
   CustomPainter get _painter {
@@ -188,6 +187,7 @@ class _FirstPlayerPageState extends State<FirstPlayerPage>
         time: time,
         countdownProgress: _countdownProgress,
         battleTime: _battleTime,
+        strings: Strings.of(context),
       );
     }
     return PickerPainter(
@@ -245,7 +245,7 @@ class _FirstPlayerPageState extends State<FirstPlayerPage>
                   children: [
                     IconButton(
                       icon: const Icon(Icons.close, color: Colors.white70),
-                      tooltip: 'Back',
+                      tooltip: Strings.of(context).back,
                       onPressed: () => Navigator.of(context).maybePop(),
                     ),
                     if (!_battleRunning)
@@ -256,7 +256,7 @@ class _FirstPlayerPageState extends State<FirstPlayerPage>
                           Icons.pets,
                           color: Colors.amber,
                         ),
-                        tooltip: 'Cat battle',
+                        tooltip: Strings.of(context).catBattle,
                         onPressed: _toggleCats,
                       ),
                   ],
