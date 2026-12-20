@@ -204,59 +204,66 @@ class _FirstPlayerPageState extends State<FirstPlayerPage>
     final textTheme = Theme.of(context).textTheme;
     return Scaffold(
       backgroundColor: Colors.black,
-      body: Stack(
-        children: [
-          Positioned.fill(
-            child: Listener(
-              behavior: HitTestBehavior.opaque,
-              onPointerDown: _onPointerDown,
-              onPointerMove: _onPointerMove,
-              onPointerUp: _onPointerGone,
-              onPointerCancel: _onPointerGone,
-              child: Semantics(
-                label: _semanticsLabel,
-                child: CustomPaint(painter: _painter),
+      // The drawing area is the whole screen, whatever buttons or hints
+      // show on top of it.
+      body: SizedBox.expand(
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: Listener(
+                behavior: HitTestBehavior.opaque,
+                onPointerDown: _onPointerDown,
+                onPointerMove: _onPointerMove,
+                onPointerUp: _onPointerGone,
+                onPointerCancel: _onPointerGone,
+                child: Semantics(
+                  label: _semanticsLabel,
+                  child: CustomPaint(painter: _painter),
+                ),
               ),
             ),
-          ),
-          if (_hint.isNotEmpty)
-            IgnorePointer(
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(32),
-                  child: Text(
-                    _hint,
-                    textAlign: TextAlign.center,
-                    style: textTheme.headlineSmall?.copyWith(
-                      color: Colors.white70,
+            if (_hint.isNotEmpty)
+              IgnorePointer(
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(32),
+                    child: Text(
+                      _hint,
+                      textAlign: TextAlign.center,
+                      style: textTheme.headlineSmall?.copyWith(
+                        color: Colors.white70,
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-          // Drawn above the touch area, so tapping it never adds a finger.
-          if (_round.fingers.isEmpty || _round.touchCount == 0)
-            SafeArea(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.close, color: Colors.white70),
-                    tooltip: 'Back',
-                    onPressed: () => Navigator.of(context).maybePop(),
-                  ),
-                  if (!_battleRunning)
+            // Drawn above the touch area, so tapping it never adds a finger.
+            if (_round.fingers.isEmpty || _round.touchCount == 0)
+              SafeArea(
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
                     IconButton(
-                      isSelected: _cats,
-                      icon: const Icon(Icons.pets, color: Colors.white38),
-                      selectedIcon: const Icon(Icons.pets, color: Colors.amber),
-                      tooltip: 'Cat battle',
-                      onPressed: _toggleCats,
+                      icon: const Icon(Icons.close, color: Colors.white70),
+                      tooltip: 'Back',
+                      onPressed: () => Navigator.of(context).maybePop(),
                     ),
-                ],
+                    if (!_battleRunning)
+                      IconButton(
+                        isSelected: _cats,
+                        icon: const Icon(Icons.pets, color: Colors.white38),
+                        selectedIcon: const Icon(
+                          Icons.pets,
+                          color: Colors.amber,
+                        ),
+                        tooltip: 'Cat battle',
+                        onPressed: _toggleCats,
+                      ),
+                  ],
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

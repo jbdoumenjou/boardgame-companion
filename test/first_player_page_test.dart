@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:boardgame_companion/features/first_player/cat_battle.dart';
 import 'package:boardgame_companion/features/first_player/first_player_page.dart';
+import 'package:boardgame_companion/features/first_player/cat_painter.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -128,6 +129,29 @@ void main() {
       await tester.pump();
       expect(find.bySemanticsLabel('1 players'), findsOneWidget);
       await d.up();
+    });
+
+    testWidgets('fights on the whole screen once fingers are lifted', (
+      tester,
+    ) async {
+      await openCatBattle(tester);
+      final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
+      final canvas = find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.painter is CatPainter,
+      );
+      final a = await tester.startGesture(const Offset(100, 200), pointer: 1);
+      final b = await tester.startGesture(const Offset(300, 400), pointer: 2);
+      await tester.pump(const Duration(milliseconds: 2100));
+      expect(tester.getSize(canvas), screen);
+
+      // Lifting every finger brings the Back button back mid-battle.
+      await a.up();
+      await b.up();
+      await tester.pump();
+      expect(find.bySemanticsLabel('Cat battle in progress'), findsOneWidget);
+      expect(find.byTooltip('Back'), findsOneWidget);
+      expect(tester.getSize(canvas), screen);
+      expect(tester.getTopLeft(find.byTooltip('Back')).dy, lessThan(50));
     });
 
     testWidgets('switching the mode clears the last result', (tester) async {
