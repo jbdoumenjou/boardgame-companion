@@ -186,7 +186,7 @@ void main() {
     await tester.pump();
   });
 
-  testWidgets('music speeds up as the sand runs, then the cats meow', (
+  testWidgets('music speeds up as the sand runs, then the phone rings', (
     tester,
   ) async {
     await open(tester);
@@ -209,7 +209,7 @@ void main() {
     calls.clear();
     await tester.tap(find.text('Resume'));
     await wait(tester, 16);
-    // The music stops before the meows.
+    // The music stops before the ring.
     expect(calls.indexOf('musicStop'), lessThan(calls.indexOf('ring')));
     expect(calls.where((c) => c.startsWith('music ')), isNotEmpty);
   });
@@ -238,7 +238,7 @@ void main() {
     await tester.tap(find.byTooltip('Turn the music off'));
     await tester.pump();
 
-    // Remembered: a new visit starts silent, and the cats still meow.
+    // Remembered: a new visit starts silent, and the end still rings.
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(localized(const TimerPage(), store: store));
     calls.clear();

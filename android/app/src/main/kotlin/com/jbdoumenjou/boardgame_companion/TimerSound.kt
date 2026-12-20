@@ -15,8 +15,8 @@ import kotlin.random.Random
 
 /**
  * The sand timer's sounds, made here rather than recorded: a chiptune
- * loop whose tempo the timer raises as the sand runs out, and a cartoon
- * meow when the time is up. Our own, free of any rights.
+ * loop whose tempo the timer raises as the sand runs out, and a snail
+ * phone's ring when the time is up. Our own, free of any rights.
  */
 class TimerSound {
     private val rate = 22050
@@ -42,50 +42,23 @@ class TimerSound {
     }
 
     /**
-     * The end of a turn, like a cartoon cat: a rolling "mrrp?" rising like
-     * a question, then a long "miiiaaou" whose pitch arches, from a
-     * stretched "i" to a wide "aou", with a little 8-bit grain. Made off
-     * the main thread, played on the alarm volume like a ring.
+     * The end of a turn, like a snail phone in a pirate cartoon: two
+     * rings of "purupurupuru", then "gacha!", the receiver picked up. Made
+     * off the main thread, played on the alarm volume like a ring.
      */
-    fun meow() {
-        Thread(::cartoon).start()
+    fun ring() {
+        Thread(::snailPhone).start()
     }
 
-    private fun cartoon() {
+    private fun snailPhone() {
         val out = ArrayList<Float>()
-        voice(
-            out, 0.28,
-            pitch = { t, _ -> 380 * (0.9 + 0.35 * t * t) },
-            mouth = { t -> between(arrayOf(doubleArrayOf(0.0, 400.0, 1000.0), doubleArrayOf(1.0, 700.0, 1600.0)), t) },
-            loud = { t -> min(1.0, t / 0.08) * min(1.0, (1 - t) / 0.15) },
-            trill = 0.8,
-            random = Random(1),
-        )
-        rest(out, 0.12)
-        voice(
-            out, 1.0,
-            pitch = { t, s ->
-                val arch = 0.85 + 0.35 * sin(PI * min(1.0, t / 0.75)) - 0.1 * max(0.0, t - 0.75) / 0.25
-                470 * arch * (1 + 0.025 * sin(2 * PI * 6 * s) * sin(PI * t))
-            },
-            mouth = { t ->
-                between(
-                    arrayOf(
-                        doubleArrayOf(0.0, 350.0, 1300.0),
-                        doubleArrayOf(0.2, 450.0, 2600.0), // i
-                        doubleArrayOf(0.5, 1100.0, 1700.0), // a
-                        doubleArrayOf(0.8, 750.0, 1000.0), // ou
-                        doubleArrayOf(1.0, 450.0, 800.0),
-                    ),
-                    t,
-                )
-            },
-            loud = { t -> min(1.0, t / 0.06) * (1 - max(0.0, t - 0.7) / 0.3) },
-            random = Random(2),
-        )
+        ring(out, Random(1))
+        rest(out, 0.3)
+        ring(out, Random(2))
+        rest(out, 0.25)
+        gacha(out, Random(3))
         val peak = out.maxOf { abs(it) }.coerceAtLeast(1e-6f)
-        // A little 8-bit grain: 64 levels.
-        val pcm = ShortArray(out.size) { (Math.round(out[it] / peak * 0.9f * 32) / 32f * 32000).toInt().toShort() }
+        val pcm = ShortArray(out.size) { (out[it] / peak * 0.9f * 32000).toInt().toShort() }
         val track = track(AudioAttributes.USAGE_ALARM, pcm.size * 2, AudioTrack.MODE_STATIC)
         track.write(pcm, 0, pcm.size)
         track.setNotificationMarkerPosition(pcm.size)
@@ -96,11 +69,41 @@ class TimerSound {
         track.play()
     }
 
+    /** "purupurupuru": four "puru" in a round voice, the "pu" popping
+     * from silence, the "ru" rolled; the pitch swaps like an old ring. */
+    private fun ring(out: ArrayList<Float>, random: Random) {
+        val syllable = 0.15
+        val count = 4
+        fun part(t: Double) = (t * count) % 1.0
+        voice(
+            out, syllable * count,
+            pitch = { t, s -> (if (part(t) < 0.45) 700.0 else 610.0) * (1 + 0.03 * sin(2 * PI * 9 * s)) },
+            mouth = { t -> if (part(t) < 0.45) doubleArrayOf(320.0, 800.0) else doubleArrayOf(380.0, 1000.0) },
+            loud = { t ->
+                val u = part(t)
+                val level = if (u < 0.45) min(1.0, u / 0.06)
+                else 0.55 + 0.45 * sin(2 * PI * 34 * t * syllable * count)
+                level * min(1.0, (1 - t) / 0.08)
+            },
+            random = random,
+        )
+    }
+
+    /** The receiver picked up: a low clack, then a short click. */
+    private fun gacha(out: ArrayList<Float>, random: Random) {
+        repeat((0.12 * rate).toInt()) { i ->
+            val s = i.toDouble() / rate
+            val clack = sin(2 * PI * 140 * s) * exp(-s * 45) * 0.9
+            val click = if (s > 0.06) exp(-(s - 0.06) * 120) * 0.5 else 0.0
+            val noise = (random.nextDouble() * 2 - 1) * (exp(-s * 90) * 0.7 + click)
+            out.add(((clack + noise) * 0.5).toFloat())
+        }
+    }
+
     /**
-     * A cat's voice: harmonics shaped by two mouth resonances that move.
+     * A voice: harmonics shaped by two mouth resonances that move.
      * [pitch] in Hz and [mouth] (two resonances) and [loud] follow t, from
-     * 0 to 1 through the sound, s in seconds. [trill] rolls the throat,
-     * for a "mrrp".
+     * 0 to 1 through the sound, s in seconds.
      */
     private fun voice(
         out: ArrayList<Float>,
@@ -108,7 +111,6 @@ class TimerSound {
         pitch: (Double, Double) -> Double,
         mouth: (Double) -> DoubleArray,
         loud: (Double) -> Double,
-        trill: Double = 0.0,
         random: Random,
     ) {
         val n = (duration * rate).toInt()
@@ -130,8 +132,7 @@ class TimerSound {
             var v = 0.0
             for (k in gains.indices) v += gains[k] * sin((k + 1) * phase)
             v += (random.nextDouble() * 2 - 1) * 0.03
-            val flutter = 1 - trill * (0.5 + 0.5 * sin(2 * PI * 28 * s))
-            out.add((v * loud(t) * flutter * 0.25).toFloat())
+            out.add((v * loud(t) * 0.25).toFloat())
         }
     }
 

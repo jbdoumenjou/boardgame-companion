@@ -1,12 +1,12 @@
 import 'package:flutter/services.dart';
 
 /// What Flutter cannot do alone on Android: play the timer's music and
-/// meows, made on the phone, and keep the screen on while the sand runs.
+/// ring, made on the phone, and keep the screen on while the sand runs.
 /// Answered by MainActivity; elsewhere, nothing.
 class Alarm {
   static const channel = MethodChannel('boardgame_companion/alarm');
 
-  /// A chorus of meows: the time is up.
+  /// A snail phone ringing, "purupurupuru… gacha!": the time is up.
   static Future<void> ring() => _call('ring');
 
   /// Plays the music at [bpm], or changes its tempo.

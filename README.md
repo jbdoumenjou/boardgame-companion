@@ -53,9 +53,9 @@ Helpers for our board game nights. Android only for now; iOS may come later.
   - Pick 30 s, 1, 2, 3 or 5 minutes, then tap the hourglass or the big
     button to start or pause.
   - A wizard cat guards the glass, and tiny cats tumble through the neck
-    with the sand. The glass turns red for the last 5 seconds. Then a
-    cartoon cat goes "mrrp? miiiaaou", the phone vibrates and the wizard
-    is crowned.
+    with the sand. The glass turns red for the last 5 seconds. Then it
+    rings like a cartoon snail phone, "purupurupuru… gacha!", the phone
+    vibrates and the wizard is crowned.
   - A little chiptune, made by the app, speeds up as the sand runs out.
     The note button in the top bar turns it off.
   - The screen stays on while the sand runs.

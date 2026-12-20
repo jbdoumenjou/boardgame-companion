@@ -19,7 +19,7 @@ class MainActivity : FlutterActivity() {
                             val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
                             if (call.arguments == true) window.addFlags(flag) else window.clearFlags(flag)
                         }
-                        "ring" -> sound.meow()
+                        "ring" -> sound.ring()
                         "music" -> sound.music((call.arguments as Number).toDouble())
                         "musicStop" -> sound.stop()
                         else -> return@setMethodCallHandler result.notImplemented()
