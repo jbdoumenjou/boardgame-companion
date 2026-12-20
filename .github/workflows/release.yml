@@ -22,6 +22,9 @@ jobs:
       # Keep in step with the local SDK (`flutter --version`) and ci.yml.
       FLUTTER_VERSION: 3.50.3
       TAG: ${{ github.ref_name }}
+      # SHA-256 fingerprint of the upload certificate (public, not a secret):
+      # update it when the key is replaced, see docs/release.md.
+      UPLOAD_CERT_SHA256: 3b0aae7c24aa60efc27489c9e69c2155a6f38f613afb0a10527dff14ca89f54a
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -59,13 +62,14 @@ jobs:
           mv build/app/outputs/flutter-apk/app-release.apk "$apk"
           sha256sum "$apk" > "$apk.sha256"
           echo "APK=$apk" >> "$GITHUB_ENV"
-      - name: Refuse an APK signed with the debug key
+      - name: Check that the APK is signed with the upload key
         run: |
           apksigner=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner
           certs=$("$apksigner" verify --print-certs "$APK")
-          echo "$certs" | grep 'certificate DN'
-          if echo "$certs" | grep -q 'CN=Android Debug'; then
-            echo "::error::The APK is signed with the debug key"
+          echo "$certs" | grep 'certificate'
+          signer=$(echo "$certs" | sed -n 's/.*certificate SHA-256 digest: //p')
+          if [ "$signer" != "$UPLOAD_CERT_SHA256" ]; then
+            echo "::error::The APK is signed by $signer, not the upload key: see docs/release.md"
             exit 1
           fi
       - name: Publish the release

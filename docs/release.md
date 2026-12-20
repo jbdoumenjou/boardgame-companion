@@ -50,11 +50,13 @@ before building and publishes nothing.
 ### Set them
 
 From the repository folder, with the keystore and `android/key.properties` on
-your machine. Nothing is printed and no file is written:
+your machine. Both values are read from `android/key.properties`, so the
+secrets always match your local setup. Nothing is printed and no file is
+written:
 
 ```sh
-base64 -w0 ~/.android-keys/boardgame-companion.jks | gh secret set ANDROID_KEYSTORE_BASE64
-grep '^storePassword=' android/key.properties | cut -d= -f2- | gh secret set ANDROID_KEYSTORE_PASSWORD
+base64 -w0 "$(sed -n 's/^storeFile=//p' android/key.properties)" | gh secret set ANDROID_KEYSTORE_BASE64
+sed -n 's/^storePassword=//p' android/key.properties | gh secret set ANDROID_KEYSTORE_PASSWORD
 gh secret list   # both names, with a date; values are never shown
 ```
 
@@ -69,18 +71,35 @@ overwrites them. Update both whenever the key changes:
 
 - **The secrets were deleted or the repository moved:** set them again from
   your machine.
-- **The key leaked** (the keystore and its password, together): create a new
-  key, then put it everywhere:
+- **The key leaked** (the keystore and its password, together): replace it
+  with a new key, in a new file, with a new password.
+  1. Create it; `keytool` asks for the new password:
 
-  ```sh
-  keytool -genkeypair -keystore ~/.android-keys/boardgame-companion.jks \
-    -storetype PKCS12 -alias upload -keyalg RSA -keysize 4096 \
-    -validity 10000 -dname "CN=Boardgame Companion"
-  ```
+     ```sh
+     keytool -genkeypair -keystore ~/.android-keys/boardgame-companion-2.jks \
+       -storetype PKCS12 -alias upload -keyalg RSA -keysize 4096 \
+       -validity 10000 -dname "CN=Boardgame Companion"
+     ```
 
-  Then update `android/key.properties`, your backup and both secrets. Apps
-  signed with the old key cannot update to the new one: everyone uninstalls
-  once and installs the next release.
+  2. Print its fingerprint, in the form the release workflow uses:
+
+     ```sh
+     keytool -list -v -keystore ~/.android-keys/boardgame-companion-2.jks -alias upload \
+       | sed -n 's/.*SHA256: //p' | tr -d : | tr A-F a-f
+     ```
+
+  3. Point `storeFile`, `storePassword` and `keyPassword` in
+     `android/key.properties` to the new file and password.
+  4. Replace `UPLOAD_CERT_SHA256` in
+     [release.yml](../.github/workflows/release.yml) and the fingerprint under
+     [Check a downloaded APK](#check-a-downloaded-apk) with the new
+     fingerprint, and merge that change.
+  5. Set both secrets again with the commands above, and back up the new file
+     and password.
+  6. Delete the old keystore.
+
+  Apps signed with the old key cannot update to the new one: everyone
+  uninstalls once and installs the next release.
 
 ### What it means
 
@@ -98,8 +117,9 @@ overwrites them. Update both whenever the key changes:
 Pushing a tag `vX.Y.Z` runs the release workflow: it checks that the tag
 matches `version` in `pubspec.yaml`, runs `make ci`, builds the APK signed
 with the upload key from the secrets, and publishes a GitHub release with the
-APK and its SHA-256 checksum. It refuses to publish an APK signed with the
-debug key.
+APK and its SHA-256 checksum. It refuses to publish an APK signed by any other
+key than the one whose fingerprint is `UPLOAD_CERT_SHA256` in the workflow:
+the debug key, or a wrong keystore uploaded by mistake.
 
 1. Raise `version` in `pubspec.yaml`, for example from `0.1.0+1` to
    `0.2.0+2`, and merge it into `main`. Android refuses an update with a
@@ -120,3 +140,17 @@ origin v0.2.0 && git tag -d v0.2.0`) and tag again.
 1. Raise `version` in `pubspec.yaml` as above.
 2. `flutter build apk --release`
 3. Share `build/app/outputs/flutter-apk/app-release.apk`.
+
+## Check a downloaded APK
+
+Release APKs are signed by the certificate with this SHA-256 fingerprint:
+
+```text
+3b0aae7c24aa60efc27489c9e69c2155a6f38f613afb0a10527dff14ca89f54a
+```
+
+Check an APK with the Android SDK build tools:
+
+```sh
+apksigner verify --print-certs boardgame-companion-0.2.0.apk | grep SHA-256
+```
