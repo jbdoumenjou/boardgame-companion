@@ -135,6 +135,14 @@ List<Offset> _regular(int n, double radius, double startDegrees) => [
   for (var i = 0; i < n; i++) _polar(radius, startDegrees + 360 * i / n),
 ];
 
+/// A triangle with round corners, like a barrel d3 seen from above.
+List<Offset> _roundTriangle(double radius, double corner) => [
+  for (var i = 0; i < 3; i++)
+    for (var j = -6; j <= 6; j++)
+      _polar(radius - corner, -90.0 + 120 * i) +
+          _polar(corner, -90.0 + 120 * i + j * 10),
+];
+
 final Map<int, _Shape> _shapes = () {
   final d4Outer = [
     const Offset(0, -1),
@@ -186,6 +194,13 @@ final Map<int, _Shape> _shapes = () {
     text: 0.5,
   );
   return <int, _Shape>{
+    3: (
+      outer: _roundTriangle(1, 0.3),
+      top: _roundTriangle(0.72, 0.22),
+      edges: const [],
+      face: const Offset(0, 0.06),
+      text: 0.62,
+    ),
     4: (
       outer: d4Outer,
       top: const [],

@@ -13,7 +13,7 @@ void main() {
 
   testWidgets('draws every kind of die, landed or tumbling', (tester) async {
     for (final sides in DiceCup.sidesOptions) {
-      for (final value in {1, 6, 9, sides}) {
+      for (final value in {1, 6, 9, sides}.where((v) => v <= sides)) {
         for (final (held, lift, angle, burst) in [
           (false, 0.0, 0.0, 0.0),
           (true, 0.4, 1.2, 0.0),

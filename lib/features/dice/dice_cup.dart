@@ -10,7 +10,7 @@ class DiceCup {
 
   static const minCount = 1;
   static const maxCount = 20;
-  static const sidesOptions = [4, 6, 8, 10, 12, 20, 100];
+  static const sidesOptions = [3, 4, 6, 8, 10, 12, 20, 100];
 
   final Random _random;
   int _count;
