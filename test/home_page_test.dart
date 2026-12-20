@@ -1,4 +1,5 @@
 import 'package:boardgame_companion/app.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:boardgame_companion/l10n/language_setting.dart';
@@ -55,7 +56,9 @@ void main() {
     ) async {
       final saved = <String>[];
       await tester.pumpWidget(
-        BoardgameCompanionApp(language: LanguageSetting(save: saved.add)),
+        BoardgameCompanionApp(
+          language: LanguageSetting(save: (code) async => saved.add(code)),
+        ),
       );
       expect(find.text('First player'), findsOneWidget);
 
@@ -90,6 +93,33 @@ void main() {
       await tester.pumpWidget(
         BoardgameCompanionApp(language: LanguageSetting(saved: 'fr')),
       );
+      expect(find.text('Premier joueur'), findsOneWidget);
+    });
+
+    testWidgets('a broken storage still reaches home, in the phone language', (
+      tester,
+    ) async {
+      final language = await LanguageSetting.open(
+        () async => throw PlatformException(code: 'broken'),
+      );
+      await tester.pumpWidget(BoardgameCompanionApp(language: language));
+      expect(find.text('First player'), findsOneWidget);
+      expect(find.text('Dice'), findsOneWidget);
+    });
+
+    testWidgets('a failed save still switches the language', (tester) async {
+      await tester.pumpWidget(
+        BoardgameCompanionApp(
+          language: LanguageSetting(
+            save: (_) async => throw PlatformException(code: 'full'),
+          ),
+        ),
+      );
+      await tester.tap(find.byTooltip('Language'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Français'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
       expect(find.text('Premier joueur'), findsOneWidget);
     });
   });

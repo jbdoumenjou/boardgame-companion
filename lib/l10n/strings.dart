@@ -97,9 +97,9 @@ class EnglishStrings extends Strings {
   @override
   String get firstPlayerPicked => 'First player picked';
   @override
-  String players(int n) => '$n players';
+  String players(int n) => n == 1 ? '1 player' : '$n players';
   @override
-  String playersPickingSoon(int n) => '$n players, picking soon';
+  String playersPickingSoon(int n) => '${players(n)}, picking soon';
   @override
   String get victory => 'Victory!';
   @override
@@ -203,9 +203,9 @@ class FrenchStrings extends Strings {
   @override
   String get firstPlayerPicked => 'Premier joueur choisi';
   @override
-  String players(int n) => '$n joueurs';
+  String players(int n) => n == 1 ? '1 joueur' : '$n joueurs';
   @override
-  String playersPickingSoon(int n) => '$n joueurs, tirage imminent';
+  String playersPickingSoon(int n) => '${players(n)}, tirage imminent';
   @override
   String get victory => 'Victoire\u00A0!';
   @override

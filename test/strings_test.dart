@@ -1,6 +1,7 @@
 import 'package:boardgame_companion/features/first_player/cat_battle.dart';
 import 'package:boardgame_companion/l10n/language_setting.dart';
 import 'package:boardgame_companion/l10n/strings.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -96,20 +97,44 @@ void main() {
     expect(Strings.delegate.shouldReload(Strings.delegate), isFalse);
   });
 
-  test('the language choice is restored and saved', () {
+  test('the language choice is restored and saved', () async {
     expect(LanguageSetting().value, isNull);
     expect(LanguageSetting(saved: 'fr').value, const Locale('fr'));
 
     final saved = <String>[];
-    final setting = LanguageSetting(save: saved.add)
-      ..choose(const Locale('fr'));
+    final setting = LanguageSetting(save: (code) async => saved.add(code));
+    await setting.choose(const Locale('fr'));
     expect(setting.value, const Locale('fr'));
     expect(saved, ['fr']);
 
     // Without storage, the choice still applies until the app closes.
-    expect(
-      (LanguageSetting()..choose(const Locale('en'))).value,
-      const Locale('en'),
+    final memory = LanguageSetting();
+    await memory.choose(const Locale('en'));
+    expect(memory.value, const Locale('en'));
+  });
+
+  test('opens the saved choice', () async {
+    final saved = <String>[];
+    final setting = await LanguageSetting.open(
+      () async => (saved: 'fr', save: (String code) async => saved.add(code)),
     );
+    expect(setting.value, const Locale('fr'));
+    await setting.choose(const Locale('en'));
+    expect(saved, ['en']);
+  });
+
+  test('a storage that cannot be read follows the phone', () async {
+    final setting = await LanguageSetting.open(
+      () async => throw PlatformException(code: 'broken'),
+    );
+    expect(setting.value, isNull);
+  });
+
+  test('a failed save keeps the choice for this session', () async {
+    final setting = LanguageSetting(
+      save: (_) async => throw PlatformException(code: 'full'),
+    );
+    await setting.choose(const Locale('fr'));
+    expect(setting.value, const Locale('fr'));
   });
 }

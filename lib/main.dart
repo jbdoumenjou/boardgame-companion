@@ -8,17 +8,16 @@ const _languageKey = 'language';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final prefs = await SharedPreferencesWithCache.create(
-    cacheOptions: const SharedPreferencesWithCacheOptions(
-      allowList: {_languageKey},
-    ),
-  );
-  runApp(
-    BoardgameCompanionApp(
-      language: LanguageSetting(
-        saved: prefs.getString(_languageKey),
-        save: (code) => prefs.setString(_languageKey, code),
+  final language = await LanguageSetting.open(() async {
+    final prefs = await SharedPreferencesWithCache.create(
+      cacheOptions: const SharedPreferencesWithCacheOptions(
+        allowList: {_languageKey},
       ),
-    ),
-  );
+    );
+    return (
+      saved: prefs.getString(_languageKey),
+      save: (String code) => prefs.setString(_languageKey, code),
+    );
+  });
+  runApp(BoardgameCompanionApp(language: language));
 }
