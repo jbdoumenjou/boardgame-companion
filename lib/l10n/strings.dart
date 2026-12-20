@@ -96,7 +96,6 @@ abstract class Strings {
   String triumph(List<String> names);
   String get rematch;
   String get resumeQuest;
-  String get pointsPerTap;
   String get endsAt;
   String get noLimit;
   String get anyAmountHint;
@@ -272,8 +271,6 @@ class EnglishStrings extends Strings {
   String get rematch => 'Rematch';
   @override
   String get resumeQuest => 'Resume the quest';
-  @override
-  String get pointsPerTap => 'Points per tap';
   @override
   String get endsAt => 'Game ends at (optional)';
   @override
@@ -459,8 +456,6 @@ class FrenchStrings extends Strings {
   String get rematch => 'Revanche';
   @override
   String get resumeQuest => 'Reprendre la quête';
-  @override
-  String get pointsPerTap => 'Points par appui';
   @override
   String get endsAt => 'Fin de partie à (facultatif)';
   @override

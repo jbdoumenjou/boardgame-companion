@@ -91,7 +91,7 @@ void main() {
     });
   });
 
-  group('steps and goals', () {
+  group('held changes and goals', () {
     test('a merged change joins the same player\'s last one', () {
       final g = game([0, 0])
         ..add(0, 5)
@@ -125,25 +125,22 @@ void main() {
       expect(game([500]).progress(0), 0);
     });
 
-    test('rematch and JSON keep the step and the goal', () {
+    test('rematch and JSON keep the goal', () {
       final g = ScoreGame(
         players: [Player(name: 'A', cat: 0)],
         goal: Goal.lowest,
-        step: 5,
         target: 100,
       );
       for (final copy in [g.rematch(), ScoreGame.fromJson(g.toJson())]) {
-        expect(copy.step, 5);
         expect(copy.target, 100);
       }
     });
 
-    test('a game saved before steps and goals still opens', () {
+    test('a game saved before goals still opens', () {
       final old = ScoreGame.fromJson(
         '{"goal":"highest","finished":false,'
         '"players":[{"name":"A","cat":0,"score":3}],"history":[[0,3]]}',
       );
-      expect(old.step, 1);
       expect(old.target, isNull);
       expect(old.players.single.score, 3);
     });

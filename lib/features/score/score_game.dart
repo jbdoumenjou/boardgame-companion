@@ -20,19 +20,11 @@ typedef ScoreChange = ({int player, int amount});
 
 /// A game being scored, independent of any UI.
 class ScoreGame {
-  ScoreGame({
-    required this.players,
-    this.goal = Goal.highest,
-    this.step = 1,
-    this.target,
-  }) : assert(step > 0),
-       assert(target == null || target > 0);
+  ScoreGame({required this.players, this.goal = Goal.highest, this.target})
+    : assert(target == null || target > 0);
 
   final List<Player> players;
   final Goal goal;
-
-  /// Points one tap on + or − adds or takes; changes during the game.
-  int step;
 
   /// Score that ends the game when a player reaches it; null for none.
   /// When the lowest wins, it is the limit that ends the game (Skyjo).
@@ -105,13 +97,11 @@ class ScoreGame {
   ScoreGame rematch() => ScoreGame(
     players: [for (final p in players) Player(name: p.name, cat: p.cat)],
     goal: goal,
-    step: step,
     target: target,
   );
 
   String toJson() => jsonEncode({
     'goal': goal.name,
-    'step': step,
     'target': target,
     'finished': finished,
     'players': [
@@ -126,8 +116,7 @@ class ScoreGame {
     final json = jsonDecode(source) as Map<String, dynamic>;
     final game = ScoreGame(
       goal: Goal.values.byName(json['goal'] as String),
-      // Games saved before steps and targets existed have neither.
-      step: json['step'] as int? ?? 1,
+      // Games saved before goals existed have none.
       target: json['target'] as int?,
       players: [
         for (final p in json['players'] as List)

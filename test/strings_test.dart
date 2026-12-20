@@ -83,7 +83,6 @@ List<String> everyText(Strings s) => [
   s.triumph(['Léa']),
   s.rematch,
   s.resumeQuest,
-  s.pointsPerTap,
   s.endsAt,
   s.noLimit,
   s.anyAmountHint,

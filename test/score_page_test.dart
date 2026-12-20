@@ -325,18 +325,16 @@ void main() {
     await tester.pump(ScorePage.sortDelay);
   });
 
-  testWidgets('±5 in the Hall: buttons show it, a hold repeats as one change', (
+  testWidgets('±1, ±5 and ±10 on each hero; a hold repeats as one change', (
     tester,
   ) async {
     final store = MemoryStore();
     await open(tester, store);
     await begin(tester, ['Léa']);
-    // The step is chosen in the Hall, at any time, and saved.
-    expect(find.byIcon(Icons.add), findsOneWidget);
-    await tester.tap(find.text('±5'));
-    await tester.pump();
-    expect(saved(store).step, 5);
-    expect(find.text('+5'), findsOneWidget);
+    // Every amount, both ways, on each hero.
+    for (final face in ['−10', '−5', '−1', '+1', '+5', '+10']) {
+      expect(find.text(face), findsOneWidget);
+    }
     expect(find.text('−5'), findsOneWidget);
 
     await tester.tap(find.byTooltip('5 points more for Léa'));
