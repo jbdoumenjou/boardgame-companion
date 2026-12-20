@@ -1,7 +1,7 @@
 name: boardgame_companion
-description: "Helpers for board game nights: a first-player picker with a cat battle mode."
+description: "Helpers for board game nights: a first-player picker with a cat battle mode, and heroic fantasy dice."
 publish_to: 'none'
-version: 0.1.0+1
+version: 0.2.0+2
 
 environment:
   sdk: ^3.14.3
