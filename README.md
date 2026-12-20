@@ -3,7 +3,9 @@
 Helpers for our board game nights, for Android and iOS.
 
 - **First player**: every player puts a finger on the screen; one is picked at
-  random.
+  random. In the cat battle mode (🐾 button), every finger summons a tiny cat
+  warrior; the cats fight with random spells until only the first player's
+  cat is left standing. All drawings are made in code: no third-party assets.
 
 ## Develop
 

@@ -1,0 +1,103 @@
+import 'dart:math';
+import 'dart:ui';
+
+import 'package:boardgame_companion/features/first_player/cat_battle.dart';
+import 'package:boardgame_companion/features/first_player/cat_painter.dart';
+import 'package:boardgame_companion/features/first_player/picker_round.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  // Pixels are checked by eye on a device; this makes sure that every hat,
+  // power and phase of the battle paints without error.
+  testWidgets('paints every hat, power and phase', (tester) async {
+    final fingers = [
+      for (final hero in CatHero.values)
+        Finger(
+          id: hero.index,
+          position: Offset(100.0 + 50 * hero.index, 200.0 * hero.index),
+          color: fingerPalette[hero.index],
+          effect: FingerEffect.pulse,
+          hero: hero,
+        ),
+    ];
+    final ids = [for (final f in fingers) f.id];
+    void paint(CatBattle? battle, Duration at) {
+      CatPainter(
+        fingers: fingers,
+        battle: battle,
+        time: 1.5,
+        countdownProgress: battle == null ? 0.5 : null,
+        battleTime: at,
+      ).paint(Canvas(PictureRecorder()), const Size(400, 800));
+    }
+
+    paint(null, Duration.zero);
+    final seen = <CatPower>{};
+    for (var seed = 0; seen.length < CatPower.values.length; seed++) {
+      final battle = CatBattle(cats: ids, winner: 0, random: Random(seed));
+      seen.addAll(battle.attacks.map((a) => a.power));
+      for (var ms = 0; ms <= battle.duration.inMilliseconds; ms += 50) {
+        paint(battle, Duration(milliseconds: ms));
+      }
+    }
+  });
+
+  group('placeCats', () {
+    const screen = Size(400, 800);
+    const middle = Offset(200, 400);
+
+    test('puts each cat in the middle, on its side, facing its player', () {
+      final cats = placeCats(const [
+        Offset(200, 750),
+        Offset(200, 50),
+        Offset(20, 400),
+      ], screen);
+      final [bottom, top, left] = cats;
+      expect(bottom.position.dy, greaterThan(400));
+      expect(bottom.angle, closeTo(0, 1e-9));
+      expect(top.position.dy, lessThan(400));
+      expect(top.angle.abs(), closeTo(pi, 1e-9));
+      expect(left.position.dx, lessThan(200));
+      expect(left.angle, closeTo(pi / 2, 1e-9));
+      for (final c in cats) {
+        expect((c.position - middle).distance, lessThan(150));
+      }
+    });
+
+    test('spreads cats summoned on the same side', () {
+      final fingers = [
+        for (var i = 0; i < 10; i++) Offset(150 + 10.0 * i, 780),
+      ];
+      final cats = placeCats(fingers, screen);
+      for (var i = 0; i < cats.length; i++) {
+        for (var j = i + 1; j < cats.length; j++) {
+          final gap = (cats[i].position - cats[j].position).distance;
+          expect(gap, greaterThan(60), reason: 'cats $i and $j overlap');
+        }
+      }
+      // Left to right, as their fingers.
+      expect(cats.first.position.dx, lessThan(cats.last.position.dx));
+    });
+
+    test('spreads cats evenly when the ring is crowded', () {
+      // Found by search: pushing these apart would wrap around the ring.
+      const sides = [0.14, 1.17, 1.37, 1.45, 1.46, 1.82, 2.89, 3.5, 4.04, 5.26];
+      final fingers = [
+        for (final a in sides) middle + Offset(cos(a), sin(a)) * 300,
+      ];
+      final cats = placeCats(fingers, screen);
+      for (var i = 0; i < cats.length; i++) {
+        for (var j = i + 1; j < cats.length; j++) {
+          final gap = (cats[i].position - cats[j].position).distance;
+          expect(gap, greaterThan(55), reason: 'cats $i and $j overlap');
+        }
+      }
+    });
+
+    test('a lone finger in the very middle gets a cat below it', () {
+      final [cat] = placeCats(const [middle], screen);
+      expect(cat.position.dy, greaterThan(400));
+      expect(cat.angle, 0);
+    });
+  });
+}

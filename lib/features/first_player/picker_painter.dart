@@ -34,7 +34,7 @@ class PickerPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final w = winner;
     if (w != null && reveal > 0) {
-      _paintFlood(canvas, size, w);
+      paintFlood(canvas, size, w.position, w.color, reveal);
     }
     for (final f in fingers) {
       var opacity = 1.0;
@@ -50,25 +50,9 @@ class PickerPainter extends CustomPainter {
       _paintFinger(canvas, f, opacity, scale);
       final progress = countdownProgress;
       if (progress != null) {
-        _paintProgress(canvas, f.position, progress);
+        _paintCountdown(canvas, f.position, progress);
       }
     }
-  }
-
-  /// The winner's color spreads from their finger across the screen.
-  void _paintFlood(Canvas canvas, Size size, Finger w) {
-    final corners = [
-      Offset.zero,
-      Offset(size.width, 0),
-      Offset(0, size.height),
-      Offset(size.width, size.height),
-    ];
-    final maxRadius = corners.map((c) => (c - w.position).distance).reduce(max);
-    canvas.drawCircle(
-      w.position,
-      maxRadius * Curves.easeOut.transform(reveal),
-      Paint()..color = w.color.withValues(alpha: 0.3),
-    );
   }
 
   void _paintFinger(Canvas canvas, Finger f, double opacity, double scale) {
@@ -112,21 +96,44 @@ class PickerPainter extends CustomPainter {
     canvas.drawCircle(c, r, Paint()..color = tint(1));
   }
 
-  void _paintProgress(Canvas canvas, Offset c, double progress) {
-    canvas.drawArc(
-      Rect.fromCircle(center: c, radius: _progressRadius),
-      -pi / 2,
-      2 * pi * progress,
-      false,
-      Paint()
-        ..color = const Color(0xCCFFFFFF)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 4
-        ..strokeCap = StrokeCap.round,
-    );
-  }
-
   // The screen repaints every frame while something is animating.
   @override
   bool shouldRepaint(PickerPainter oldDelegate) => true;
+}
+
+/// The winner's [color] spreads from [center] across the screen.
+void paintFlood(
+  Canvas canvas,
+  Size size,
+  Offset center,
+  Color color,
+  double progress,
+) {
+  final corners = [
+    Offset.zero,
+    Offset(size.width, 0),
+    Offset(0, size.height),
+    Offset(size.width, size.height),
+  ];
+  final maxRadius = corners.map((c) => (c - center).distance).reduce(max);
+  canvas.drawCircle(
+    center,
+    maxRadius * Curves.easeOut.transform(progress),
+    Paint()..color = color.withValues(alpha: 0.3),
+  );
+}
+
+/// A ring around a finger that fills up until the pick.
+void _paintCountdown(Canvas canvas, Offset center, double progress) {
+  canvas.drawArc(
+    Rect.fromCircle(center: center, radius: _progressRadius),
+    -pi / 2,
+    2 * pi * progress,
+    false,
+    Paint()
+      ..color = const Color(0xCCFFFFFF)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 4
+      ..strokeCap = StrokeCap.round,
+  );
 }

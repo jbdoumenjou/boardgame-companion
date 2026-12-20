@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:boardgame_companion/features/first_player/cat_battle.dart';
 import 'package:boardgame_companion/features/first_player/picker_round.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -78,5 +79,26 @@ void main() {
 
     expect(winner.position, const Offset(10, 10));
     expect(loser.position, Offset.zero);
+  });
+
+  test('gives fingers every hat', () {
+    final round = PickerRound(random: Random(0));
+    for (var i = 0; i < 20; i++) {
+      round.add(i, Offset.zero);
+    }
+    expect(round.fingers.map((f) => f.hero).toSet(), CatHero.values.toSet());
+  });
+
+  test('reset clears the result once every finger is lifted', () {
+    final round = PickerRound(random: Random(0))
+      ..add(1, Offset.zero)
+      ..add(2, Offset.zero);
+    round
+      ..pick()
+      ..remove(1)
+      ..remove(2)
+      ..reset();
+    expect(round.isPicked, isFalse);
+    expect(round.fingers, isEmpty);
   });
 }

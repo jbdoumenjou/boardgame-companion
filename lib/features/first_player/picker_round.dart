@@ -1,6 +1,8 @@
 import 'dart:math';
 import 'dart:ui';
 
+import 'cat_battle.dart';
+
 /// Visual effect drawn around a finger.
 enum FingerEffect { pulse, ripple, orbit }
 
@@ -24,12 +26,16 @@ class Finger {
     required this.position,
     required this.color,
     required this.effect,
+    required this.hero,
   });
 
   final int id;
   Offset position;
   final Color color;
   final FingerEffect effect;
+
+  /// How the finger looks in the cat battle mode.
+  final CatHero hero;
 }
 
 /// The state of one "who starts?" round, independent of any UI.
@@ -38,8 +44,7 @@ class Finger {
 /// [pick] chooses one at random. After a pick, the result stays until every
 /// finger has been lifted; the next touch then starts a new round.
 class PickerRound {
-  PickerRound({Random? random, this.minPlayers = 2})
-    : _random = random ?? Random.secure();
+  PickerRound({required this._random, this.minPlayers = 2});
 
   final Random _random;
   final int minPlayers;
@@ -65,13 +70,14 @@ class PickerRound {
     _down.add(id);
     if (isPicked) {
       if (_down.length > 1) return false;
-      _reset();
+      reset();
     }
     _fingers[id] = Finger(
       id: id,
       position: position,
       color: _nextColor(),
       effect: FingerEffect.values[_random.nextInt(FingerEffect.values.length)],
+      hero: CatHero.values[_random.nextInt(CatHero.values.length)],
     );
     return true;
   }
@@ -98,7 +104,8 @@ class PickerRound {
     return _winner = candidates[_random.nextInt(candidates.length)];
   }
 
-  void _reset() {
+  /// Clears the result and keeps only the fingers still on the screen.
+  void reset() {
     _winner = null;
     _fingers.removeWhere((id, _) => !_down.contains(id));
   }
