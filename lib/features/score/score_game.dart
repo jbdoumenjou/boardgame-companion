@@ -126,6 +126,18 @@ class ScoreGame {
   void addPlayer(String name, int cat) =>
       players.add(Player(name: name, cat: cat));
 
+  /// The place of [player], tied heroes sharing it: scores 10, 10, 5 are
+  /// placed 1, 1, 3.
+  int rank(int player) {
+    final score = players[player].score;
+    return 1 +
+        players
+            .where(
+              (p) => goal == Goal.highest ? p.score > score : p.score < score,
+            )
+            .length;
+  }
+
   /// Player indexes from first to last place. Ties keep the joining order.
   List<int> ranking() {
     final order = [for (var i = 0; i < players.length; i++) i];

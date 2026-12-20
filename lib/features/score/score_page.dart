@@ -37,6 +37,10 @@ class _ScorePageState extends State<ScorePage> {
   static const _recentChips = 8;
 
   late final Store _store = StoreScope.of(context);
+
+  /// The page's own messenger: its undo bars leave with it, so none can
+  /// act on a page that is gone.
+  final _messenger = GlobalKey<ScaffoldMessengerState>();
   late final Heroes _heroes = _readHeroes();
   late ScoreGame? _game = _readGame();
 
@@ -56,7 +60,13 @@ class _ScorePageState extends State<ScorePage> {
 
   Heroes _readHeroes() {
     final json = _store.read(ScorePage.heroesKey);
-    return json == null ? Heroes() : Heroes.fromJson(json);
+    if (json == null) return Heroes();
+    try {
+      return Heroes.fromJson(json);
+    } on Object catch (error) {
+      debugPrint('Past heroes unreadable, starting over: $error');
+      return Heroes();
+    }
   }
 
   ScoreGame? _readGame() {
@@ -111,7 +121,7 @@ class _ScorePageState extends State<ScorePage> {
     setState(() {});
     _saveHeroes();
     final s = Strings.of(context);
-    ScaffoldMessenger.of(context)
+    _messenger.currentState!
       ..removeCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
@@ -158,6 +168,8 @@ class _ScorePageState extends State<ScorePage> {
 
   void _start(ScoreGame? game) {
     _sortTimer?.cancel();
+    // A bar left from the previous game must not undo in this one.
+    _messenger.currentState!.removeCurrentSnackBar();
     setState(() {
       _game = game;
       _order = game?.ranking() ?? [];
@@ -186,7 +198,7 @@ class _ScorePageState extends State<ScorePage> {
     _sortSoon();
     _save();
     if (game.finished) {
-      ScaffoldMessenger.of(context).removeCurrentSnackBar();
+      _messenger.currentState!.removeCurrentSnackBar();
     } else if (!merge) {
       // A hold shows its total when released.
       _announce();
@@ -200,7 +212,7 @@ class _ScorePageState extends State<ScorePage> {
     final last = game.history.last;
     final s = Strings.of(context);
     // Replaced at once, so bars never queue up.
-    ScaffoldMessenger.of(context)
+    _messenger.currentState!
       ..removeCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
@@ -220,6 +232,8 @@ class _ScorePageState extends State<ScorePage> {
   }
 
   void _undo() {
+    // The bar told of the change just undone: its Undo would take another.
+    _messenger.currentState!.removeCurrentSnackBar();
     setState(() {
       final last = _game!.undo();
       if (last != null) _pops.remove(last.player);
@@ -260,6 +274,8 @@ class _ScorePageState extends State<ScorePage> {
       game.addPlayer(trimmed, cat);
       _order = [..._order, game.players.length - 1];
     });
+    // Joining at 0 may put them ahead of someone below 0.
+    _sortSoon();
     _save();
   }
 
@@ -299,11 +315,11 @@ class _ScorePageState extends State<ScorePage> {
     HapticFeedback.mediumImpact();
     if (game.finished) {
       // The last score's undo bar must not follow onto the victory screen.
-      ScaffoldMessenger.of(context).removeCurrentSnackBar();
+      _messenger.currentState!.removeCurrentSnackBar();
       return;
     }
     final s = Strings.of(context);
-    ScaffoldMessenger.of(context)
+    _messenger.currentState!
       ..removeCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
@@ -366,7 +382,7 @@ class _ScorePageState extends State<ScorePage> {
   }
 
   void _finish(bool finished) {
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    _messenger.currentState!.hideCurrentSnackBar();
     setState(() => _game!.finished = finished);
     _save();
   }
@@ -385,15 +401,18 @@ class _ScorePageState extends State<ScorePage> {
 
   @override
   Widget build(BuildContext context) {
-    return Theme(
-      data: arcaneTheme(Theme.of(context)),
-      child: Builder(
-        builder: (context) {
-          final game = _game;
-          if (game == null) return _partyView(context);
-          if (game.finished) return _victoryView(context, game);
-          return _hallView(context, game);
-        },
+    return ScaffoldMessenger(
+      key: _messenger,
+      child: Theme(
+        data: arcaneTheme(Theme.of(context)),
+        child: Builder(
+          builder: (context) {
+            final game = _game;
+            if (game == null) return _partyView(context);
+            if (game.finished) return _victoryView(context, game);
+            return _hallView(context, game);
+          },
+        ),
       ),
     );
   }
@@ -543,20 +562,6 @@ class _ScorePageState extends State<ScorePage> {
     // Name over score take about 66 at 1× text; the buttons stay 48.
     final rowHeight = 82 + 48 + bar + 66 * max(textScale, 1) - 66 + 18;
     final leaders = game.leaders;
-    final ranking = game.ranking();
-    // Rank with ties: one more than the players strictly ahead.
-    int rankOf(int player) {
-      final score = game.players[player].score;
-      return 1 +
-          ranking
-              .where(
-                (o) => game.goal == Goal.highest
-                    ? game.players[o].score > score
-                    : game.players[o].score < score,
-              )
-              .length;
-    }
-
     return Scaffold(
       appBar: AppBar(
         title: Text(s.hallTitle),
@@ -644,7 +649,7 @@ class _ScorePageState extends State<ScorePage> {
                             height: rowHeight - 8,
                             child: _HeroCard(
                               player: game.players[player],
-                              rank: rankOf(player),
+                              rank: game.rank(player),
                               leader: leaders.contains(player),
                               pop: _pops[player],
                               progress: game.target == null
@@ -716,13 +721,14 @@ class _ScorePageState extends State<ScorePage> {
               ),
             ),
             const SizedBox(height: 16),
-            for (final (place, i) in game.ranking().indexed)
+            for (final i in game.ranking())
               ListTile(
                 leading: CatAvatar(
                   look: CatLook.forIndex(game.players[i].cat),
                   size: 40,
                 ),
-                title: Text('${place + 1}. ${game.players[i].name}'),
+                // Tied heroes share their place: 1, 1, 3.
+                title: Text('${game.rank(i)}. ${game.players[i].name}'),
                 trailing: Text(
                   '${game.players[i].score}',
                   style: textTheme.titleLarge?.copyWith(color: arcaneGold),
@@ -757,10 +763,13 @@ class _ScorePageState extends State<ScorePage> {
                   _finish(false);
                 },
               ),
-            TextButton(
-              onPressed: () => _finish(false),
-              child: Text(s.resumeQuest),
-            ),
+            // After the last round there is none to resume: Undo the last
+            // change reopens it.
+            if (!game.roundsOver)
+              TextButton(
+                onPressed: () => _finish(false),
+                child: Text(s.resumeQuest),
+              ),
           ],
         ),
       ),
@@ -1125,70 +1134,70 @@ class _ScorePadState extends State<_ScorePad> {
   @override
   Widget build(BuildContext context) {
     final s = Strings.of(context);
+    // Scrolls above the keyboard, so that both buttons stay reachable on
+    // a phone on its side.
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        0,
-        16,
-        16 + MediaQuery.viewInsetsOf(context).bottom,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              CatAvatar(look: CatLook.forIndex(widget.player.cat), size: 44),
-              const SizedBox(width: 12),
-              Text(
-                '${widget.player.name} · ${widget.player.score}',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            alignment: WrapAlignment.center,
-            children: [
-              for (final amount in const [-10, -5, 5, 10, 20])
-                ActionChip(
-                  label: Text(amount > 0 ? '+$amount' : '$amount'),
-                  onPressed: () => Navigator.pop(context, amount),
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                CatAvatar(look: CatLook.forIndex(widget.player.cat), size: 44),
+                const SizedBox(width: 12),
+                Text(
+                  '${widget.player.name} · ${widget.player.score}',
+                  style: Theme.of(context).textTheme.titleLarge,
                 ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _amount,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.headlineSmall,
-            decoration: const InputDecoration(border: OutlineInputBorder()),
-            onSubmitted: (_) => _apply(1),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: FilledButton.tonalIcon(
-                  icon: const Icon(Icons.remove),
-                  label: Text(s.subtract),
-                  onPressed: () => _apply(-1),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              alignment: WrapAlignment.center,
+              children: [
+                for (final amount in const [-10, -5, 5, 10, 20])
+                  ActionChip(
+                    label: Text(amount > 0 ? '+$amount' : '$amount'),
+                    onPressed: () => Navigator.pop(context, amount),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _amount,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.headlineSmall,
+              decoration: const InputDecoration(border: OutlineInputBorder()),
+              onSubmitted: (_) => _apply(1),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.tonalIcon(
+                    icon: const Icon(Icons.remove),
+                    label: Text(s.subtract),
+                    onPressed: () => _apply(-1),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: FilledButton.icon(
-                  icon: const Icon(Icons.add),
-                  label: Text(s.add),
-                  onPressed: () => _apply(1),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton.icon(
+                    icon: const Icon(Icons.add),
+                    label: Text(s.add),
+                    onPressed: () => _apply(1),
+                  ),
                 ),
-              ),
-            ],
-          ),
-        ],
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

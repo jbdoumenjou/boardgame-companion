@@ -237,6 +237,23 @@ void main() {
     });
   });
 
+  test('tied heroes share their place', () {
+    final game =
+        ScoreGame(
+            players: [
+              Player(name: 'A', cat: 0),
+              Player(name: 'B', cat: 1),
+              Player(name: 'C', cat: 2),
+            ],
+          )
+          ..add(0, 10)
+          ..add(1, 10)
+          ..add(2, 5);
+    expect([for (var i = 0; i < 3; i++) game.rank(i)], [1, 1, 3]);
+    final lowest = ScoreGame(players: game.players, goal: Goal.lowest);
+    expect([for (var i = 0; i < 3; i++) lowest.rank(i)], [2, 2, 1]);
+  });
+
   group('Heroes', () {
     test('remembers the most recent first, and all of them', () {
       final heroes = Heroes()

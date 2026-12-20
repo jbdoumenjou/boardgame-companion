@@ -46,7 +46,7 @@ Helpers for our board game nights. Android only for now; iOS may come later.
     the app.
 
 <p align="center">
-  <img src="docs/images/scores.png" alt="The Hall of Legends: four cat heroes ranked on a rune mat, the leader crowned in gold, each with a score, a bar toward the goal, and buttons from −10 to +10" width="300">
+  <img src="docs/images/scores.gif" alt="Arya, Saori and Olivia are picked from past heroes as their names are typed, and Tom is made with + New hero. In the Hall of Legends, taps on +10, +5 and +1 add points, the rows move to their rank and the leader is crowned. Next round, more points, the score sheet, then Arya triumphs" width="300">
 </p>
 
 The app speaks English and French. It follows the phone's language; the

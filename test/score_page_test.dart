@@ -315,6 +315,9 @@ void main() {
       locale: const Locale('fr'),
     );
     expect(find.text('Léa et Hugo triomphent\u00A0!'), findsOneWidget);
+    // Everyone first.
+    expect(find.text('1. Léa'), findsOneWidget);
+    expect(find.text('1. Hugo'), findsOneWidget);
     expect(find.text('Revanche'), findsOneWidget);
   });
 
@@ -679,5 +682,148 @@ void main() {
     expect(find.text('Mamie'), findsOneWidget);
     expect(kept().names, ['Mamie', 'Tom']);
     expect(kept().catOf('Mamie'), 7);
+  });
+
+  testWidgets('an undo bar does not outlive the score page', (tester) async {
+    final store = MemoryStore();
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.6;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      localized(
+        // A home with its own Scaffold, like the app's, where a stray
+        // bar would show.
+        Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(builder: (_) => const ScorePage()),
+              ),
+              child: const Text('Scores'),
+            ),
+          ),
+        ),
+        store: store,
+      ),
+    );
+    await tester.tap(find.text('Scores'));
+    await tester.pumpAndSettle();
+    await begin(tester, ['Léa']);
+    await tester.tap(find.byTooltip('One point more for Léa'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Undo'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Undo'), findsNothing);
+    expect(tester.takeException(), isNull);
+    expect(saved(store).players.single.score, 1);
+  });
+
+  testWidgets('undoing from the top bar takes the undo bar away', (
+    tester,
+  ) async {
+    final store = MemoryStore();
+    await open(tester, store);
+    await begin(tester, ['Léa']);
+    await tester.tap(find.byTooltip('One point more for Léa'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byTooltip('5 points more for Léa'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.widgetWithIcon(IconButton, Icons.undo));
+    await tester.pumpAndSettle();
+    // The bar told of the +5 just undone; its Undo would take the +1.
+    expect(find.byType(SnackBar), findsNothing);
+    expect(saved(store).players.single.score, 1);
+  });
+
+  for (final goal in Goal.values) {
+    testWidgets('a hero joining mid-quest takes their place (${goal.name})', (
+      tester,
+    ) async {
+      // Tom is behind 0 either way: below it when the highest wins.
+      final game = ScoreGame(
+        players: [Player(name: 'Tom', cat: 0)],
+        goal: goal,
+      )..add(0, goal == Goal.highest ? -1 : 1);
+      await open(tester, MemoryStore({ScorePage.gameKey: game.toJson()}));
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add hero'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Ann');
+      await tester.tap(find.widgetWithText(FilledButton, 'Add hero'));
+      await tester.pumpAndSettle();
+      await tester.pump(ScorePage.sortDelay);
+      await tester.pumpAndSettle();
+      expect(shownOrder(tester, ['Tom', 'Ann']), ['Ann', 'Tom']);
+    });
+  }
+
+  testWidgets('the score pad fits above the keyboard on a phone on its side', (
+    tester,
+  ) async {
+    final game = ScoreGame(players: [Player(name: 'Léa', cat: 0)]);
+    final store = MemoryStore({ScorePage.gameKey: game.toJson()});
+    tester.view.physicalSize = const Size(640, 360);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(localized(const ScorePage(), store: store));
+    await tester.tap(find.byTooltip('Change the score of Léa'));
+    await tester.pumpAndSettle();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 180);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), '7');
+    await tester.ensureVisible(find.text('Subtract'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Subtract'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(saved(store).players.single.score, -7);
+  });
+
+  testWidgets('unreadable past heroes still let a quest begin', (tester) async {
+    final store = MemoryStore({ScorePage.heroesKey: '{broken'});
+    await open(tester, store);
+    await begin(tester, ['Léa']);
+    expect(find.text('Hall of Legends'), findsOneWidget);
+  });
+
+  testWidgets('victory gives tied heroes the same place', (tester) async {
+    final game =
+        ScoreGame(
+            players: [
+              Player(name: 'Ann', cat: 0),
+              Player(name: 'Bob', cat: 1),
+              Player(name: 'Cy', cat: 2),
+            ],
+          )
+          ..add(0, 10)
+          ..add(1, 10)
+          ..add(2, 5)
+          ..finished = true;
+    await open(tester, MemoryStore({ScorePage.gameKey: game.toJson()}));
+    expect(find.text('1. Ann'), findsOneWidget);
+    expect(find.text('1. Bob'), findsOneWidget);
+    expect(find.text('3. Cy'), findsOneWidget);
+  });
+
+  testWidgets('after the last round, no resuming past it', (tester) async {
+    final game = ScoreGame(players: [Player(name: 'Léa', cat: 0)], rounds: 1)
+      ..add(0, 1)
+      ..endRound()
+      ..finished = true;
+    final store = MemoryStore({ScorePage.gameKey: game.toJson()});
+    await open(tester, store);
+    expect(find.text('Léa triumphs!'), findsOneWidget);
+    expect(find.text('Resume the quest'), findsNothing);
+
+    // Undo the last change reopens the last round instead.
+    await tester.tap(find.text('Undo the last change'));
+    await tester.pumpAndSettle();
+    expect(find.text('Last round!'), findsOneWidget);
+    expect(saved(store).players.single.score, 1);
   });
 }
