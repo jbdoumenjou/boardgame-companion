@@ -574,4 +574,54 @@ void main() {
     expect(saved(store).players[1].score, 2);
     expect(saved(store).finished, isFalse);
   });
+
+  testWidgets('names of past heroes are suggested while typing', (
+    tester,
+  ) async {
+    final heroes = Heroes()
+      ..remember('Grand-mère', 7)
+      ..remember('Léa', 3);
+    final store = MemoryStore({ScorePage.heroesKey: heroes.toJson()});
+    await open(tester, store);
+
+    await tester.enterText(heroField, 'gr');
+    await tester.pump();
+    final suggestion = find.widgetWithText(ListTile, 'Grand-mère');
+    expect(suggestion, findsOneWidget);
+    await tester.tap(suggestion);
+    await tester.pump();
+    expect(find.widgetWithText(ListTile, 'Grand-mère'), findsOneWidget);
+    expect(find.byTooltip('Remove Grand-mère'), findsOneWidget);
+
+    // Done adds what was typed, even when a name is suggested.
+    await tester.enterText(heroField, 'Le');
+    await tester.pump();
+    expect(find.widgetWithText(ListTile, 'Léa'), findsOneWidget);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(find.byTooltip('Remove Le'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Begin the quest'));
+    await tester.tap(find.text('Begin the quest'));
+    await tester.pumpAndSettle();
+    expect(saved(store).players.first.cat, 7);
+
+    // Mid-quest too.
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add hero'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      'LEA',
+    );
+    await tester.pump();
+    await tester.tap(find.widgetWithText(ListTile, 'Léa'));
+    await tester.pumpAndSettle();
+    expect(saved(store).players.last.name, 'Léa');
+    expect(saved(store).players.last.cat, 3);
+  });
 }

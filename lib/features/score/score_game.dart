@@ -198,7 +198,11 @@ class ScoreGame {
 class Heroes {
   Heroes([Map<String, int>? cats]) : _cats = {...?cats};
 
-  static const max = 12;
+  /// Names kept; the chips show the most recent, suggestions search all.
+  static const max = 50;
+
+  /// Suggestions shown at once.
+  static const suggestions = 5;
 
   final Map<String, int> _cats;
 
@@ -230,6 +234,38 @@ class Heroes {
     }
     return cat;
   }
+
+  /// Remembered names matching [query], ignoring case and accents, those
+  /// starting with it first; [exclude] holds names already taken.
+  List<String> suggest(String query, {Set<String> exclude = const {}}) {
+    final q = fold(query.trim());
+    if (q.isEmpty) return [];
+    final free = [
+      for (final name in _cats.keys)
+        if (!exclude.contains(name) && fold(name).contains(q)) name,
+    ];
+    final starting = [
+      for (final name in free)
+        if (fold(name).startsWith(q)) name,
+    ];
+    return [
+      ...starting,
+      ...free.where((name) => !starting.contains(name)),
+    ].take(suggestions).toList();
+  }
+
+  /// Lower case without accents: "Léa" and "lea" match.
+  static String fold(String text) =>
+      text.toLowerCase().split('').map((char) => _plain[char] ?? char).join();
+
+  static const _plain = {
+    'à': 'a', 'â': 'a', 'ä': 'a', 'á': 'a', 'ã': 'a', 'å': 'a', //
+    'ç': 'c', 'é': 'e', 'è': 'e', 'ê': 'e', 'ë': 'e', //
+    'í': 'i', 'ì': 'i', 'î': 'i', 'ï': 'i', 'ñ': 'n', //
+    'ó': 'o', 'ò': 'o', 'ô': 'o', 'ö': 'o', 'õ': 'o', //
+    'ú': 'u', 'ù': 'u', 'û': 'u', 'ü': 'u', 'ý': 'y', 'ÿ': 'y', //
+    'œ': 'oe', 'æ': 'ae',
+  };
 
   String toJson() => jsonEncode(_cats);
 

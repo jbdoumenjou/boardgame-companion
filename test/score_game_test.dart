@@ -261,6 +261,29 @@ void main() {
       expect(heroes.catFor('New', {0, 1, 3}), 2);
     });
 
+    test('suggests names ignoring case and accents, starts first', () {
+      final heroes = Heroes();
+      for (final name in ['Zoé', 'Léa', 'Grand-mère', 'Hélène', 'Mère Noël']) {
+        heroes.remember(name, 0);
+      }
+      expect(heroes.suggest('lea'), ['Léa']);
+      expect(heroes.suggest('ZOE'), ['Zoé']);
+      // Names starting with the text come before those containing it.
+      expect(heroes.suggest('me'), ['Mère Noël', 'Grand-mère']);
+      expect(heroes.suggest('le', exclude: {'Léa'}), ['Hélène']);
+      expect(heroes.suggest('  '), isEmpty);
+      expect(heroes.suggest('xyz'), isEmpty);
+      expect(Heroes.fold('Œdipe Æsir Çà'), 'oedipe aesir ca');
+    });
+
+    test('suggests a few names at most', () {
+      final heroes = Heroes();
+      for (var i = 0; i < 10; i++) {
+        heroes.remember('Anna $i', i);
+      }
+      expect(heroes.suggest('anna'), hasLength(Heroes.suggestions));
+    });
+
     test('survives a trip through JSON', () {
       final heroes = Heroes.fromJson(
         (Heroes()

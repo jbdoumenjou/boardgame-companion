@@ -33,6 +33,9 @@ class ScorePage extends StatefulWidget {
 }
 
 class _ScorePageState extends State<ScorePage> {
+  /// Past heroes shown as chips.
+  static const _recentChips = 8;
+
   late final Store _store = StoreScope.of(context);
   late final Heroes _heroes = _readHeroes();
   late ScoreGame? _game = _readGame();
@@ -41,6 +44,7 @@ class _ScorePageState extends State<ScorePage> {
   final _party = <Player>[];
   var _goal = Goal.highest;
   final _name = TextEditingController();
+  final _nameFocus = FocusNode();
   final _target = TextEditingController();
   final _rounds = TextEditingController();
 
@@ -70,6 +74,7 @@ class _ScorePageState extends State<ScorePage> {
   void dispose() {
     _sortTimer?.cancel();
     _name.dispose();
+    _nameFocus.dispose();
     _target.dispose();
     _rounds.dispose();
     super.dispose();
@@ -202,7 +207,13 @@ class _ScorePageState extends State<ScorePage> {
   Future<void> _addHeroMidGame() async {
     final name = await showDialog<String>(
       context: context,
-      builder: (context) => _themed(context, const _NameDialog()),
+      builder: (context) => _themed(
+        context,
+        _NameDialog(
+          heroes: _heroes,
+          taken: {for (final p in _game!.players) p.name},
+        ),
+      ),
     );
     final game = _game!;
     final trimmed = name?.trim() ?? '';
@@ -372,10 +383,12 @@ class _ScorePageState extends State<ScorePage> {
               style: textTheme.headlineSmall?.copyWith(color: arcaneGold),
             ),
             const SizedBox(height: 16),
-            TextField(
+            _HeroNameField(
               controller: _name,
-              textCapitalization: TextCapitalization.words,
-              textInputAction: TextInputAction.done,
+              focusNode: _nameFocus,
+              heroes: _heroes,
+              taken: {for (final p in _party) p.name},
+              onName: _addToParty,
               decoration: InputDecoration(
                 labelText: s.heroName,
                 border: const OutlineInputBorder(),
@@ -385,7 +398,6 @@ class _ScorePageState extends State<ScorePage> {
                   onPressed: () => _addToParty(_name.text),
                 ),
               ),
-              onSubmitted: _addToParty,
             ),
             if (past.isNotEmpty) ...[
               const SizedBox(height: 16),
@@ -395,7 +407,8 @@ class _ScorePageState extends State<ScorePage> {
                 spacing: 8,
                 runSpacing: 4,
                 children: [
-                  for (final name in past)
+                  // The most recent; suggestions search them all.
+                  for (final name in past.take(_recentChips))
                     ActionChip(
                       avatar: CatAvatar(
                         look: CatLook.forIndex(_heroes.catOf(name)!),
@@ -1180,7 +1193,10 @@ Widget _themed(BuildContext context, Widget child) =>
 
 /// Asks the name of a hero joining mid-quest; pops it, or null.
 class _NameDialog extends StatefulWidget {
-  const _NameDialog();
+  const _NameDialog({required this.heroes, required this.taken});
+
+  final Heroes heroes;
+  final Set<String> taken;
 
   @override
   State<_NameDialog> createState() => _NameDialogState();
@@ -1188,10 +1204,12 @@ class _NameDialog extends StatefulWidget {
 
 class _NameDialogState extends State<_NameDialog> {
   final _field = TextEditingController();
+  final _focus = FocusNode();
 
   @override
   void dispose() {
     _field.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -1200,12 +1218,14 @@ class _NameDialogState extends State<_NameDialog> {
     final s = Strings.of(context);
     return AlertDialog(
       title: Text(s.addHero),
-      content: TextField(
+      content: _HeroNameField(
         controller: _field,
+        focusNode: _focus,
         autofocus: true,
-        textCapitalization: TextCapitalization.words,
+        heroes: widget.heroes,
+        taken: widget.taken,
+        onName: (name) => Navigator.pop(context, name),
         decoration: InputDecoration(labelText: s.heroName),
-        onSubmitted: (value) => Navigator.pop(context, value),
       ),
       actions: [
         TextButton(
@@ -1353,4 +1373,75 @@ class _RoundPill extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// A hero's name, suggesting remembered heroes as it is typed: "gr"
+/// offers Grand-mère, with her cat. Picking one, or submitting the text,
+/// calls [onName].
+class _HeroNameField extends StatelessWidget {
+  const _HeroNameField({
+    required this.controller,
+    required this.focusNode,
+    required this.heroes,
+    required this.taken,
+    required this.onName,
+    required this.decoration,
+    this.autofocus = false,
+  });
+
+  final TextEditingController controller;
+  final FocusNode focusNode;
+  final Heroes heroes;
+
+  /// Names already in the party, not suggested again.
+  final Set<String> taken;
+  final ValueChanged<String> onName;
+  final InputDecoration decoration;
+  final bool autofocus;
+
+  @override
+  Widget build(BuildContext context) {
+    return RawAutocomplete<String>(
+      textEditingController: controller,
+      focusNode: focusNode,
+      optionsBuilder: (value) => heroes.suggest(value.text, exclude: taken),
+      onSelected: onName,
+      fieldViewBuilder: (context, controller, focusNode, _) => TextField(
+        controller: controller,
+        focusNode: focusNode,
+        autofocus: autofocus,
+        textCapitalization: TextCapitalization.words,
+        textInputAction: TextInputAction.done,
+        decoration: decoration,
+        // Done adds what was typed, not the first suggestion.
+        onSubmitted: onName,
+      ),
+      optionsViewBuilder: (context, onSelected, options) => Align(
+        alignment: Alignment.topLeft,
+        child: Material(
+          color: const Color(0xFF2A1B3D),
+          elevation: 8,
+          borderRadius: BorderRadius.circular(12),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 280, maxWidth: 360),
+            child: ListView(
+              padding: EdgeInsets.zero,
+              shrinkWrap: true,
+              children: [
+                for (final name in options)
+                  ListTile(
+                    leading: CatAvatar(
+                      look: CatLook.forIndex(heroes.catOf(name)!),
+                      size: 36,
+                    ),
+                    title: Text(name),
+                    onTap: () => onSelected(name),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
