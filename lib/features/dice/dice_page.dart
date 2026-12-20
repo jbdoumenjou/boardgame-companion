@@ -76,7 +76,16 @@ class _DicePageState extends State<DicePage>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Dice')),
+      appBar: AppBar(
+        title: const Text('Dice'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.help_outline),
+            tooltip: 'How it works',
+            onPressed: () => _showHelp(context),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: Column(
           children: [
@@ -95,6 +104,47 @@ class _DicePageState extends State<DicePage>
                 ),
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// A short guide, one line per thing to know.
+  void _showHelp(BuildContext context) {
+    final sides = _cup.sides;
+    Widget line(Widget icon, String text) => ListTile(
+      leading: SizedBox(width: 36, child: Center(child: icon)),
+      title: Text(text),
+    );
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            line(
+              const Icon(Icons.casino),
+              'Choose how many dice and their sides, then tap Roll.',
+            ),
+            line(
+              const Icon(Icons.lock),
+              'Tap a die to keep it: the next roll leaves it as it is.',
+            ),
+            line(
+              DieFace(value: sides, sides: sides, size: 30),
+              'Gold: the highest face, a critical success.',
+            ),
+            line(
+              DieFace(value: 1, sides: sides, size: 30),
+              'Red: a 1, a critical fail.',
+            ),
+            line(
+              const Icon(Icons.bar_chart),
+              'With 3 dice or more, By value counts each face.',
+            ),
+            const SizedBox(height: 8),
           ],
         ),
       ),

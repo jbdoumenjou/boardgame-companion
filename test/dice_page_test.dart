@@ -175,4 +175,19 @@ void main() {
     expect(find.text('Critical success'), findsNothing);
     expect(find.text('Critical fail'), findsNothing);
   });
+
+  testWidgets('explains itself in a short guide', (tester) async {
+    await openDice(tester);
+    await tester.tap(find.byTooltip('How it works'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Gold: the highest face, a critical success.'),
+      findsOneWidget,
+    );
+    expect(find.text('Red: a 1, a critical fail.'), findsOneWidget);
+
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+    expect(find.text('Red: a 1, a critical fail.'), findsNothing);
+  });
 }
