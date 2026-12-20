@@ -9,41 +9,22 @@ Helpers for our board game nights. Android only for now; iOS may come later.
 
 ## Install on Android
 
-The app is not on the Play Store: you install it from this page, in a few
-taps. It needs Android 7.0 or newer.
+No Play Store needed. Takes two minutes, on any phone with Android 7 or newer.
 
-1. **On your phone**, open the
-   [latest release](https://github.com/jbdoumenjou/boardgame-companion/releases/latest).
-2. Under **Assets**, tap `boardgame-companion-<version>.apk` to download it.
-   Ignore the `.sha256` file and the "Source code" archives.
-3. Open the downloaded file, from the browser's notification or the
-   **Files** app.
-4. The first time, Android blocks apps from unknown sources: tap
-   **Settings**, turn on **Allow from this source**, then go back.
-5. Tap **Install**, then **Open**.
+1. **On your phone**, open this link:
+   <https://github.com/jbdoumenjou/boardgame-companion/releases/latest>
+2. Tap the file whose name ends in **.apk** to download it.
+3. When the download ends, tap **Open**.
+4. If the phone asks, allow installing apps from this source, then go back.
+5. Tap **Install**, then **Open**. Done!
 
-If Google Play Protect warns about an unknown app, tap **More details →
-Install anyway**: the app is not on the Play Store, so Google has never seen
-it. Once installed, you can turn **Allow from this source** off again.
+If a warning says the app is unknown, tap **More details**, then
+**Install anyway**: it only means the app is not on the Play Store.
 
-### Update
+**A new version is out?** Do the same steps. It replaces the old one and
+keeps everything; no need to uninstall.
 
-Install the new version the same way: it replaces the old one and keeps its
-data. The app does not update itself; watch the
-[releases](https://github.com/jbdoumenjou/boardgame-companion/releases) page,
-or on GitHub choose **Watch → Custom → Releases** to get an email.
-
-### If it does not install
-
-- **"App not installed"** or **"package conflicts"**: another copy, such as a
-  developer build, is signed with a different key. Uninstall the app, then
-  install the APK again.
-- **"There was a problem parsing the package"**: the download is incomplete,
-  or the phone runs Android older than 7.0. Download the file again.
-
-To check that an APK really comes from this project, compare its signing
-certificate with the fingerprint in
-[docs/release.md](docs/release.md#check-a-downloaded-apk).
+**It does not install?** Uninstall the app, then try again.
 
 ## Develop
 
