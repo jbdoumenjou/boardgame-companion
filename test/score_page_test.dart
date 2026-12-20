@@ -325,16 +325,17 @@ void main() {
     await tester.pump(ScorePage.sortDelay);
   });
 
-  testWidgets('a step of 5: buttons show it, a hold repeats as one change', (
+  testWidgets('±5 in the Hall: buttons show it, a hold repeats as one change', (
     tester,
   ) async {
     final store = MemoryStore();
     await open(tester, store);
-    await addHero(tester, 'Léa');
-    await tester.ensureVisible(find.text('5'));
-    await tester.tap(find.text('5'));
+    await begin(tester, ['Léa']);
+    // The step is chosen in the Hall, at any time, and saved.
+    expect(find.byIcon(Icons.add), findsOneWidget);
+    await tester.tap(find.text('±5'));
     await tester.pump();
-    await begin(tester, []);
+    expect(saved(store).step, 5);
     expect(find.text('+5'), findsOneWidget);
     expect(find.text('−5'), findsOneWidget);
 

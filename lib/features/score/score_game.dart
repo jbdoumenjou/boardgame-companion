@@ -31,8 +31,8 @@ class ScoreGame {
   final List<Player> players;
   final Goal goal;
 
-  /// Points one tap on + or − adds or takes.
-  final int step;
+  /// Points one tap on + or − adds or takes; changes during the game.
+  int step;
 
   /// Score that ends the game when a player reaches it; null for none.
   /// When the lowest wins, it is the limit that ends the game (Skyjo).

@@ -21,7 +21,7 @@ class ScorePage extends StatefulWidget {
   static const heroesKey = 'score_heroes';
   static const keys = {gameKey, heroesKey};
 
-  /// Points per tap offered when the party gathers.
+  /// Points per tap to choose from in the Hall.
   static const steps = [1, 5, 10];
 
   /// Rows wait this long after the last change before moving to their new
@@ -40,7 +40,6 @@ class _ScorePageState extends State<ScorePage> {
   // Gathering the party.
   final _party = <Player>[];
   var _goal = Goal.highest;
-  var _step = 1;
   final _name = TextEditingController();
   final _target = TextEditingController();
 
@@ -108,7 +107,6 @@ class _ScorePageState extends State<ScorePage> {
       ScoreGame(
         players: List.of(_party),
         goal: _goal,
-        step: _step,
         target: target == null || target <= 0 ? null : target,
       ),
     );
@@ -357,17 +355,6 @@ class _ScorePageState extends State<ScorePage> {
               onSelectionChanged: (goal) => setState(() => _goal = goal.single),
             ),
             const SizedBox(height: 20),
-            Text(s.pointsPerTap, style: textTheme.titleSmall),
-            const SizedBox(height: 8),
-            SegmentedButton<int>(
-              segments: [
-                for (final step in ScorePage.steps)
-                  ButtonSegment(value: step, label: Text('$step')),
-              ],
-              selected: {_step},
-              onSelectionChanged: (step) => setState(() => _step = step.single),
-            ),
-            const SizedBox(height: 20),
             TextField(
               controller: _target,
               keyboardType: TextInputType.number,
@@ -452,65 +439,96 @@ class _ScorePageState extends State<ScorePage> {
           margin: const EdgeInsets.all(12),
           child: CustomPaint(
             painter: ArcaneTrayPainter(spin: 0.2, glow: 0),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 20, 16, 20),
-              child: Column(
-                children: [
-                  if (game.history.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(Icons.touch_app, color: arcaneGold),
-                          const SizedBox(width: 8),
-                          Flexible(
-                            child: Text(
-                              s.anyAmountHint,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(color: Colors.white70),
-                            ),
-                          ),
+            child: Column(
+              children: [
+                // Pinned above the list: the step for + and −, changeable
+                // at any time.
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+                  child: Semantics(
+                    label: s.pointsPerTap,
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: SegmentedButton<int>(
+                        showSelectedIcon: false,
+                        segments: [
+                          for (final step in ScorePage.steps)
+                            ButtonSegment(value: step, label: Text('±$step')),
                         ],
+                        selected: {game.step},
+                        onSelectionChanged: (step) {
+                          setState(() => game.step = step.single);
+                          _save();
+                        },
                       ),
                     ),
-                  SizedBox(
-                    height: _order.length * rowHeight,
-                    child: Stack(
+                  ),
+                ),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+                    child: Column(
                       children: [
-                        for (final (position, player) in _order.indexed)
-                          AnimatedPositioned(
-                            key: ValueKey(player),
-                            duration: const Duration(milliseconds: 450),
-                            curve: Curves.easeInOutCubic,
-                            top: position * rowHeight,
-                            left: 0,
-                            right: 0,
-                            height: rowHeight - 8,
-                            child: _HeroCard(
-                              player: game.players[player],
-                              rank: rankOf(player),
-                              leader: leaders.contains(player),
-                              pop: _pops[player],
-                              step: game.step,
-                              progress: game.target == null
-                                  ? null
-                                  : game.progress(player),
-                              lowestWins: game.goal == Goal.lowest,
-                              onStep: (sign, {merge = false}) => _change(
-                                player,
-                                sign * game.step,
-                                merge: merge,
-                              ),
-                              onHoldEnd: _announce,
-                              onEdit: () => _editScore(player),
+                        if (game.history.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(Icons.touch_app, color: arcaneGold),
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: Text(
+                                    s.anyAmountHint,
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      color: Colors.white70,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
+                        SizedBox(
+                          height: _order.length * rowHeight,
+                          child: Stack(
+                            children: [
+                              for (final (position, player) in _order.indexed)
+                                AnimatedPositioned(
+                                  key: ValueKey(player),
+                                  duration: const Duration(milliseconds: 450),
+                                  curve: Curves.easeInOutCubic,
+                                  top: position * rowHeight,
+                                  left: 0,
+                                  right: 0,
+                                  height: rowHeight - 8,
+                                  child: _HeroCard(
+                                    player: game.players[player],
+                                    rank: rankOf(player),
+                                    leader: leaders.contains(player),
+                                    pop: _pops[player],
+                                    step: game.step,
+                                    progress: game.target == null
+                                        ? null
+                                        : game.progress(player),
+                                    lowestWins: game.goal == Goal.lowest,
+                                    onStep: (sign, {merge = false}) => _change(
+                                      player,
+                                      sign * game.step,
+                                      merge: merge,
+                                    ),
+                                    onHoldEnd: _announce,
+                                    onEdit: () => _editScore(player),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
                       ],
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
