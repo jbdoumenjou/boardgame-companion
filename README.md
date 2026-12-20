@@ -18,4 +18,7 @@ Rules for contributors and coding agents: [AGENTS.md](AGENTS.md).
 
 ## Licence
 
-Proprietary, all rights reserved: see [LICENSE](LICENSE).
+Copyright (c) 2026 jbdoumenjou.
+
+Licensed under the [GNU Affero General Public License v3.0 or later](LICENSE)
+(`AGPL-3.0-or-later`). Contributions are accepted under the same licence.
