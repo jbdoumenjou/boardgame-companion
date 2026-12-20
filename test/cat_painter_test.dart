@@ -41,4 +41,35 @@ void main() {
       }
     }
   });
+
+  group('placeCat', () {
+    const screen = Size(400, 800);
+
+    test('stands in front of the finger, facing away from its player', () {
+      final bottom = placeCat(const Offset(200, 750), screen);
+      expect(bottom.position.dx, 200);
+      expect(bottom.position.dy, lessThan(700));
+      expect(bottom.angle, closeTo(0, 1e-9));
+
+      final top = placeCat(const Offset(200, 50), screen);
+      expect(top.position.dy, greaterThan(100));
+      expect(top.angle, closeTo(pi, 1e-9));
+
+      final left = placeCat(const Offset(20, 400), screen);
+      expect(left.position.dx, greaterThan(70));
+      expect(left.angle, closeTo(pi / 2, 1e-9));
+    });
+
+    test('stays on the screen', () {
+      final corner = placeCat(const Offset(5, 5), const Size(100, 100));
+      expect(corner.position.dx, inInclusiveRange(0, 100));
+      expect(corner.position.dy, inInclusiveRange(0, 100));
+    });
+
+    test('faces up from the very middle of the screen', () {
+      final middle = placeCat(const Offset(200, 400), screen);
+      expect(middle.position.dy, lessThan(400));
+      expect(middle.angle, 0);
+    });
+  });
 }

@@ -8,13 +8,27 @@ import 'picker_painter.dart';
 import 'picker_round.dart';
 
 /// Radius of a cat's head.
-const _r = 40.0;
+const _r = 30.0;
+
+/// Radius of the summoning circle under a finger.
+const _ring = 34.0;
+
+/// From a finger to its cat: clear of the circle and of the fingertip.
+const _summonDistance = _ring + _r * 1.25 + 8;
+
 const _ink = Color(0xFF212121);
 const _white = Color(0xFFFFFFFF);
 const _gold = Color(0xFFFFD54F);
 
-/// Draws every finger as a cat warrior: idle while players join, then the
-/// [battle] as it stands [battleTime] after its start, then the victory.
+/// A finger's cat: where it stands and which way its head points.
+typedef _Cat = ({Finger finger, Offset position, double angle});
+
+/// Draws every finger as a summoning circle with a cat warrior in front of
+/// it: idle while players join, then the [battle] as it stands [battleTime]
+/// after its start, then the victory.
+///
+/// Each cat stands towards the middle of the screen, facing away from its
+/// player, so that players around a table each see their own cat upright.
 class CatPainter extends CustomPainter {
   CatPainter({
     required this.fingers,
@@ -39,12 +53,12 @@ class CatPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    final cats = {for (final f in fingers) f.id: _place(f, size)};
     final b = battle;
     if (b == null) {
-      for (final f in fingers) {
-        _paintCat(canvas, f.position + _bob(f), f);
-        final progress = countdownProgress;
-        if (progress != null) paintCountdown(canvas, f.position, progress);
+      for (final cat in cats.values) {
+        _paintCircle(canvas, cat.finger, charge: countdownProgress);
+        _paintCat(canvas, cat, cat.position + _bob(cat));
       }
       return;
     }
@@ -60,66 +74,76 @@ class CatPainter extends CustomPainter {
                 CatBattle.victoryDuration.inMicroseconds)
             .clamp(0.0, 1.0);
     final hits = b.hitsAt(battleTime);
-    final byId = {for (final f in fingers) f.id: f};
-    final winner = byId[b.winner];
+    final winner = cats[b.winner];
 
     if (winner != null && victory > 0) {
-      paintFlood(canvas, size, winner.position, winner.color, victory);
+      final f = winner.finger;
+      paintFlood(canvas, size, f.position, f.color, victory);
     }
 
-    bool isDown(Finger f) => (b.knockOutStep(f.id) ?? hits) < hits;
+    bool isDown(_Cat c) => (b.knockOutStep(c.finger.id) ?? hits) < hits;
+    for (final cat in cats.values) {
+      _paintCircle(canvas, cat.finger, dim: isDown(cat));
+    }
     // Knocked-out cats lie under the ones still fighting.
-    for (final f in [
-      ...fingers.where(isDown),
-      ...fingers.where((f) => !isDown(f)),
+    for (final cat in [
+      ...cats.values.where(isDown),
+      ...cats.values.where((c) => !isDown(c)),
     ]) {
-      if (isDown(f)) {
-        _paintCat(canvas, f.position, f, angle: 1.3, knockedOut: true);
-        _paintDizzy(canvas, f.position);
+      if (isDown(cat)) {
+        _paintCat(canvas, cat, cat.position, tilt: 1.3, knockedOut: true);
+        _paintDizzy(canvas, cat);
         continue;
       }
-      var position = f.position + _bob(f);
-      if (attack != null) position += _fightOffset(f, attack, byId, t);
-      final crowned = f.id == b.winner && victory > 0;
+      var position = cat.position + _bob(cat);
+      if (attack != null) position += _fightOffset(cat, attack, cats, t);
+      final crowned = cat == winner && victory > 0;
       _paintCat(
         canvas,
+        cat,
         position,
-        f,
         scale: crowned ? 1 + 0.5 * Curves.easeOutBack.transform(victory) : 1,
         crowned: crowned,
       );
     }
 
     if (attack != null) {
-      final from = byId[attack.attacker]?.position;
-      final to = byId[attack.target]?.position;
+      final from = cats[attack.attacker];
+      final to = cats[attack.target];
       if (from != null && to != null) _paintAttack(canvas, attack, from, to, t);
     }
     if (winner != null && victory > 0) {
       _paintText(
         canvas,
         'Victory!',
-        winner.position - const Offset(0, _r * 2.7),
-        size: 32,
+        winner,
+        _r * 2.8,
+        size: 30,
         color: _gold,
         opacity: min(1, victory * 3),
       );
     }
   }
 
+  _Cat _place(Finger f, Size size) {
+    final (:position, :angle) = placeCat(f.position, size);
+    return (finger: f, position: position, angle: angle);
+  }
+
   /// A gentle idle bounce, out of step from one cat to the next.
-  Offset _bob(Finger f) =>
-      Offset(0, 3 * sin(2 * pi * (time * 1.5 + f.id * 0.37)));
+  Offset _bob(_Cat cat) =>
+      _up(cat.angle) * 3 * sin(2 * pi * (time * 1.5 + cat.finger.id * 0.37));
 
   /// The attacker lunges or winds up; a dodging target jumps aside.
-  Offset _fightOffset(Finger f, Attack a, Map<int, Finger> byId, double t) {
-    final other = byId[f.id == a.attacker ? a.target : a.attacker];
+  Offset _fightOffset(_Cat cat, Attack a, Map<int, _Cat> cats, double t) {
+    final self = cat.finger.id;
+    final other = cats[self == a.attacker ? a.target : a.attacker];
     if (other == null) return Offset.zero;
-    final d = other.position - f.position;
+    final d = other.position - cat.position;
     if (d.distance == 0) return Offset.zero;
     final u = d / d.distance;
     const hit = CatBattle.impactAt;
-    if (f.id == a.attacker) {
+    if (self == a.attacker) {
       if (a.power == CatPower.sword) {
         final k = t < hit
             ? Curves.easeIn.transform(t / hit)
@@ -130,39 +154,92 @@ class CatPainter extends CustomPainter {
     }
     const jump = hit - 0.15;
     if (!a.knockOut && t > jump) {
-      return Offset(-u.dy, u.dx) * 50 * sin(pi * (t - jump) / (1 - jump));
+      return Offset(-u.dy, u.dx) * 45 * sin(pi * (t - jump) / (1 - jump));
     }
     return Offset.zero;
   }
 
-  void _paintAttack(Canvas canvas, Attack a, Offset from, Offset to, double t) {
+  void _paintAttack(Canvas canvas, Attack a, _Cat from, _Cat to, double t) {
     const launch = 0.25;
     const hit = CatBattle.impactAt;
     if (t < hit) {
       _paintText(
         canvas,
         a.power.shout,
-        from - const Offset(0, _r * 2.1),
+        from,
+        _r * 2.2,
         opacity: min(1, t / 0.15),
       );
       if (t >= launch) {
-        _paintSpell(canvas, a.power, from, to, (t - launch) / (hit - launch));
+        _paintSpell(
+          canvas,
+          a.power,
+          from.position,
+          to.position,
+          (t - launch) / (hit - launch),
+        );
       }
       return;
     }
     final k = (t - hit) / (1 - hit);
     if (a.knockOut) {
-      _paintBurst(canvas, to, _powerColor(a.power), k);
-      if (a.power == CatPower.sword) _paintSlash(canvas, to, k);
+      _paintBurst(canvas, to.position, _powerColor(a.power), k);
+      if (a.power == CatPower.sword) _paintSlash(canvas, to.position, k);
     }
     _paintText(
       canvas,
       a.knockOut ? 'KO!' : 'Miss!',
-      to - Offset(0, _r * 1.8 + 24 * k),
-      size: a.knockOut ? 32 : 24,
+      to,
+      _r * 1.9 + 24 * k,
+      size: a.knockOut ? 28 : 22,
       color: a.knockOut ? _gold : _white,
       opacity: 1 - k * k,
     );
+  }
+
+  /// A rune circle in the player's color, turning slowly. Before the pick,
+  /// its outer ring fills up as the countdown runs out.
+  void _paintCircle(
+    Canvas canvas,
+    Finger f, {
+    double? charge,
+    bool dim = false,
+  }) {
+    final c = f.position;
+    final a = dim ? 0.3 : 1.0;
+    Color tint(double alpha) => f.color.withValues(alpha: alpha * a);
+    canvas
+      ..drawCircle(c, _ring, Paint()..color = tint(0.15))
+      ..drawCircle(c, _ring, _stroke(tint(0.9), 2))
+      ..drawCircle(c, _ring * 0.7, _stroke(tint(0.6), 1.5));
+    Offset at(double angle, double radius) =>
+        c + Offset(cos(angle), sin(angle)) * radius;
+    // A six-pointed star turning one way, runes turning the other.
+    final star = Path();
+    for (var k = 0; k < 2; k++) {
+      for (var j = 0; j < 3; j++) {
+        final p = at(time * 0.5 + (k + 2 * j) * pi / 3, _ring * 0.7);
+        j == 0 ? star.moveTo(p.dx, p.dy) : star.lineTo(p.dx, p.dy);
+      }
+      star.close();
+    }
+    canvas.drawPath(star, _stroke(tint(0.6), 1.5));
+    for (var i = 0; i < 8; i++) {
+      canvas.drawCircle(
+        at(-time * 0.8 + i * pi / 4, _ring * 0.85),
+        2,
+        Paint()..color = tint(0.9),
+      );
+    }
+    if (charge != null) {
+      canvas.drawArc(
+        Rect.fromCircle(center: c, radius: _ring),
+        -pi / 2,
+        2 * pi * charge,
+        false,
+        _stroke(_white.withValues(alpha: 0.9), 4),
+      );
+    }
   }
 
   /// The spell on its way, [s] going from 0 at launch to 1 on impact.
@@ -288,30 +365,36 @@ class CatPainter extends CustomPainter {
   }
 
   /// Little stars circling a knocked-out cat.
-  void _paintDizzy(Canvas canvas, Offset c) {
+  void _paintDizzy(Canvas canvas, _Cat cat) {
+    canvas
+      ..save()
+      ..translate(cat.position.dx, cat.position.dy)
+      ..rotate(cat.angle);
     for (var i = 0; i < 3; i++) {
       final angle = time * 5 + i * 2 * pi / 3;
       canvas.drawCircle(
-        c + Offset(30 * cos(angle), 10 * sin(angle) - _r),
-        4,
+        Offset(_r * 0.8 * cos(angle), _r * 0.25 * sin(angle) - _r),
+        3.5,
         Paint()..color = _gold,
       );
     }
+    canvas.restore();
   }
 
   void _paintCat(
     Canvas canvas,
-    Offset c,
-    Finger f, {
+    _Cat cat,
+    Offset c, {
     double scale = 1,
-    double angle = 0,
+    double tilt = 0,
     bool knockedOut = false,
     bool crowned = false,
   }) {
+    final f = cat.finger;
     canvas
       ..save()
       ..translate(c.dx, c.dy)
-      ..rotate(angle)
+      ..rotate(cat.angle + tilt)
       ..scale(scale);
     final fur = Paint()
       ..color = knockedOut
@@ -522,11 +605,13 @@ class CatPainter extends CustomPainter {
       ..drawPath(crown, outline);
   }
 
+  /// [text] above [cat]'s head, turned the same way.
   void _paintText(
     Canvas canvas,
     String text,
-    Offset center, {
-    double size = 20,
+    _Cat cat,
+    double height, {
+    double size = 18,
     Color color = _white,
     double opacity = 1,
   }) {
@@ -544,10 +629,15 @@ class CatPainter extends CustomPainter {
       ),
       textDirection: TextDirection.ltr,
     )..layout();
+    canvas
+      ..save()
+      ..translate(cat.position.dx, cat.position.dy)
+      ..rotate(cat.angle);
     painter.paint(
       canvas,
-      center - Offset(painter.width / 2, painter.height / 2),
+      Offset(-painter.width / 2, -height - painter.height / 2),
     );
+    canvas.restore();
     painter.dispose();
   }
 
@@ -555,6 +645,26 @@ class CatPainter extends CustomPainter {
   @override
   bool shouldRepaint(CatPainter oldDelegate) => true;
 }
+
+/// Where the cat summoned by a finger at [finger] stands: in front of it,
+/// towards the middle of the screen and inside it. Its head points away from
+/// the finger, turned by [angle] radians clockwise from the top of the screen.
+({Offset position, double angle}) placeCat(Offset finger, Size size) {
+  final d = size.center(Offset.zero) - finger;
+  final u = d.distance < 1 ? const Offset(0, -1) : d / d.distance;
+  final p = finger + u * _summonDistance;
+  const m = _r * 1.3;
+  return (
+    position: Offset(
+      p.dx.clamp(m, max(m, size.width - m)),
+      p.dy.clamp(m, max(m, size.height - m)),
+    ),
+    angle: atan2(u.dy, u.dx) + pi / 2,
+  );
+}
+
+/// The direction a head points to when turned by [angle].
+Offset _up(double angle) => Offset(sin(angle), -cos(angle));
 
 Paint _stroke(Color color, double width) => Paint()
   ..color = color

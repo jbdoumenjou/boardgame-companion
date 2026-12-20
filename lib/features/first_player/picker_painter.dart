@@ -50,7 +50,7 @@ class PickerPainter extends CustomPainter {
       _paintFinger(canvas, f, opacity, scale);
       final progress = countdownProgress;
       if (progress != null) {
-        paintCountdown(canvas, f.position, progress);
+        _paintCountdown(canvas, f.position, progress);
       }
     }
   }
@@ -124,7 +124,7 @@ void paintFlood(
 }
 
 /// A ring around a finger that fills up until the pick.
-void paintCountdown(Canvas canvas, Offset center, double progress) {
+void _paintCountdown(Canvas canvas, Offset center, double progress) {
   canvas.drawArc(
     Rect.fromCircle(center: center, radius: _progressRadius),
     -pi / 2,
