@@ -15,3 +15,7 @@ make ci       # formatting, analyzer, tests with coverage
 ```
 
 Rules for contributors and coding agents: [AGENTS.md](AGENTS.md).
+
+## Licence
+
+Proprietary, all rights reserved: see [LICENSE](LICENSE).
