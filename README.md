@@ -1,5 +1,7 @@
 # Boardgame Companion
 
+<p align="center"><img src="docs/images/icon.png" alt="App icon: a golden twenty-sided die with cat ears over a rune circle" width="128"></p>
+
 Helpers for our board game nights. Android only for now; iOS may come later.
 
 - **First player**: every player puts a finger on the screen; one is picked at
