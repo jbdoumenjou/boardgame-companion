@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'dart:ui' show SemanticsAction;
+
 import 'package:boardgame_companion/features/dice/dice_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -241,5 +243,46 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Choose your dice, then tap Roll'), findsOneWidget);
     expect(find.text('Roll'), findsOneWidget);
+  });
+
+  testWidgets('tapping the dice already chosen keeps the roll', (tester) async {
+    await openDice(tester);
+    await roll(tester);
+    final first = dieLabels(tester).first;
+    await tester.tap(find.bySemanticsLabel(first));
+    await tester.pump();
+    final before = dieLabels(tester).toList();
+
+    await tester.tap(find.text('d6'));
+    await tester.pump();
+    expect(dieLabels(tester), before);
+    expect(before.first, '$first, kept');
+    expect(find.text('Roll 1'), findsOneWidget);
+  });
+
+  testWidgets('screen readers can keep and release dice', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await openDice(tester);
+    await roll(tester);
+    final first = dieLabels(tester).first;
+
+    tester.semantics.tap(find.semantics.byLabel(first));
+    await tester.pump();
+    expect(dieLabels(tester).first, '$first, kept');
+
+    tester.semantics.tap(find.semantics.byLabel('$first, kept'));
+    await tester.pump();
+    expect(dieLabels(tester).first, first);
+
+    // A single die cannot be kept: no button, no tap action.
+    await tester.tap(find.byTooltip('Fewer dice'));
+    await tester.pump();
+    await roll(tester);
+    final only = tester.getSemantics(
+      find.bySemanticsLabel(dieLabels(tester).single),
+    );
+    expect(only.getSemanticsData().hasAction(SemanticsAction.tap), isFalse);
+    expect(only.flagsCollection.isButton, isFalse);
+    semantics.dispose();
   });
 }

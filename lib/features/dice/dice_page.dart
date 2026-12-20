@@ -287,7 +287,10 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
                 ChoiceChip(
                   label: Text('d$sides'),
                   selected: _cup.sides == sides,
-                  onSelected: (_) => _setSides(sides),
+                  // Tapping the chip already chosen keeps the roll.
+                  onSelected: (selected) {
+                    if (selected) _setSides(sides);
+                  },
                 ),
             ],
           ),
@@ -491,12 +494,16 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
       DieLook.worst => ', critical fail',
       DieLook.plain => '',
     };
+    // A single die has nothing to keep it for. The tap is given to screen
+    // readers too, as excludeSemantics hides the GestureDetector's own.
+    final onTap = _cup.count > 1 ? () => _toggleHold(index) : null;
     return Semantics(
       label: 'Die ${index + 1}: $value$critical${held ? ', kept' : ''}',
-      button: _cup.count > 1,
+      button: onTap != null,
+      onTap: onTap,
       excludeSemantics: true,
       child: GestureDetector(
-        onTap: _cup.count > 1 ? () => _toggleHold(index) : null,
+        onTap: onTap,
         child: Transform.translate(
           offset: striking && look == DieLook.worst
               ? Offset(sin(s * pi * 8) * (1 - s) * _dieSize * 0.08, 0)
