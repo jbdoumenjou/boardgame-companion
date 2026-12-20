@@ -48,15 +48,15 @@ class TimerSound {
      */
     fun meow() {
         val out = ArrayList<Float>()
-        // E5 G5 C6 E6, then a held G6 with a little vibrato.
-        for (n in intArrayOf(76, 79, 84, 88)) {
-            pulse(out, 0.07, { _, _ -> freq(n) }, { 0.25 }, { t -> 0.9 * (1 - 0.3 * t) })
+        // E4 G4 C5 E5, then a held G5 with a little vibrato.
+        for (n in intArrayOf(64, 67, 72, 76)) {
+            pulse(out, 0.12, { _, _ -> freq(n) }, { 0.25 }, { t -> 0.9 * (1 - 0.3 * t) })
         }
-        pulse(out, 0.22, { _, s -> freq(91) * (1 + 0.02 * sin(2 * PI * 7 * s)) }, { 0.25 }, { t -> 0.9 * (1 - t) })
-        rest(out, 0.08)
-        nya(out, freq(81), 0.32)
-        rest(out, 0.06)
-        nya(out, freq(86), 0.5)
+        pulse(out, 0.35, { _, s -> freq(79) * (1 + 0.02 * sin(2 * PI * 5 * s)) }, { 0.25 }, { t -> 0.9 * (1 - t) })
+        rest(out, 0.14)
+        nya(out, freq(69), 0.5)
+        rest(out, 0.1)
+        nya(out, freq(74), 0.8)
         val pcm = ShortArray(out.size) { (out[it] * 30000).toInt().toShort() }
         val track = track(AudioAttributes.USAGE_ALARM, pcm.size * 2, AudioTrack.MODE_STATIC)
         track.write(pcm, 0, pcm.size)
@@ -78,7 +78,7 @@ class TimerSound {
         duration,
         { t, s ->
             val bend = if (t < 0.2) 0.7 + 0.4 * (t / 0.2) else 1.1 - 0.25 * ((t - 0.2) / 0.8)
-            val vibrato = if (t > 0.4) 0.03 * sin(2 * PI * 8 * s) else 0.0
+            val vibrato = if (t > 0.4) 0.03 * sin(2 * PI * 5.5 * s) else 0.0
             base * bend * (1 + vibrato)
         },
         { t -> if (t < 0.15) 0.125 else if (t < 0.45) 0.5 else 0.25 },
