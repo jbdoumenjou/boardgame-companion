@@ -1,0 +1,126 @@
+import 'dart:math';
+
+import 'package:boardgame_companion/features/dice/dice_page.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+void main() {
+  Future<void> openDice(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.6;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(home: DicePage(random: Random(42))));
+  }
+
+  Future<void> roll(WidgetTester tester) async {
+    await tester.tap(find.byIcon(Icons.casino));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+  }
+
+  Iterable<String> dieLabels(WidgetTester tester) => tester
+      .widgetList<Semantics>(find.byType(Semantics))
+      .map((s) => s.properties.label)
+      .whereType<String>()
+      .where((l) => l.startsWith('Die '));
+
+  testWidgets('rolls two six-sided dice and shows their total', (tester) async {
+    await openDice(tester);
+    expect(find.text('2 dice'), findsOneWidget);
+    expect(find.text('Choose your dice, then tap Roll'), findsOneWidget);
+
+    await roll(tester);
+    final labels = dieLabels(tester).toList();
+    expect(labels, hasLength(2));
+    final values = [for (final l in labels) int.parse(l.split(': ').last)];
+    expect(find.bySemanticsLabel('Total ${values[0] + values[1]}'), findsOne);
+    expect(find.text('Roll again'), findsOneWidget);
+    // Two dice: no count per face yet.
+    expect(find.text('By value'), findsNothing);
+  });
+
+  testWidgets('keeps a tapped die and rerolls the others', (tester) async {
+    await openDice(tester);
+    await tester.tap(find.byTooltip('More dice'));
+    await tester.pump();
+    expect(find.text('3 dice'), findsOneWidget);
+    await roll(tester);
+    expect(find.text('By value'), findsOneWidget);
+
+    final first = dieLabels(tester).first;
+    await tester.tap(find.bySemanticsLabel(first));
+    await tester.pump();
+    expect(find.bySemanticsLabel('$first, kept'), findsOneWidget);
+    expect(find.text('Reroll 2 dice'), findsOneWidget);
+
+    for (var i = 0; i < 5; i++) {
+      await roll(tester);
+      expect(dieLabels(tester).first, '$first, kept');
+    }
+
+    // Keep the others too: nothing left to roll.
+    for (final label in dieLabels(tester).skip(1).toList()) {
+      await tester.tap(find.bySemanticsLabel(label));
+      await tester.pump();
+    }
+    expect(find.text('All dice held'), findsOneWidget);
+    final button = tester.widget<ButtonStyleButton>(
+      find.ancestor(
+        of: find.text('All dice held'),
+        matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+      ),
+    );
+    expect(button.onPressed, isNull);
+
+    // Release one: one die to reroll.
+    await tester.tap(find.bySemanticsLabel(dieLabels(tester).last));
+    await tester.pump();
+    expect(find.text('Reroll 1 die'), findsOneWidget);
+  });
+
+  testWidgets('changing the dice clears the last roll', (tester) async {
+    await openDice(tester);
+    await roll(tester);
+    await tester.tap(find.text('d20'));
+    await tester.pump();
+    expect(find.text('Choose your dice, then tap Roll'), findsOneWidget);
+
+    await roll(tester);
+    for (final label in dieLabels(tester)) {
+      expect(int.parse(label.split(': ').last), inInclusiveRange(1, 20));
+    }
+  });
+
+  testWidgets('a single die is shown alone, without total or holding', (
+    tester,
+  ) async {
+    await openDice(tester);
+    await tester.tap(find.byTooltip('Fewer dice'));
+    await tester.pump();
+    expect(find.text('1 die'), findsOneWidget);
+    final fewer = tester.widget<IconButton>(
+      find.widgetWithIcon(IconButton, Icons.remove),
+    );
+    expect(fewer.onPressed, isNull);
+
+    await roll(tester);
+    final label = dieLabels(tester).single;
+    expect(find.textContaining('Total'), findsNothing);
+    await tester.tap(find.bySemanticsLabel(label));
+    await tester.pump();
+    expect(dieLabels(tester).single, label);
+    expect(find.text('Roll again'), findsOneWidget);
+  });
+
+  testWidgets('goes up to twenty dice of a hundred sides', (tester) async {
+    await openDice(tester);
+    await tester.tap(find.text('d100'));
+    for (var i = 0; i < 25; i++) {
+      await tester.tap(find.byTooltip('More dice'), warnIfMissed: false);
+      await tester.pump();
+    }
+    expect(find.text('20 dice'), findsOneWidget);
+    await roll(tester);
+    expect(dieLabels(tester), hasLength(20));
+  });
+}

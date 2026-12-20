@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../dice/dice_page.dart';
 import '../first_player/first_player_page.dart';
 
 /// A tool available from the home screen.
@@ -18,6 +19,7 @@ final tools = <Tool>[
     icon: Icons.touch_app,
     builder: (_) => const FirstPlayerPage(),
   ),
+  Tool(name: 'Dice', icon: Icons.casino, builder: (_) => const DicePage()),
 ];
 
 class HomePage extends StatelessWidget {
