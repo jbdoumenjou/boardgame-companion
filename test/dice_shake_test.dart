@@ -103,4 +103,26 @@ void main() {
     expect(find.text('Roll 1'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('a shake behind the help sheet does nothing', (tester) async {
+    await open(tester);
+    await shakePhone(tester);
+    final first = find.byType(DieFace).evaluate().map((e) => e.widget).toList();
+
+    await tester.tap(find.byTooltip('How it works'));
+    await tester.pumpAndSettle();
+    await shakePhone(tester);
+    Navigator.of(tester.element(find.text('Roll 1'))).pop();
+    await tester.pumpAndSettle();
+    expect(find.text('Roll 1'), findsOneWidget);
+    expect(
+      find.byType(DieFace).evaluate().map((e) => (e.widget as DieFace).value),
+      first.map((w) => (w as DieFace).value),
+    );
+    expect(calls, ['listen', 'buzz']);
+
+    // The sheet closed, shaking rolls again.
+    await shakePhone(tester);
+    expect(find.text('Roll 2'), findsOneWidget);
+  });
 }

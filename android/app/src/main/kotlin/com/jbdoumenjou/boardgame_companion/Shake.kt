@@ -13,7 +13,8 @@ import kotlin.math.sqrt
 /**
  * Tells a shake from a phone picked up, put down or passed around: two
  * jolts of at least [threshold] g, [gap] to [window] ms apart, then
- * nothing for [rest] ms so that one shake rolls once.
+ * nothing for [rest] ms so that one shake rolls once. A jolt starts when
+ * the force rises above the threshold, and lasts until it falls back.
  */
 class ShakeDetector(
     private val threshold: Double = 2.0,
@@ -25,17 +26,22 @@ class ShakeDetector(
     private var firstJolt: Long? = null
     private var lastShake: Long? = null
 
+    /** A jolt is a rise above the threshold: one long push is one jolt. */
+    private var calm = true
+
     /** Takes one reading of the accelerometer, in m/s², at [now] ms. */
     fun shaken(x: Float, y: Float, z: Float, now: Long): Boolean {
         val g = sqrt((x * x + y * y + z * z).toDouble()) / 9.81
-        if (g < threshold) return false
+        val rise = calm && g >= threshold
+        calm = g < threshold
+        if (!rise) return false
         lastShake?.let { if (now - it < rest) return false }
         val first = firstJolt
         if (first == null || now - first > window) {
             firstJolt = now
             return false
         }
-        // Readings this close are the same jolt.
+        // A rise this close to the last is the same jolt, wavering.
         if (now - first < gap) return false
         firstJolt = null
         lastShake = now

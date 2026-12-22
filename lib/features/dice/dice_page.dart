@@ -66,8 +66,10 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
   }
 
   /// A shake rolls like the button, with a buzz the shaking hand feels.
+  /// Not behind the help sheet, which hides the button too.
   void _shaken() {
     if (!mounted || _cup.rollingCount == 0) return;
+    if (ModalRoute.isCurrentOf(context) == false) return;
     _roll();
     Shake.buzz();
   }

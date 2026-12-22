@@ -24,17 +24,25 @@ class ShakeDetectorTest {
 
     @Test
     fun oneLongJoltIsNotAShake() {
-        // Put down hard: strong readings, but all within one jolt.
-        val readings = (0L..80L step 20).map { it to jolt }.toTypedArray()
+        // One long push: strong readings, well past the gap, but one jolt.
+        val readings = (0L..400L step 20).map { it to jolt }.toTypedArray()
         assertEquals(emptyList<Long>(), ShakeDetector().feed(*readings))
+    }
+
+    @Test
+    fun aJoltWaveringAroundTheThresholdIsOneJolt() {
+        assertEquals(emptyList<Long>(), ShakeDetector().feed(0L to jolt, 20L to still, 40L to jolt))
     }
 
     @Test
     fun joltsTooFarApartAreNotAShake() {
         // Picked up, then put down a second later.
-        assertEquals(emptyList<Long>(), ShakeDetector().feed(0L to jolt, 900L to jolt))
+        assertEquals(emptyList<Long>(), ShakeDetector().feed(0L to jolt, 100L to still, 900L to jolt))
         // The second jolt can still start a shake of its own.
-        assertEquals(listOf(1100L), ShakeDetector().feed(0L to jolt, 900L to jolt, 1100L to jolt))
+        assertEquals(
+            listOf(1100L),
+            ShakeDetector().feed(0L to jolt, 100L to still, 900L to jolt, 1000L to still, 1100L to jolt),
+        )
     }
 
     @Test
@@ -45,7 +53,8 @@ class ShakeDetectorTest {
 
     @Test
     fun aLongShakeRollsOncePerSecond() {
-        val readings = (0L..2400L step 150).map { it to jolt }.toTypedArray()
-        assertEquals(listOf(150L, 1350L), ShakeDetector().feed(*readings))
+        // A jolt every 300 ms, the force falling back in between.
+        val readings = (0L..2400L step 150).map { it to if (it % 300 == 0L) jolt else still }.toTypedArray()
+        assertEquals(listOf(300L, 1800L), ShakeDetector().feed(*readings))
     }
 }
