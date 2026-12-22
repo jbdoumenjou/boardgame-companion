@@ -34,15 +34,22 @@ List the decisions, risks and manual checks that need human judgment.
 For each check, say what to try and what to expect. Write `None` if
 nothing needs special attention.
 
+Mark manual checks as required or optional. Use `Changes required` for
+blocking fixes. Once those are resolved, use `Awaiting human decision`
+while a required check or decision is pending. Use `Ready to merge`
+once all blocking fixes, required checks and decisions are complete.
+
 ## Review comment
 
-Post each review and status update as a new PR comment. Leave earlier
-comments intact. In follow-ups, reference the previous review and explain
-what changed, which findings are resolved and what remains open.
+Post each review and status update as a new PR comment, never in the PR
+description. Edit earlier comments only to correct typos or incorrect links
+without changing their meaning. In follow-ups, link to the previous review
+and explain what changed, which findings are resolved and what remains open.
 
 ```text
 Reviewer — <agent>
 Reviewed <base>…<head>
+Follow-up to: <previous review link> or None
 Findings: <priority, location, scenario, impact, fix> or none
 Validation: <commands run and results, skipped checks>
 Human attention required: <decisions and manual checks> or None
