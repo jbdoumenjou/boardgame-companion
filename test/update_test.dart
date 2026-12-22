@@ -28,6 +28,18 @@ void main() {
     expect(newer('0.4', '0.4.0'), isFalse);
   });
 
+  test('a malformed version is never newer', () {
+    expect(newer('1.bad.tag', '0.4.0'), isFalse);
+    expect(newer('1..0', '0.4.0'), isFalse);
+    expect(newer('', '0.4.0'), isFalse);
+    expect(newer('0.5.0', 'debug'), isFalse);
+    expect(isVersion('0.5.0'), isTrue);
+    expect(isVersion('0.5.0+7'), isTrue);
+    expect(isVersion('0.5'), isTrue);
+    expect(isVersion('1.bad.tag'), isFalse);
+    expect(isVersion('0.5.0-beta'), isFalse);
+  });
+
   group('check', () {
     Future<String?> check(String? installed, String? latest) => Update(
       installed: () async => installed,
@@ -36,6 +48,10 @@ void main() {
 
     test('names a newer release', () async {
       expect(await check('0.4.0', '0.5.0'), '0.5.0');
+    });
+
+    test('says nothing about a malformed release', () async {
+      expect(await check('0.4.0', '1.bad.tag'), isNull);
     });
 
     test('says nothing when up to date, or ahead', () async {

@@ -30,6 +30,14 @@ void main() {
     expect(await latestRelease(uri), '0.5.0');
   });
 
+  test('gives null on a tag that is not a version', () async {
+    status = HttpStatus.ok;
+    body = '{"tag_name": "1.bad.tag"}';
+    expect(await latestRelease(uri), isNull);
+    body = '{"tag_name": "release-v2"}';
+    expect(await latestRelease(uri), isNull);
+  });
+
   test('gives null on an error page', () async {
     status = HttpStatus.notFound;
     body = '{"message": "Not Found"}';

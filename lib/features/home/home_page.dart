@@ -87,16 +87,23 @@ class _HomePageState extends State<HomePage> {
           ),
         ],
       ),
-      body: Column(
-        children: [
+      // The banner scrolls with the tools: on a short screen, pinned, it
+      // would leave them no room.
+      body: CustomScrollView(
+        slivers: [
           if (!_later)
-            FutureBuilder(
-              future: widget.newVersion,
-              builder: (context, snapshot) => snapshot.data == null
-                  ? const SizedBox.shrink()
-                  : _banner(context, snapshot.data!),
+            SliverToBoxAdapter(
+              child: FutureBuilder(
+                future: widget.newVersion,
+                builder: (context, snapshot) => snapshot.data == null
+                    ? const SizedBox.shrink()
+                    : _banner(context, snapshot.data!),
+              ),
             ),
-          Expanded(child: _tools(context)),
+          SliverPadding(
+            padding: const EdgeInsets.all(16),
+            sliver: _tools(context),
+          ),
         ],
       ),
     );
@@ -130,12 +137,11 @@ class _HomePageState extends State<HomePage> {
 
   Widget _tools(BuildContext context) {
     final strings = Strings.of(context);
-    return GridView.count(
+    return SliverGrid.count(
       crossAxisCount: 2,
-      // Taller cards for larger text, so the names fit; the grid scrolls.
+      // Taller cards for larger text, so the names fit; the page scrolls.
       childAspectRatio:
           1 / MediaQuery.textScalerOf(context).scale(1).clamp(1, _maxScale),
-      padding: const EdgeInsets.all(16),
       mainAxisSpacing: 16,
       crossAxisSpacing: 16,
       children: [

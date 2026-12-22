@@ -75,7 +75,9 @@ Future<String?> latestRelease([Uri? uri]) async {
     if (response.statusCode != HttpStatus.ok) return null;
     final body = await response.transform(utf8.decoder).join().timeout(wait);
     final tag = (jsonDecode(body) as Map<String, Object?>)['tag_name'];
-    return tag is String ? tag.replaceFirst('v', '') : null;
+    if (tag is! String) return null;
+    final version = tag.replaceFirst(RegExp('^v'), '');
+    return isVersion(version) ? version : null;
   } catch (_) {
     return null;
   } finally {
@@ -83,11 +85,16 @@ Future<String?> latestRelease([Uri? uri]) async {
   }
 }
 
+/// Numbers separated by dots, like "1.2.3", maybe with a build number
+/// after "+", like "1.2.3+4".
+bool isVersion(String v) => RegExp(r'^\d+(\.\d+)*(\+\d+)?$').hasMatch(v);
+
 /// Whether version [a] comes after [b], both like "1.2.3"; a build number
-/// after "+" is ignored, and an unreadable number counts as 0.
+/// is ignored, and a malformed version is never newer, nor older.
 bool newer(String a, String b) {
+  if (!isVersion(a) || !isVersion(b)) return false;
   List<int> parts(String v) =>
-      v.split('+').first.split('.').map((p) => int.tryParse(p) ?? 0).toList();
+      v.split('+').first.split('.').map(int.parse).toList();
   final x = parts(a);
   final y = parts(b);
   for (var i = 0; i < max(x.length, y.length); i++) {

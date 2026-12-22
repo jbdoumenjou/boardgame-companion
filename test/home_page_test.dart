@@ -1,4 +1,5 @@
 import 'package:boardgame_companion/app.dart';
+import 'package:boardgame_companion/features/first_player/first_player_page.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -174,6 +175,65 @@ void main() {
       await tester.pump();
       expect(find.byType(MaterialBanner), findsNothing);
       expect(find.text('Dice'), findsOneWidget);
+    });
+
+    testWidgets('on its side with large text, the tools scroll in full', (
+      tester,
+    ) async {
+      tester.platformDispatcher.localesTestValue = const [Locale('fr')];
+      addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      tester.view.physicalSize = const Size(1476, 832);
+      tester.view.devicePixelRatio = 2.6;
+      tester.view.padding = const FakeViewPadding(top: 62, bottom: 62);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(app(null, Future.value('0.5.0')));
+      await tester.pump();
+
+      final label = find.text('Premier joueur');
+      await tester.ensureVisible(label);
+      await tester.pumpAndSettle();
+      final screen = Offset.zero & tester.view.physicalSize / 2.6;
+      final box = tester.getRect(label);
+      expect(screen.contains(box.topLeft), isTrue, reason: '$box');
+      expect(screen.contains(box.bottomRight), isTrue, reason: '$box');
+
+      await tester.tap(label);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(FirstPlayerPage), findsOneWidget);
+      tester.state<NavigatorState>(find.byType(Navigator)).pop();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      // Still there, above: Later was not tapped.
+      await tester.fling(
+        find.byType(CustomScrollView),
+        const Offset(0, 1000),
+        1000,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(MaterialBanner), findsOneWidget);
+    });
+
+    testWidgets('Later holds across a language change and a tool', (
+      tester,
+    ) async {
+      await tester.pumpWidget(app(null, Future.value('0.5.0')));
+      await tester.pump();
+      await tester.tap(find.text('Later'));
+      await tester.pump();
+
+      await tester.tap(find.byTooltip('Language'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Français'));
+      await tester.pumpAndSettle();
+      expect(find.text('Dés'), findsOneWidget);
+      await tester.tap(find.text('Dés'));
+      await tester.pumpAndSettle();
+      tester.state<NavigatorState>(find.byType(Navigator)).pop();
+      await tester.pumpAndSettle();
+      expect(find.byType(MaterialBanner), findsNothing);
     });
 
     testWidgets('in French, with large text, on a small phone', (tester) async {
