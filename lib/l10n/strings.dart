@@ -233,9 +233,10 @@ class EnglishStrings extends Strings {
   @override
   String get moreDice => 'More dice';
   @override
-  String get chooseDice => 'Choose your dice, then tap Roll';
+  String get chooseDice => 'Choose your dice, then tap Roll or shake the phone';
   @override
-  String get helpRoll => 'Choose how many dice and their sides, then tap Roll.';
+  String get helpRoll =>
+      'Choose how many dice and their sides, then tap Roll or shake the phone.';
   @override
   String get helpKeep =>
       'Tap a die to keep it: the next roll leaves it as it is.';
@@ -475,10 +476,11 @@ class FrenchStrings extends Strings {
   @override
   String get moreDice => 'Plus de dés';
   @override
-  String get chooseDice => 'Choisissez vos dés, puis touchez Lancer';
+  String get chooseDice =>
+      'Choisissez vos dés, puis touchez Lancer ou secouez le téléphone';
   @override
   String get helpRoll =>
-      'Choisissez le nombre de dés et leurs faces, puis touchez Lancer.';
+      'Choisissez le nombre de dés et leurs faces, puis touchez Lancer ou secouez le téléphone.';
   @override
   String get helpKeep =>
       'Touchez un dé pour le garder\u00A0: le prochain lancer n’y touche pas.';

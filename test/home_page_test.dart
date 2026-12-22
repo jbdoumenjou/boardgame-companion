@@ -43,7 +43,10 @@ void main() {
     await tester.tap(find.text('Dice'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('Choose your dice, then tap Roll'), findsOneWidget);
+    expect(
+      find.text('Choose your dice, then tap Roll or shake the phone'),
+      findsOneWidget,
+    );
   });
 
   group('language', () {
@@ -93,7 +96,9 @@ void main() {
       await tester.tap(find.text('Dés'));
       await tester.pumpAndSettle();
       expect(
-        find.text('Choisissez vos dés, puis touchez Lancer'),
+        find.text(
+          'Choisissez vos dés, puis touchez Lancer ou secouez le téléphone',
+        ),
         findsOneWidget,
       );
     });
