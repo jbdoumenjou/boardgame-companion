@@ -65,6 +65,7 @@ abstract class Strings {
   String get fewerDice;
   String get moreDice;
   String get chooseDice;
+  String get chooseDiceOrShake;
   String get helpRoll;
   String get helpKeep;
   String get helpGold;
@@ -238,7 +239,10 @@ class EnglishStrings extends Strings {
   @override
   String get moreDice => 'More dice';
   @override
-  String get chooseDice => 'Choose your dice, then tap Roll or shake the phone';
+  String get chooseDice => 'Choose your dice, then tap Roll';
+  @override
+  String get chooseDiceOrShake =>
+      'Choose your dice, then tap Roll or shake the phone';
   @override
   String get helpRoll => 'Choose how many dice and their sides, then tap Roll.';
   @override
@@ -493,7 +497,9 @@ class FrenchStrings extends Strings {
   @override
   String get moreDice => 'Plus de dés';
   @override
-  String get chooseDice =>
+  String get chooseDice => 'Choisissez vos dés, puis touchez Lancer';
+  @override
+  String get chooseDiceOrShake =>
       'Choisissez vos dés, puis touchez Lancer ou secouez le téléphone';
   @override
   String get helpRoll =>

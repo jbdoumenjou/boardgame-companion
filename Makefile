@@ -1,7 +1,7 @@
 # Same checks as the CI. Run `make ci` before pushing.
 # Document a target with `## <description>` on its line to list it in `make help`.
 
-.PHONY: help ci format analyze test android-test check-signing icon timer-gif
+.PHONY: help ci format analyze test android-test check-signing web icon timer-gif
 .DEFAULT_GOAL := help
 
 help: ## List the available commands
@@ -27,7 +27,10 @@ android-test: ## Run the Android side's unit tests (the timer's music)
 check-signing: ## Check that an incomplete signing file fails the release build
 	tool/check_signing.sh
 
-icon: ## Draw the app icon into the Android resources and docs/images
+web: ## Build the web app for GitHub Pages into build/web
+	flutter build web --release --base-href /boardgame-companion/ --no-web-resources-cdn
+
+icon: ## Draw the app icon into the Android and web resources and docs/images
 	flutter test tool/icon_test.dart
 
 timer-gif: ## Record the sand timer's README GIF (needs ImageMagick)

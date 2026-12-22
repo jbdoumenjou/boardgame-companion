@@ -141,6 +141,12 @@ pass before tagging makes the release faster.
 If the workflow fails, fix the cause, delete the tag (`git push --delete
 origin v0.2.0 && git tag -d v0.2.0`) and tag again.
 
+The same tag publishes the web version to GitHub Pages
+(`.github/workflows/pages.yml`, built by `make web`). Pull requests only
+build it. Once, an admin must pick **Settings → Pages → Source: GitHub
+Actions**; **Actions → Web app → Run workflow** then publishes any tag
+again by hand.
+
 ## Share a build by hand
 
 1. Raise `version` in `pubspec.yaml` as above.

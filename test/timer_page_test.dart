@@ -162,6 +162,22 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('without music, as on the web, no music button nor music', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.6;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(localized(const TimerPage(music: false)));
+    expect(find.byIcon(Icons.music_note), findsNothing);
+    expect(find.byIcon(Icons.music_off), findsNothing);
+    await tester.tap(find.text('30 s'));
+    await tester.tap(find.text('Start'));
+    await wait(tester, 31);
+    expect(calls.where((c) => c.startsWith('music ')), isEmpty);
+    expect(find.text("Time's up!"), findsOneWidget);
+  });
+
   testWidgets('a refusing phone does not stop the timer', (tester) async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
