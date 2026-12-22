@@ -258,4 +258,28 @@ void main() {
       );
     });
   });
+
+  testWidgets('a shake behind the help sheet does nothing', (tester) async {
+    await open(tester);
+    await shake(tester);
+    List<int> values() => [
+      for (final e in find.byType(DieFace).evaluate())
+        (e.widget as DieFace).value,
+    ];
+    final first = values();
+    calls.clear();
+
+    await tester.tap(find.byTooltip('How it works'));
+    await tester.pumpAndSettle();
+    await shake(tester);
+    Navigator.of(tester.element(find.text('Roll 1'))).pop();
+    await tester.pumpAndSettle();
+    expect(find.text('Roll 1'), findsOneWidget);
+    expect(values(), first);
+    expect(calls, isEmpty);
+
+    // The sheet closed, shaking rolls again.
+    await shake(tester);
+    expect(find.text('Roll 2'), findsOneWidget);
+  });
 }

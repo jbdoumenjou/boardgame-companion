@@ -28,6 +28,7 @@ class ShakeDetector(
     private val still: Long = 400,
 ) {
     private var lastJolt: Long? = null
+    private var calm = true
 
     var shaking = false
         private set
@@ -36,8 +37,11 @@ class ShakeDetector(
     fun feel(x: Float, y: Float, z: Float, now: Long): Motion {
         val g = sqrt((x * x + y * y + z * z).toDouble()) / 9.81
         val last = lastJolt
-        // Strong readings closer than the gap are the same jolt.
-        if (g >= threshold && (last == null || now - last >= gap)) {
+        // A jolt is a rise above the threshold: one long push is one jolt,
+        // and a rise this close to the last is the same jolt, wavering.
+        val rise = calm && g >= threshold
+        calm = g < threshold
+        if (rise && (last == null || now - last >= gap)) {
             lastJolt = now
             if (shaking || (last != null && now - last <= window)) {
                 shaking = true

@@ -34,8 +34,14 @@ class ShakeDetectorTest {
 
     @Test
     fun oneLongJoltIsNotAShake() {
-        // Put down hard: strong readings, but all within one jolt.
-        assertEquals(emptyList<Pair<Long, Motion>>(), ShakeDetector().sense(1000, 0, 20, 40, 60, 80))
+        // One long push: strong readings, well past the gap, but one jolt.
+        val push = (0L..400L step 20).toList().toLongArray()
+        assertEquals(emptyList<Pair<Long, Motion>>(), ShakeDetector().sense(1000, *push))
+    }
+
+    @Test
+    fun aJoltWaveringAroundTheThresholdIsOneJolt() {
+        assertEquals(emptyList<Pair<Long, Motion>>(), ShakeDetector().sense(1000, 0, 40))
     }
 
     @Test

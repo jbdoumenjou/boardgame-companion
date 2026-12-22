@@ -91,8 +91,10 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
   /// While the dice rattle in the cup, the tumble swings back and forth.
   static const _cupSwing = 0.6;
 
+  /// Not behind the help sheet, which hides the Roll button too.
   void _jolt() {
     if (!mounted || _cup.rollingCount == 0) return;
+    if (ModalRoute.isCurrentOf(context) == false) return;
     Shake.rattle(sound: _sound);
     if (_inCup) return;
     _inCup = true;
