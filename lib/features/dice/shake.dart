@@ -1,14 +1,24 @@
 import 'package:flutter/services.dart';
 
-/// Rolling by shaking the phone: MainActivity reads the accelerometer
-/// while someone listens, and says "shaken". Elsewhere, nothing.
+/// The phone as a dice cup: MainActivity reads the accelerometer while
+/// someone listens, and says "jolt" at each jolt of a shake, then "still"
+/// when the shaking stops. Elsewhere, nothing.
 class Shake {
   static const channel = MethodChannel('boardgame_companion/shake');
 
-  /// Calls [onShake] for each shake until [stop].
-  static Future<void> listen(void Function() onShake) {
+  /// Calls [onJolt] at each jolt of a shake and [onStill] when it ends,
+  /// until [stop].
+  static Future<void> listen({
+    required void Function() onJolt,
+    required void Function() onStill,
+  }) {
     channel.setMethodCallHandler((call) async {
-      if (call.method == 'shaken') onShake();
+      switch (call.method) {
+        case 'jolt':
+          onJolt();
+        case 'still':
+          onStill();
+      }
     });
     return _call('listen');
   }
@@ -18,12 +28,13 @@ class Shake {
     return _call('stop');
   }
 
-  /// A buzz that a shaking hand feels.
-  static Future<void> buzz() => _call('buzz');
+  /// Dice knocking in the cup, unless [sound] is off, and a tick the
+  /// shaking hand feels.
+  static Future<void> rattle({required bool sound}) => _call('rattle', sound);
 
-  static Future<void> _call(String method) async {
+  static Future<void> _call(String method, [Object? argument]) async {
     try {
-      await channel.invokeMethod<void>(method);
+      await channel.invokeMethod<void>(method, argument);
     } on MissingPluginException {
       // No accelerometer channel on this platform: the button still rolls.
     } on PlatformException {

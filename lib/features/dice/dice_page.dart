@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/strings.dart';
 import '../../shared/arcane_theme.dart';
 import '../../shared/arcane_tray.dart';
+import '../../shared/store.dart';
 import 'dice_cup.dart';
 import 'die_face.dart';
 import 'shake.dart';
@@ -20,6 +21,9 @@ class DicePage extends StatefulWidget {
   /// Defaults to a cryptographically secure generator; tests pass a seed.
   final Random? random;
 
+  /// Whether the dice rattle aloud in the cup: 'on' (default) or 'off'.
+  static const soundKey = 'dice_sound';
+
   @override
   State<DicePage> createState() => _DicePageState();
 }
@@ -31,6 +35,7 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
         ..addListener(() => setState(() {}))
         ..addStatusListener((status) {
           if (status != AnimationStatus.completed) return;
+          _wiggle.forward(from: 0);
           if (_rolled.any(_isCritical)) {
             HapticFeedback.heavyImpact();
             _impact.forward(from: 0);
@@ -44,6 +49,20 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
     vsync: this,
     duration: const Duration(milliseconds: 700),
   )..addListener(() => setState(() {}));
+
+  /// The phone on the empty tray wiggles, to show it can be shaken.
+  late final AnimationController _wiggle = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1400),
+  )..addListener(() => setState(() {}));
+
+  late final Store _store = StoreScope.of(context);
+  late bool _sound = _store.read(DicePage.soundKey) != 'off';
+
+  void _toggleSound() {
+    setState(() => _sound = !_sound);
+    _store.tryWrite(DicePage.soundKey, _sound ? 'on' : 'off');
+  }
 
   bool _isCritical(int index) =>
       DieLook.of(_cup.values[index], _cup.sides) != DieLook.plain;
@@ -62,16 +81,42 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    Shake.listen(_shaken);
+    Shake.listen(onJolt: _jolt, onStill: _still);
+    _wiggle.forward();
   }
 
-  /// A shake rolls like the button, with a buzz the shaking hand feels.
-  /// Not behind the help sheet, which hides the button too.
-  void _shaken() {
-    if (!mounted || _cup.rollingCount == 0) return;
+  /// The phone is a dice cup being shaken: the dice are cast as the shake
+  /// starts, and tumble, hidden, until it stops.
+  bool _inCup = false;
+
+  /// The dice changed mid-shake: the rest of that shake rolls nothing.
+  bool _shakeCancelled = false;
+
+  /// While the dice rattle in the cup, the tumble swings back and forth.
+  static const _cupSwing = 0.6;
+
+  /// Not behind the help sheet, which hides the Roll button too.
+  void _jolt() {
+    if (!mounted || _shakeCancelled || _cup.rollingCount == 0) return;
     if (ModalRoute.isCurrentOf(context) == false) return;
-    _roll();
-    Shake.buzz();
+    Shake.rattle(sound: _sound);
+    if (_inCup) return;
+    _inCup = true;
+    _cast();
+    _shake.repeat(
+      min: 0,
+      max: _cupSwing,
+      reverse: true,
+      period: rollDuration * _cupSwing,
+    );
+  }
+
+  /// The shaking stopped: the dice land.
+  void _still() {
+    _shakeCancelled = false;
+    if (!mounted || !_inCup) return;
+    _inCup = false;
+    _shake.forward();
   }
 
   @override
@@ -79,24 +124,33 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
     Shake.stop();
     _shake.dispose();
     _impact.dispose();
+    _wiggle.dispose();
     super.dispose();
   }
 
   void _roll() {
+    _cast();
+    _shake.forward(from: 0);
+  }
+
+  /// Rolls the dice; they show once the tumble ends.
+  void _cast() {
     _impact.reset();
     setState(() {
       _rolled = _cup.roll().toSet();
       _rolls++;
     });
     HapticFeedback.mediumImpact();
-    _shake.forward(from: 0);
   }
 
   void _setCount(int count) => _clearTable(() => _cup.count = count);
 
   void _setSides(int sides) => _clearTable(() => _cup.sides = sides);
 
-  void _reset() => _clearTable(_cup.reset);
+  void _reset() {
+    _clearTable(_cup.reset);
+    _wiggle.forward(from: 0);
+  }
 
   void _toggleHold(int index) => setState(() => _cup.toggleHold(index));
 
@@ -104,6 +158,8 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
   /// ended, it would look for dice that are gone.
   void _clearTable(void Function() clear) => setState(() {
     _shake.stop();
+    if (_inCup) _shakeCancelled = true;
+    _inCup = false;
     _impact.reset();
     _rolled = {};
     clear();
@@ -138,6 +194,13 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
       appBar: AppBar(
         title: Text(Strings.of(context).dice),
         actions: [
+          IconButton(
+            icon: Icon(_sound ? Icons.volume_up : Icons.volume_off),
+            tooltip: _sound
+                ? Strings.of(context).soundOff
+                : Strings.of(context).soundOn,
+            onPressed: _toggleSound,
+          ),
           IconButton(
             icon: const Icon(Icons.help_outline),
             tooltip: Strings.of(context).howItWorks,
@@ -237,7 +300,7 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              onPressed: _cup.rollingCount == 0 ? null : _roll,
+              onPressed: _cup.rollingCount == 0 || _inCup ? null : _roll,
             ),
           ),
         ),
@@ -268,6 +331,7 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
               line(DieFace(value: sides, sides: sides, size: 30), s.helpGold),
               line(DieFace(value: 1, sides: sides, size: 30), s.helpRed),
               line(const Icon(Icons.bar_chart), s.helpByValue),
+              line(const Icon(Icons.vibration), s.helpShake),
               line(const Icon(Icons.restart_alt), s.helpReset),
               const SizedBox(height: 8),
             ],
@@ -344,21 +408,42 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
         ),
         child: _cup.hasRolled
             ? _landed(context)
-            : Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(
-                    Strings.of(context).chooseDice,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Colors.white70,
-                      fontFamily: 'serif',
-                      fontSize: 18,
-                    ),
-                  ),
-                ),
-              ),
+            : Center(child: _invite(context)),
       ),
+    );
+  }
+
+  /// Before the first roll: what to do, and a phone that wiggles to show
+  /// it can be shaken.
+  Widget _invite(BuildContext context) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _wiggling(const Icon(Icons.vibration, size: 56, color: arcaneGold)),
+          const SizedBox(height: 12),
+          Text(
+            Strings.of(context).chooseDice,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Colors.white70,
+              fontFamily: 'serif',
+              fontSize: 18,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// [phone], wiggling for a moment when the tray is ready for a shake.
+  Widget _wiggling(Widget phone) {
+    // With animations off, Flutter ends the wiggle at once.
+    final t = _wiggle.value;
+    return Transform.rotate(
+      angle: sin(t * pi * 8) * 0.3 * (1 - t),
+      child: phone,
     );
   }
 
@@ -439,6 +524,24 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
             Text(
               s.tapToKeep,
               style: textTheme.bodySmall?.copyWith(color: Colors.white70),
+            ),
+          ],
+          if (!_rolling && _cup.rollingCount > 0) ...[
+            const SizedBox(height: 12),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _wiggling(
+                  const Icon(Icons.vibration, size: 20, color: arcaneGold),
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    s.shakeAgain,
+                    style: textTheme.bodySmall?.copyWith(color: Colors.white70),
+                  ),
+                ),
+              ],
             ),
           ],
         ],
@@ -536,7 +639,10 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
     // readers too, as excludeSemantics hides the GestureDetector's own.
     final onTap = _cup.count > 1 ? () => _toggleHold(index) : null;
     return Semantics(
-      label: strings.die(index + 1, value, critical: critical, kept: held),
+      // A tumbling die keeps its value secret, as on screen.
+      label: tumbling
+          ? strings.dieRolling(index + 1)
+          : strings.die(index + 1, value, critical: critical, kept: held),
       button: onTap != null,
       onTap: onTap,
       excludeSemantics: true,
