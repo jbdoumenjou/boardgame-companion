@@ -17,6 +17,12 @@ class ShakeDetectorTest {
     }
 
     @Test
+    fun aFirmShakeIsEnough() {
+        val firm = Triple(15f, 0f, 9.81f) // about 1.8 g
+        assertEquals(listOf(300L), ShakeDetector().feed(0L to firm, 100L to still, 300L to firm))
+    }
+
+    @Test
     fun aPhoneLyingStillNeverShakes() {
         val readings = (0L..3000L step 20).map { it to still }.toTypedArray()
         assertEquals(emptyList<Long>(), ShakeDetector().feed(*readings))

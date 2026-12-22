@@ -17,7 +17,7 @@ import kotlin.math.sqrt
  * the force rises above the threshold, and lasts until it falls back.
  */
 class ShakeDetector(
-    private val threshold: Double = 2.0,
+    private val threshold: Double = 1.7,
     private val gap: Long = 100,
     private val window: Long = 500,
     private val rest: Long = 1000,
