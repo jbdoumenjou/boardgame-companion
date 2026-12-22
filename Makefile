@@ -1,7 +1,7 @@
 # Same checks as the CI. Run `make ci` before pushing.
 # Document a target with `## <description>` on its line to list it in `make help`.
 
-.PHONY: help ci format analyze test android-test check-signing icon
+.PHONY: help ci format analyze test android-test check-signing icon timer-gif
 .DEFAULT_GOAL := help
 
 help: ## List the available commands
@@ -29,3 +29,8 @@ check-signing: ## Check that an incomplete signing file fails the release build
 
 icon: ## Draw the app icon into the Android resources and docs/images
 	flutter test tool/icon_test.dart
+
+timer-gif: ## Record the sand timer's README GIF (needs ImageMagick)
+	flutter test tool/timer_gif_test.dart
+	cd build/timer_gif && magick $$(awk '{printf "-delay %s %s ", $$1, $$2}' manifest.txt) \
+	  -resize 300x -layers Optimize -colors 128 -loop 0 ../../docs/images/timer.gif
