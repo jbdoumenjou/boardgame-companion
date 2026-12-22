@@ -108,40 +108,45 @@ class HomePage extends StatelessWidget {
   Widget _version(BuildContext context, VersionStatus status) {
     final strings = Strings.of(context);
     final newer = status.newer;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      child: newer != null
-          ? SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(0, 56),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
+    // Above the navigation bar and beside notches: the tools may scroll
+    // under them, the line must not.
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: newer != null
+            ? SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 56),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
                   ),
-                ),
-                icon: const Icon(Icons.download),
-                label: Text(
-                  strings.updateTo(newer),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
+                  icon: const Icon(Icons.download),
+                  label: Text(
+                    strings.updateTo(newer),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
+                  onPressed: Update.open,
                 ),
-                onPressed: Update.open,
+              )
+            : Text(
+                status.checked
+                    ? strings.upToDate(status.installed)
+                    : strings.version(status.installed),
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
-            )
-          : Text(
-              status.checked
-                  ? strings.upToDate(status.installed)
-                  : strings.version(status.installed),
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
+      ),
     );
   }
 

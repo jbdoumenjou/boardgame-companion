@@ -80,7 +80,9 @@ void main() {
             .checked,
         isTrue,
       );
-      await tester.tap(find.text('Français'));
+      await tester.tap(
+        find.widgetWithText(CheckedPopupMenuItem<String>, 'Français'),
+      );
       await tester.pumpAndSettle();
 
       expect(store.read(LanguageSetting.key), 'fr');
@@ -116,7 +118,9 @@ void main() {
       await tester.pumpWidget(app(FullStore()));
       await tester.tap(find.byTooltip('Language'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Français'));
+      await tester.tap(
+        find.widgetWithText(CheckedPopupMenuItem<String>, 'Français'),
+      );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.text('Premier joueur'), findsOneWidget);
@@ -203,6 +207,32 @@ void main() {
       await tester.tap(button);
       await tester.pump();
       expect(opened, [Update.page]);
+    });
+
+    testWidgets('stays above the navigation bar', (tester) async {
+      // 360 × 800 dp, edge to edge, with a 48 dp navigation bar below.
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 3;
+      tester.view.padding = const FakeViewPadding(bottom: 144);
+      addTearDown(tester.view.reset);
+      const safeBottom = 800 - 48;
+
+      await tester.pumpWidget(app(null, outdated));
+      await tester.pump();
+      final button = find.widgetWithText(
+        FilledButton,
+        'New version 0.5.0 · Update',
+      );
+      expect(tester.getBottomLeft(button).dy, lessThanOrEqualTo(safeBottom));
+
+      await tester.pumpWidget(
+        app(null, const VersionStatus('0.4.0', checked: true)),
+      );
+      await tester.pump();
+      expect(
+        tester.getBottomLeft(find.text('Version 0.4.0 · Up to date')).dy,
+        lessThanOrEqualTo(safeBottom),
+      );
     });
 
     testWidgets('on its side with large text, all scrolls into view', (
