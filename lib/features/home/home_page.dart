@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../dice/dice_page.dart';
 import '../first_player/first_player_page.dart';
 import '../score/score_page.dart';
+import '../timer/timer_page.dart';
 import '../../l10n/language_setting.dart';
 import '../../l10n/strings.dart';
 
@@ -32,6 +33,11 @@ final tools = <Tool>[
     name: (s) => s.scores,
     icon: Icons.emoji_events,
     builder: (_) => const ScorePage(),
+  ),
+  Tool(
+    name: (s) => s.sandTimer,
+    icon: Icons.hourglass_bottom,
+    builder: (_) => const TimerPage(),
   ),
 ];
 
