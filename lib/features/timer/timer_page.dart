@@ -22,6 +22,9 @@ class TimerPage extends StatefulWidget {
   static const warning = 5;
 
   /// Where the music choice is kept: "off" once turned off.
+  /// The smallest glass, in logical pixels, before the screen scrolls.
+  static const minGlass = 200.0;
+
   static const musicKey = 'timer_music';
 
   @override
@@ -178,11 +181,38 @@ class _TimerPageState extends State<TimerPage> with TickerProviderStateMixin {
                     ),
                   ],
                 )
+              // Upright: the buttons stay at the bottom; above them, the
+              // glass takes the room left, and all scrolls when there is
+              // too little, like with large text on a small phone.
               : Column(
                   children: [
-                    _presets(context),
-                    Expanded(child: _glass(context)),
-                    _readout(context),
+                    Expanded(
+                      child: LayoutBuilder(
+                        builder: (context, box) => SingleChildScrollView(
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              minHeight: box.maxHeight,
+                            ),
+                            child: IntrinsicHeight(
+                              child: Column(
+                                children: [
+                                  _presets(context),
+                                  Expanded(
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        minHeight: TimerPage.minGlass,
+                                      ),
+                                      child: _glass(context),
+                                    ),
+                                  ),
+                                  _readout(context),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                     _actions(context),
                   ],
                 ),
@@ -217,6 +247,8 @@ class _TimerPageState extends State<TimerPage> with TickerProviderStateMixin {
     return Semantics(
       button: true,
       label: Strings.of(context).timeLeft(clock(_timer.remaining)),
+      // The tap below is hidden with the painting; give it back here.
+      onTap: _toggle,
       excludeSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,

@@ -20,25 +20,12 @@ import kotlin.random.Random
 class TimerSound(private val context: Context) {
     private val rate = 22050
 
-    @Volatile private var bpm = 100.0
-    @Volatile private var playing = false
-    private var thread: Thread? = null
+    private val loop = Music(open = ::speaker, tune = ::chiptune)
 
     /** Starts the loop, or changes its tempo while it plays. */
-    @Synchronized
-    fun music(bpm: Double) {
-        this.bpm = bpm.coerceIn(60.0, 240.0)
-        if (playing) return
-        playing = true
-        thread = Thread(::loop).apply { start() }
-    }
+    fun music(bpm: Double) = loop.play(bpm)
 
-    @Synchronized
-    fun stop() {
-        playing = false
-        thread?.join(300)
-        thread = null
-    }
+    fun stop() = loop.stop()
 
     /**
      * The end of a turn, like a snail phone in a pirate cartoon: two rings
@@ -85,14 +72,37 @@ class TimerSound(private val context: Context) {
         45, 0, 57, 0, 45, 0, 57, 0, 41, 0, 53, 0, 40, 0, 52, 0,
     )
 
-    private fun loop() {
+    /** The phone's speaker, on the game volume. */
+    private fun speaker(): Sink {
         val minimum = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val track = track(AudioAttributes.USAGE_GAME, max(minimum, rate / 5 * 2), AudioTrack.MODE_STREAM)
-        track.play()
+        try {
+            track.play()
+        } catch (e: IllegalStateException) {
+            track.release()
+            throw e
+        }
+        return object : Sink {
+            override fun write(pcm: ShortArray) {
+                track.write(pcm, 0, pcm.size)
+            }
+
+            override fun close() {
+                try {
+                    track.stop()
+                } finally {
+                    track.release()
+                }
+            }
+        }
+    }
+
+    /** The tune, one eighth note per call, at the tempo asked. */
+    private fun chiptune(): (Double) -> ShortArray {
         var step = 0
         var lead = 0.0
         var low = 0.0
-        while (playing) {
+        return { bpm ->
             val n = (rate * 60.0 / bpm / 2).toInt()
             val pcm = ShortArray(n)
             val m = melody[step]
@@ -113,11 +123,9 @@ class TimerSound(private val context: Context) {
                 if (step % 2 == 1 && t < 0.03) s += (Random.nextDouble() * 2 - 1) * 0.08 * exp(-t * 120)
                 pcm[i] = (s.coerceIn(-1.0, 1.0) * 26000).toInt().toShort()
             }
-            track.write(pcm, 0, n)
             step = (step + 1) % melody.size
+            pcm
         }
-        track.stop()
-        track.release()
     }
 
     private fun freq(note: Int) = 440.0 * 2.0.pow((note - 69) / 12.0)

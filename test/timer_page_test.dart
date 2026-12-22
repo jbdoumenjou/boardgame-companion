@@ -187,6 +187,47 @@ void main() {
     await tester.pump();
   });
 
+  testWidgets('large text on a small phone keeps the buttons reachable', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await open(tester, size: const Size(832, 1476), locale: const Locale('fr'));
+    expect(tester.takeException(), isNull);
+    // The glass keeps a usable size; the rest scrolls.
+    expect(
+      tester
+          .getSize(
+            find.byWidgetPredicate(
+              (w) => w is CustomPaint && w.painter is HourglassPainter,
+            ),
+          )
+          .height,
+      greaterThanOrEqualTo(TimerPage.minGlass - 48),
+    );
+    await tester.tap(find.text('Lancer'));
+    await wait(tester, 1);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Pause'));
+    await tester.pump();
+    expect(find.text('Reprendre'), findsOneWidget);
+  });
+
+  testWidgets('the glass starts and pauses from a screen reader', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await open(tester);
+    final glass = find.semantics.byLabel('Sand timer, 1:00 left');
+    tester.semantics.tap(glass);
+    await wait(tester, 1);
+    expect(find.text('Pause'), findsOneWidget);
+    tester.semantics.tap(find.semantics.byLabel(RegExp(r'^Sand timer, ')));
+    await tester.pump();
+    expect(find.text('Resume'), findsOneWidget);
+    semantics.dispose();
+  });
+
   testWidgets('music speeds up as the sand runs, then the phone rings', (
     tester,
   ) async {
