@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:boardgame_companion/features/dice/dice_page.dart';
+import 'package:boardgame_companion/shared/arcane_tray.dart';
 import 'package:boardgame_companion/features/dice/die_face.dart';
 import 'package:boardgame_companion/features/dice/shake.dart';
 import 'package:flutter/services.dart';
@@ -14,6 +15,7 @@ TestDefaultBinaryMessenger get messenger =>
 
 void main() {
   late List<String> calls;
+
   setUp(() {
     calls = [];
     messenger.setMockMethodCallHandler(Shake.channel, (call) async {
@@ -31,16 +33,33 @@ void main() {
     await tester.pumpWidget(localized(DicePage(random: Random(42))));
   }
 
-  /// What MainActivity sends when the accelerometer feels a shake.
-  Future<void> shakePhone(WidgetTester tester) async {
+  /// What MainActivity sends: "jolt" during a shake, "still" after it.
+  Future<void> feel(WidgetTester tester, String motion) async {
     await messenger.handlePlatformMessage(
       Shake.channel.name,
-      Shake.channel.codec.encodeMethodCall(const MethodCall('shaken')),
+      Shake.channel.codec.encodeMethodCall(MethodCall(motion)),
       (_) {},
     );
     await tester.pump();
+  }
+
+  /// A whole shake: a few jolts, then the phone held still.
+  Future<void> shake(WidgetTester tester) async {
+    for (var i = 0; i < 3; i++) {
+      await feel(tester, 'jolt');
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await feel(tester, 'still');
     await tester.pump(const Duration(seconds: 1));
   }
+
+  ButtonStyleButton rollButton(WidgetTester tester) =>
+      tester.widget<ButtonStyleButton>(
+        find.ancestor(
+          of: find.byIcon(Icons.casino),
+          matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+        ),
+      );
 
   testWidgets('the dice listen for shakes only while they are shown', (
     tester,
@@ -52,35 +71,79 @@ void main() {
     expect(calls, ['listen', 'stop']);
 
     // Gone, a late shake does nothing.
-    await shakePhone(tester);
+    await shake(tester);
     expect(calls, ['listen', 'stop']);
   });
 
-  testWidgets('shaking the phone rolls the dice, with a buzz', (tester) async {
+  testWidgets('the dice rattle while the phone shakes and land when it stops', (
+    tester,
+  ) async {
     await open(tester);
-    expect(find.text('Roll 1'), findsNothing);
-
-    await shakePhone(tester);
+    await feel(tester, 'jolt');
     expect(find.text('Roll 1'), findsOneWidget);
-    expect(find.text('Total'.toUpperCase()), findsOneWidget);
-    expect(calls, ['listen', 'buzz']);
+    expect(calls, ['listen', 'rattle']);
 
-    await shakePhone(tester);
+    // However long the shake, the dice keep tumbling, hidden.
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 250));
+      await feel(tester, 'jolt');
+    }
+    expect(find.text('?'), findsOneWidget);
+    expect(calls.where((c) => c == 'rattle'), hasLength(11));
+    expect(rollButton(tester).onPressed, isNull, reason: 'one roll at a time');
+
+    await feel(tester, 'still');
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('?'), findsNothing);
+    expect(find.text('Roll 1'), findsOneWidget);
+    expect(rollButton(tester).onPressed, isNotNull);
+
+    // Once landed, being still again changes nothing.
+    await feel(tester, 'still');
+    expect(find.text('Roll 1'), findsOneWidget);
+  });
+
+  testWidgets('each shake is one roll', (tester) async {
+    await open(tester);
+    await shake(tester);
+    await shake(tester);
     expect(find.text('Roll 2'), findsOneWidget);
   });
 
   testWidgets('a shake with every die kept does nothing', (tester) async {
     await open(tester);
-    await shakePhone(tester);
+    await shake(tester);
     for (final die in [0, 1]) {
       await tester.tap(find.byType(DieFace).at(die));
       await tester.pump();
     }
     expect(find.text('All dice held'), findsOneWidget);
+    calls.clear();
 
-    await shakePhone(tester);
+    await shake(tester);
     expect(find.text('Roll 1'), findsOneWidget);
-    expect(calls, ['listen', 'buzz']);
+    expect(calls, isEmpty);
+  });
+
+  testWidgets('changing the dice mid-shake empties the cup', (tester) async {
+    await open(tester);
+    await feel(tester, 'jolt');
+    await tester.tap(find.byTooltip('More dice'));
+    await tester.pump();
+    expect(find.text('3 dice'), findsOneWidget);
+    expect(rollButton(tester).onPressed, isNotNull);
+
+    // The end of that shake rolls nothing, and nothing tumbles.
+    await feel(tester, 'still');
+    await tester.pump(const Duration(milliseconds: 300));
+    final tray = tester.widget<CustomPaint>(
+      find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.painter is ArcaneTrayPainter,
+      ),
+    );
+    expect((tray.painter! as ArcaneTrayPainter).glow, 0);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Roll 1'), findsNothing);
   });
 
   testWidgets('a phone without the shake channel still rolls by button', (
@@ -99,7 +162,7 @@ void main() {
       throw PlatformException(code: call.method);
     });
     await open(tester);
-    await shakePhone(tester);
+    await shake(tester);
     expect(find.text('Roll 1'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

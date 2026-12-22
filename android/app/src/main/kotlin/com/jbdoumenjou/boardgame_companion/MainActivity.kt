@@ -11,7 +11,11 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private val sound by lazy { TimerSound(this) }
     private var shakeChannel: MethodChannel? = null
-    private val shake by lazy { ShakeSensor(this) { shakeChannel?.invokeMethod("shaken", null) } }
+    private val shake by lazy {
+        ShakeSensor(this) { motion ->
+            shakeChannel?.invokeMethod(if (motion == Motion.JOLT) "jolt" else "still", null)
+        }
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -61,7 +65,7 @@ class MainActivity : FlutterActivity() {
                     when (call.method) {
                         "listen" -> shake.listen(true)
                         "stop" -> shake.listen(false)
-                        "buzz" -> shake.buzz()
+                        "rattle" -> shake.rattle()
                         else -> return@setMethodCallHandler result.notImplemented()
                     }
                     result.success(null)
@@ -88,6 +92,7 @@ class MainActivity : FlutterActivity() {
     override fun onDestroy() {
         sound.stop()
         shake.listen(false)
+        shake.release()
         super.onDestroy()
     }
 }

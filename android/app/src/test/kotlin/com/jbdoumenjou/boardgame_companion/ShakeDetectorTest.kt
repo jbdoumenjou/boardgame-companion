@@ -1,51 +1,80 @@
 package com.jbdoumenjou.boardgame_companion
 
+import kotlin.math.abs
+import kotlin.random.Random
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ShakeDetectorTest {
     private val still = Triple(0f, 0f, 9.81f)
     private val jolt = Triple(18f, 0f, 9.81f) // about 2.1 g
 
-    /** Feeds [readings] as (time in ms, reading), and gives when it shook. */
+    /** Feeds [readings] as (time in ms, reading), and gives what was felt when. */
     private fun ShakeDetector.feed(vararg readings: Pair<Long, Triple<Float, Float, Float>>) =
-        readings.filter { (t, r) -> shaken(r.first, r.second, r.third, t) }.map { it.first }
+        readings.map { (t, r) -> t to feel(r.first, r.second, r.third, t) }
+            .filter { it.second != Motion.NONE }
+
+    /** A reading every 20 ms, as the sensor gives them, with jolts at [jolts]. */
+    private fun ShakeDetector.sense(until: Long, vararg jolts: Long) =
+        feed(*(0L..until step 20).map { it to if (it in jolts) jolt else still }.toTypedArray())
 
     @Test
-    fun twoJoltsApartAreAShake() {
-        assertEquals(listOf(300L), ShakeDetector().feed(0L to jolt, 100L to still, 300L to jolt))
+    fun aShakeJoltsThenLandsWhenThePhoneStops() {
+        assertEquals(
+            listOf(200L to Motion.JOLT, 400L to Motion.JOLT, 600L to Motion.JOLT, 1020L to Motion.STILL),
+            ShakeDetector().sense(2000, 0, 200, 400, 600),
+        )
     }
 
     @Test
     fun aPhoneLyingStillNeverShakes() {
-        val readings = (0L..3000L step 20).map { it to still }.toTypedArray()
-        assertEquals(emptyList<Long>(), ShakeDetector().feed(*readings))
+        assertEquals(emptyList<Pair<Long, Motion>>(), ShakeDetector().sense(3000))
     }
 
     @Test
     fun oneLongJoltIsNotAShake() {
         // Put down hard: strong readings, but all within one jolt.
-        val readings = (0L..80L step 20).map { it to jolt }.toTypedArray()
-        assertEquals(emptyList<Long>(), ShakeDetector().feed(*readings))
+        assertEquals(emptyList<Pair<Long, Motion>>(), ShakeDetector().sense(1000, 0, 20, 40, 60, 80))
     }
 
     @Test
     fun joltsTooFarApartAreNotAShake() {
         // Picked up, then put down a second later.
-        assertEquals(emptyList<Long>(), ShakeDetector().feed(0L to jolt, 900L to jolt))
+        assertEquals(emptyList<Pair<Long, Motion>>(), ShakeDetector().sense(2000, 0, 900))
         // The second jolt can still start a shake of its own.
-        assertEquals(listOf(1100L), ShakeDetector().feed(0L to jolt, 900L to jolt, 1100L to jolt))
+        assertEquals(
+            listOf(1100L to Motion.JOLT, 1520L to Motion.STILL),
+            ShakeDetector().sense(2000, 0, 900, 1100),
+        )
     }
 
     @Test
     fun aGentleMoveIsNotAJolt() {
         val move = Triple(9f, 0f, 9.81f) // about 1.4 g
-        assertEquals(emptyList<Long>(), ShakeDetector().feed(0L to move, 200L to move))
+        assertEquals(emptyList<Pair<Long, Motion>>(), ShakeDetector().feed(0L to move, 200L to move))
     }
 
     @Test
-    fun aLongShakeRollsOncePerSecond() {
-        val readings = (0L..2400L step 150).map { it to jolt }.toTypedArray()
-        assertEquals(listOf(150L, 1350L), ShakeDetector().feed(*readings))
+    fun putDownAfterAShakeDoesNotShakeAgain() {
+        val felt = ShakeDetector().sense(3000, 0, 200, 2000)
+        assertEquals(listOf(200L to Motion.JOLT, 620L to Motion.STILL), felt)
+    }
+
+    @Test
+    fun theDetectorTellsWhileItIsShaking() {
+        val detector = ShakeDetector()
+        detector.sense(300, 0, 200)
+        assertTrue(detector.shaking)
+        detector.sense(700)
+        assertTrue(!detector.shaking)
+    }
+
+    @Test
+    fun theClacksAreShortLoudAndFadeOut() {
+        val pcm = clacks(22050, Random(1))
+        assertEquals(22050 * 90 / 1000, pcm.size)
+        assertTrue(pcm.take(200).maxOf { abs(it.toInt()) } > 8000)
+        assertTrue(pcm.takeLast(20).maxOf { abs(it.toInt()) } < 3000)
     }
 }

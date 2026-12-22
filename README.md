@@ -15,9 +15,10 @@ Helpers for our board game nights. Android only for now; iOS may come later.
 
 - **Dice**: roll 1 to 20 dice of 3, 4, 6, 8, 10, 12, 20 or 100 sides on a
   heroic fantasy mat, where a rune circle lights up as the dice tumble.
-  - **Shake to roll:** shake the phone to roll, like a dice cup; it buzzes
-    so the shaking hand feels it. The accelerometer is read only while the
-    dice are on screen, and the Roll button stays.
+  - **Dice cup:** shake the phone like a dice cup. The dice rattle and
+    the phone ticks at every jolt; they land when you stop. The
+    accelerometer is read only while the dice are on screen, and the Roll
+    button stays.
   - **Criticals:** the highest face lands in gold with a burst of light; a 1
     lands in cracked red and shudders.
   - **Keep dice:** tap a die to seal it; the next roll leaves it as it is, as

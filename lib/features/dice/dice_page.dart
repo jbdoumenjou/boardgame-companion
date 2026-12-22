@@ -62,14 +62,35 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    Shake.listen(_shaken);
+    Shake.listen(onJolt: _jolt, onStill: _still);
   }
 
-  /// A shake rolls like the button, with a buzz the shaking hand feels.
-  void _shaken() {
+  /// The phone is a dice cup being shaken: the dice are cast as the shake
+  /// starts, and tumble, hidden, until it stops.
+  bool _inCup = false;
+
+  /// While the dice rattle in the cup, the tumble swings back and forth.
+  static const _cupSwing = 0.6;
+
+  void _jolt() {
     if (!mounted || _cup.rollingCount == 0) return;
-    _roll();
-    Shake.buzz();
+    Shake.rattle();
+    if (_inCup) return;
+    _inCup = true;
+    _cast();
+    _shake.repeat(
+      min: 0,
+      max: _cupSwing,
+      reverse: true,
+      period: rollDuration * _cupSwing,
+    );
+  }
+
+  /// The shaking stopped: the dice land.
+  void _still() {
+    if (!mounted || !_inCup) return;
+    _inCup = false;
+    _shake.forward();
   }
 
   @override
@@ -81,13 +102,18 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
   }
 
   void _roll() {
+    _cast();
+    _shake.forward(from: 0);
+  }
+
+  /// Rolls the dice; they show once the tumble ends.
+  void _cast() {
     _impact.reset();
     setState(() {
       _rolled = _cup.roll().toSet();
       _rolls++;
     });
     HapticFeedback.mediumImpact();
-    _shake.forward(from: 0);
   }
 
   void _setCount(int count) => _clearTable(() => _cup.count = count);
@@ -102,6 +128,7 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
   /// ended, it would look for dice that are gone.
   void _clearTable(void Function() clear) => setState(() {
     _shake.stop();
+    _inCup = false;
     _impact.reset();
     _rolled = {};
     clear();
@@ -235,7 +262,7 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              onPressed: _cup.rollingCount == 0 ? null : _roll,
+              onPressed: _cup.rollingCount == 0 || _inCup ? null : _roll,
             ),
           ),
         ),
