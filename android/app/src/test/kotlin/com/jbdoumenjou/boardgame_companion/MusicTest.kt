@@ -40,6 +40,12 @@ class MusicTest {
         override fun close() = closed.countDown()
     }
 
+    /** Waits until [worker] has really ended, so a new start makes a new one. */
+    private fun ended(worker: Thread?) {
+        worker!!.join(2000)
+        assertTrue("the worker ended", !worker.isAlive)
+    }
+
     private fun waitFor(what: String, check: () -> Boolean) {
         val end = System.currentTimeMillis() + 2000
         while (!check()) {
@@ -51,11 +57,19 @@ class MusicTest {
     @Test
     fun aSpeakerThatFailsToOpenIsSilentThenRetried() {
         val opened = AtomicInteger()
-        val music = Music(open = { opened.incrementAndGet(); throw IllegalStateException("no audio") }, tune = silence)
+        var worker: Thread? = null
+        val music = Music(
+            open = {
+                worker = Thread.currentThread()
+                opened.incrementAndGet()
+                throw IllegalStateException("no audio")
+            },
+            tune = silence,
+        )
 
         music.play(100.0)
         waitFor("a first try") { opened.get() == 1 }
-        Thread.sleep(50)
+        ended(worker)
         music.play(100.0)
         waitFor("a retry") { opened.get() == 2 }
         Thread.sleep(50)
@@ -124,8 +138,10 @@ class MusicTest {
     fun aDeadSpeakerIsClosedThenReopened() {
         val opened = AtomicInteger()
         val sinks = CopyOnWriteArrayList<FakeSink>()
+        var worker: Thread? = null
         val music = Music(
             open = {
+                worker = Thread.currentThread()
                 opened.incrementAndGet()
                 // A track whose writes all return ERROR_DEAD_OBJECT.
                 FakeSink { written(-6) }.also { sinks.add(it) }
@@ -135,6 +151,7 @@ class MusicTest {
 
         music.play(100.0)
         waitFor("the dead track closed") { sinks.size == 1 && sinks[0].closed.count == 0L }
+        ended(worker)
         music.play(100.0)
         waitFor("a new track") { opened.get() == 2 }
 
