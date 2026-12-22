@@ -84,7 +84,7 @@ class TimerSound(private val context: Context) {
         }
         return object : Sink {
             override fun write(pcm: ShortArray) {
-                track.write(pcm, 0, pcm.size)
+                written(track.write(pcm, 0, pcm.size))
             }
 
             override fun close() {

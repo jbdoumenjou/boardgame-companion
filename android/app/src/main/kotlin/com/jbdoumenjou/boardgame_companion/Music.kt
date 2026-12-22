@@ -9,6 +9,16 @@ interface Sink {
 }
 
 /**
+ * Checks what a write to the speaker returned: a negative number is an
+ * error code, such as AudioTrack.ERROR_DEAD_OBJECT when the phone's audio
+ * restarts. It fails, so the music stops and the next start retries,
+ * instead of computing music for a dead track.
+ */
+fun written(result: Int) {
+    if (result < 0) throw IllegalStateException("audio write failed: $result")
+}
+
+/**
  * Streams a tune on its own thread, never blocking the caller.
  *
  * Each start gets its own worker and its own stop flag, so a worker still

@@ -106,6 +106,43 @@ class MusicTest {
     }
 
     @Test
+    fun anErrorCodeFromTheSpeakerStopsTheMusic() {
+        written(0)
+        written(882)
+        // AudioTrack.ERROR_DEAD_OBJECT, ERROR_INVALID_OPERATION.
+        for (code in listOf(-6, -3)) {
+            try {
+                written(code)
+                throw AssertionError("$code passed")
+            } catch (e: IllegalStateException) {
+                assertTrue(e.message!!.contains("$code"))
+            }
+        }
+    }
+
+    @Test
+    fun aDeadSpeakerIsClosedThenReopened() {
+        val opened = AtomicInteger()
+        val sinks = CopyOnWriteArrayList<FakeSink>()
+        val music = Music(
+            open = {
+                opened.incrementAndGet()
+                // A track whose writes all return ERROR_DEAD_OBJECT.
+                FakeSink { written(-6) }.also { sinks.add(it) }
+            },
+            tune = silence,
+        )
+
+        music.play(100.0)
+        waitFor("the dead track closed") { sinks.size == 1 && sinks[0].closed.count == 0L }
+        music.play(100.0)
+        waitFor("a new track") { opened.get() == 2 }
+
+        assertEquals(0, sinks[0].writes.get())
+        assertEquals(emptyList<Throwable>(), crashes)
+    }
+
+    @Test
     fun aNewTempoWhilePlayingKeepsOneSpeaker() {
         val opened = AtomicInteger()
         val sink = FakeSink()
