@@ -30,7 +30,7 @@ class ShakeDetectorTest {
     @Test
     fun aFirmShakeIsEnough() {
         val firm = Triple(15f, 0f, 9.81f) // about 1.8 g
-        assertEquals(listOf(300L), ShakeDetector().feed(0L to firm, 100L to still, 300L to firm))
+        assertEquals(listOf(300L to Motion.JOLT), ShakeDetector().feed(0L to firm, 100L to still, 300L to firm))
     }
 
     @Test
