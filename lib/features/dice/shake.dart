@@ -28,8 +28,8 @@ class Shake {
     return _call('stop');
   }
 
-  /// Dice knocking in the cup, unless [sound] is off or the phone is on
-  /// silent, and a tick the shaking hand feels.
+  /// Dice knocking in the cup, unless [sound] is off, and a tick the
+  /// shaking hand feels.
   static Future<void> rattle({required bool sound}) => _call('rattle', sound);
 
   static Future<void> _call(String method, [Object? argument]) async {
