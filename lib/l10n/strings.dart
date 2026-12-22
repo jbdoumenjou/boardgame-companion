@@ -24,6 +24,9 @@ abstract class Strings {
   String get language;
   String get firstPlayer;
   String get dice;
+  String version(String version);
+  String upToDate(String version);
+  String updateTo(String version);
   String get sandTimer;
   String get musicOn;
   String get musicOff;
@@ -147,6 +150,12 @@ class EnglishStrings extends Strings {
   String get firstPlayer => 'First player';
   @override
   String get dice => 'Dice';
+  @override
+  String version(String version) => 'Version $version';
+  @override
+  String upToDate(String version) => 'Version $version · Up to date';
+  @override
+  String updateTo(String version) => 'New version $version · Update';
   @override
   String get sandTimer => 'Sand timer';
   @override
@@ -382,6 +391,13 @@ class FrenchStrings extends Strings {
   String get firstPlayer => 'Premier joueur';
   @override
   String get dice => 'Dés';
+  @override
+  String version(String version) => 'Version $version';
+  @override
+  String upToDate(String version) => 'Version $version · À jour';
+  @override
+  String updateTo(String version) =>
+      'Nouvelle version $version · Mettre à jour';
   @override
   String get sandTimer => 'Sablier';
   @override
