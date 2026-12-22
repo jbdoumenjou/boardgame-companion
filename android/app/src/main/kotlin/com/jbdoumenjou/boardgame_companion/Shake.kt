@@ -22,7 +22,7 @@ enum class Motion { NONE, JOLT, STILL }
  * dice land: [Motion.STILL].
  */
 class ShakeDetector(
-    private val threshold: Double = 2.0,
+    private val threshold: Double = 1.7,
     private val gap: Long = 100,
     private val window: Long = 500,
     private val still: Long = 400,
