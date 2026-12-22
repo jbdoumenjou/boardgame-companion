@@ -5,6 +5,7 @@ import '../first_player/first_player_page.dart';
 import '../score/score_page.dart';
 import '../../l10n/language_setting.dart';
 import '../../l10n/strings.dart';
+import '../../shared/update.dart';
 
 /// A tool available from the home screen.
 class Tool {
@@ -35,13 +36,27 @@ final tools = <Tool>[
   ),
 ];
 
-class HomePage extends StatelessWidget {
-  const HomePage({super.key, required this.language});
+class HomePage extends StatefulWidget {
+  const HomePage({super.key, required this.language, this.newVersion});
 
   final LanguageSetting language;
 
+  /// A newer release's number once known, or null: shown in a banner.
+  final Future<String?>? newVersion;
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
   /// Language names stay in their own language, so anyone finds theirs.
   static const _languages = {'en': 'English', 'fr': 'Français'};
+
+  /// The largest text in the tool cards: a word must fit across one.
+  static const _maxScale = 1.5;
+
+  /// Later was tapped: no banner until the app starts again.
+  bool _later = false;
 
   @override
   Widget build(BuildContext context) {
@@ -54,7 +69,7 @@ class HomePage extends StatelessWidget {
           PopupMenuButton<String>(
             icon: const Icon(Icons.translate),
             tooltip: strings.language,
-            onSelected: (code) => language.choose(Locale(code)),
+            onSelected: (code) => widget.language.choose(Locale(code)),
             itemBuilder: (_) => [
               for (final MapEntry(key: code, value: name) in _languages.entries)
                 CheckedPopupMenuItem(
@@ -66,34 +81,96 @@ class HomePage extends StatelessWidget {
           ),
         ],
       ),
-      body: GridView.count(
-        crossAxisCount: 2,
-        padding: const EdgeInsets.all(16),
-        mainAxisSpacing: 16,
-        crossAxisSpacing: 16,
+      body: Column(
         children: [
-          for (final tool in tools)
-            Card(
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: () =>
-                    Navigator.of(context)
-                        .push(MaterialPageRoute<void>(builder: tool.builder)),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(tool.icon, size: 48),
-                    const SizedBox(height: 12),
-                    Text(
-                      tool.name(strings),
-                      style: Theme.of(context).textTheme.titleMedium,
+          if (!_later)
+            FutureBuilder(
+              future: widget.newVersion,
+              builder: (context, snapshot) => snapshot.data == null
+                  ? const SizedBox.shrink()
+                  : _banner(context, snapshot.data!),
+            ),
+          Expanded(child: _tools(context)),
+        ],
+      ),
+    );
+  }
+
+  /// A newer version is out: say so, with a way to get it.
+  Widget _banner(BuildContext context, String version) {
+    final strings = Strings.of(context);
+    const tall = Size(0, 48);
+    return MaterialBanner(
+      leading: const Icon(Icons.system_update, size: 32),
+      content: Text(
+        strings.newVersion(version),
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
+      actions: [
+        TextButton(
+          style: TextButton.styleFrom(minimumSize: tall),
+          onPressed: () => setState(() => _later = true),
+          child: Text(strings.later),
+        ),
+        FilledButton.icon(
+          style: FilledButton.styleFrom(minimumSize: tall),
+          icon: const Icon(Icons.download),
+          label: Text(strings.update),
+          onPressed: Update.open,
+        ),
+      ],
+    );
+  }
+
+  Widget _tools(BuildContext context) {
+    final strings = Strings.of(context);
+    return GridView.count(
+      crossAxisCount: 2,
+      // Taller cards for larger text, so the names fit; the grid scrolls.
+      childAspectRatio:
+          1 / MediaQuery.textScalerOf(context).scale(1).clamp(1, _maxScale),
+      padding: const EdgeInsets.all(16),
+      mainAxisSpacing: 16,
+      crossAxisSpacing: 16,
+      children: [
+        for (final tool in tools)
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () =>
+                  Navigator.of(context)
+                      .push(MaterialPageRoute<void>(builder: tool.builder)),
+              // Names grow up to half again, so a word still fits across a
+              // card; they wrap to its width, and shrink only if still too
+              // tall for it.
+              child: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: _maxScale,
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: LayoutBuilder(
+                    builder: (context, box) => FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: SizedBox(
+                        width: box.maxWidth,
+                        child: Column(
+                          children: [
+                            Icon(tool.icon, size: 48),
+                            const SizedBox(height: 12),
+                            Text(
+                              tool.name(strings),
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),
-        ],
-      ),
+          ),
+      ],
     );
   }
 }

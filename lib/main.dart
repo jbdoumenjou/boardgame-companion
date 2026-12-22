@@ -5,6 +5,7 @@ import 'app.dart';
 import 'features/score/score_page.dart';
 import 'l10n/language_setting.dart';
 import 'shared/store.dart';
+import 'shared/update.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -16,7 +17,14 @@ Future<void> main() async {
     );
     return _PrefsStore(prefs);
   });
-  runApp(BoardgameCompanionApp(language: LanguageSetting(store), store: store));
+  runApp(
+    BoardgameCompanionApp(
+      language: LanguageSetting(store),
+      store: store,
+      // Asked once per start; quiet when offline.
+      newVersion: Update().check(),
+    ),
+  );
 }
 
 class _PrefsStore extends Store {

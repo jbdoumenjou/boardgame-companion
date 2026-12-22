@@ -10,10 +10,14 @@ class BoardgameCompanionApp extends StatelessWidget {
     super.key,
     required this.language,
     required this.store,
+    this.newVersion,
   });
 
   final LanguageSetting language;
   final Store store;
+
+  /// A newer release's number once known, or null.
+  final Future<String?>? newVersion;
 
   @override
   Widget build(BuildContext context) {
@@ -43,7 +47,7 @@ class BoardgameCompanionApp extends StatelessWidget {
           brightness: Brightness.dark,
         ),
       ),
-      home: HomePage(language: language),
+      home: HomePage(language: language, newVersion: newVersion),
     );
   }
 }

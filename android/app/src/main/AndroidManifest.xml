@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- To check GitHub for a newer release. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <application
         android:label="Boardgame Companion"
         android:name="${applicationName}"

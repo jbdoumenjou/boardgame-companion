@@ -1,0 +1,99 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:flutter/services.dart';
+
+/// Tells whether a newer release than the installed app is out, so the
+/// family hears about it without watching GitHub.
+class Update {
+  Update({
+    Future<String?> Function()? installed,
+    Future<String?> Function()? latest,
+  }) : _installed = installed ?? installedVersion,
+       _latest = latest ?? latestRelease;
+
+  final Future<String?> Function() _installed;
+  final Future<String?> Function() _latest;
+
+  /// Answered by MainActivity on Android.
+  static const channel = MethodChannel('boardgame_companion/app');
+
+  /// Where to download a release: the page the README sends people to.
+  static const page =
+      'https://github.com/jbdoumenjou/boardgame-companion/releases/latest';
+
+  static final api = Uri.parse(
+    'https://api.github.com/repos/jbdoumenjou/boardgame-companion/releases/latest',
+  );
+
+  /// The newer version's number, like "0.5.0"; null when the app is up to
+  /// date, offline, or anything goes wrong.
+  Future<String?> check() async {
+    try {
+      final (installed, latest) = await (_installed(), _latest()).wait;
+      if (installed == null || latest == null) return null;
+      return newer(latest, installed) ? latest : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Opens the download page in the browser; does nothing if it cannot.
+  static Future<void> open() async {
+    try {
+      await channel.invokeMethod<void>('open', page);
+    } on MissingPluginException {
+      // Not on Android.
+    } on PlatformException {
+      // No browser.
+    }
+  }
+}
+
+/// The installed app's version, like "0.4.0", or null off Android.
+Future<String?> installedVersion() async {
+  try {
+    return await Update.channel.invokeMethod<String>('version');
+  } on MissingPluginException {
+    return null;
+  }
+}
+
+/// The latest release's version from GitHub, like "0.5.0", or null.
+Future<String?> latestRelease([Uri? uri]) async {
+  const wait = Duration(seconds: 5);
+  final client = HttpClient()..connectionTimeout = wait;
+  try {
+    final request = await client.getUrl(uri ?? Update.api);
+    request.headers.set(
+      HttpHeaders.acceptHeader,
+      'application/vnd.github+json',
+    );
+    final response = await request.close().timeout(wait);
+    if (response.statusCode != HttpStatus.ok) return null;
+    final body = await response.transform(utf8.decoder).join().timeout(wait);
+    final tag = (jsonDecode(body) as Map<String, Object?>)['tag_name'];
+    return tag is String ? tag.replaceFirst('v', '') : null;
+  } catch (_) {
+    return null;
+  } finally {
+    client.close(force: true);
+  }
+}
+
+/// Whether version [a] comes after [b], both like "1.2.3"; a build number
+/// after "+" is ignored, and an unreadable number counts as 0.
+bool newer(String a, String b) {
+  List<int> parts(String v) =>
+      v.split('+').first.split('.').map((p) => int.tryParse(p) ?? 0).toList();
+  final x = parts(a);
+  final y = parts(b);
+  for (var i = 0; i < max(x.length, y.length); i++) {
+    final p = i < x.length ? x[i] : 0;
+    final q = i < y.length ? y[i] : 0;
+    if (p != q) return p > q;
+  }
+  return false;
+}

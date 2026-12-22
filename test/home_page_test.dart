@@ -4,13 +4,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:boardgame_companion/l10n/language_setting.dart';
 import 'package:boardgame_companion/shared/store.dart';
+import 'package:boardgame_companion/shared/update.dart';
 
 import 'helpers.dart';
 
 /// The app over [store], as `main.dart` builds it.
-BoardgameCompanionApp app([Store? store]) {
+BoardgameCompanionApp app([Store? store, Future<String?>? newVersion]) {
   final s = store ?? MemoryStore();
-  return BoardgameCompanionApp(language: LanguageSetting(s), store: s);
+  return BoardgameCompanionApp(
+    language: LanguageSetting(s),
+    store: s,
+    newVersion: newVersion,
+  );
 }
 
 void main() {
@@ -124,5 +129,58 @@ void main() {
     await tester.tap(find.text('Scores'));
     await tester.pumpAndSettle();
     expect(find.text('Summon the party'), findsOneWidget);
+  });
+
+  group('new version banner', () {
+    testWidgets('none when up to date', (tester) async {
+      await tester.pumpWidget(app(null, Future.value()));
+      await tester.pump();
+      expect(find.byType(MaterialBanner), findsNothing);
+    });
+
+    testWidgets('says a new version is out and opens its page', (tester) async {
+      final opened = <Object?>[];
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(Update.channel, (call) async {
+        opened.add(call.arguments);
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(Update.channel, null),
+      );
+      await tester.pumpWidget(app(null, Future.value('0.5.0')));
+      await tester.pump();
+      expect(find.text('Version 0.5.0 is out!'), findsOneWidget);
+
+      await tester.tap(find.text('Update'));
+      await tester.pump();
+      expect(opened, [Update.page]);
+    });
+
+    testWidgets('Later hides it, and the tools stay', (tester) async {
+      await tester.pumpWidget(app(null, Future.value('0.5.0')));
+      await tester.pump();
+      await tester.tap(find.text('Later'));
+      await tester.pump();
+      expect(find.byType(MaterialBanner), findsNothing);
+      expect(find.text('Dice'), findsOneWidget);
+    });
+
+    testWidgets('in French, with large text, on a small phone', (tester) async {
+      tester.platformDispatcher.localesTestValue = const [Locale('fr')];
+      addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      tester.view.physicalSize = const Size(832, 1476);
+      tester.view.devicePixelRatio = 2.6;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(app(null, Future.value('0.5.0')));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(find.text('La version 0.5.0 est sortie\u00A0!'), findsOneWidget);
+      expect(find.text('Mettre à jour'), findsOneWidget);
+      expect(find.text('Plus tard'), findsOneWidget);
+    });
   });
 }

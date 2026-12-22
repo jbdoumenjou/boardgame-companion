@@ -24,6 +24,9 @@ abstract class Strings {
   String get language;
   String get firstPlayer;
   String get dice;
+  String newVersion(String version);
+  String get update;
+  String get later;
 
   // First player
   String get back;
@@ -137,6 +140,12 @@ class EnglishStrings extends Strings {
   String get firstPlayer => 'First player';
   @override
   String get dice => 'Dice';
+  @override
+  String newVersion(String version) => 'Version $version is out!';
+  @override
+  String get update => 'Update';
+  @override
+  String get later => 'Later';
 
   @override
   String get back => 'Back';
@@ -352,6 +361,12 @@ class FrenchStrings extends Strings {
   String get firstPlayer => 'Premier joueur';
   @override
   String get dice => 'Dés';
+  @override
+  String newVersion(String version) => 'La version $version est sortie\u00A0!';
+  @override
+  String get update => 'Mettre à jour';
+  @override
+  String get later => 'Plus tard';
 
   @override
   String get back => 'Retour';
