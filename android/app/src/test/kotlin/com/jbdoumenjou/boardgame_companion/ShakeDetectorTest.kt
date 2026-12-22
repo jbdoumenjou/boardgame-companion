@@ -22,7 +22,7 @@ class ShakeDetectorTest {
     @Test
     fun aShakeJoltsThenLandsWhenThePhoneStops() {
         assertEquals(
-            listOf(200L to Motion.JOLT, 400L to Motion.JOLT, 600L to Motion.JOLT, 1020L to Motion.STILL),
+            listOf(200L to Motion.JOLT, 400L to Motion.JOLT, 600L to Motion.JOLT, 1000L to Motion.STILL),
             ShakeDetector().sense(2000, 0, 200, 400, 600),
         )
     }
@@ -56,7 +56,7 @@ class ShakeDetectorTest {
         assertEquals(emptyList<Pair<Long, Motion>>(), ShakeDetector().sense(2000, 0, 900))
         // The second jolt can still start a shake of its own.
         assertEquals(
-            listOf(1100L to Motion.JOLT, 1520L to Motion.STILL),
+            listOf(1100L to Motion.JOLT, 1500L to Motion.STILL),
             ShakeDetector().sense(2000, 0, 900, 1100),
         )
     }
@@ -70,7 +70,31 @@ class ShakeDetectorTest {
     @Test
     fun putDownAfterAShakeDoesNotShakeAgain() {
         val felt = ShakeDetector().sense(3000, 0, 200, 2000)
-        assertEquals(listOf(200L to Motion.JOLT, 620L to Motion.STILL), felt)
+        assertEquals(listOf(200L to Motion.JOLT, 600L to Motion.STILL), felt)
+    }
+
+    @Test
+    fun aLateJoltDoesNotExtendTheShake() {
+        // Quiet for 400 ms at 600: the dice land, and the put-down at 620
+        // is only a first jolt.
+        assertEquals(
+            listOf(200L to Motion.JOLT, 600L to Motion.STILL),
+            ShakeDetector().sense(1500, 0, 200, 620),
+        )
+    }
+
+    @Test
+    fun aJoltRightAtTheEndCanStartTheNextShake() {
+        assertEquals(
+            listOf(200L to Motion.JOLT, 600L to Motion.STILL, 800L to Motion.JOLT, 1200L to Motion.STILL),
+            ShakeDetector().sense(1500, 0, 200, 600, 800),
+        )
+    }
+
+    @Test
+    fun aDelayedReadingEndsTheShakeBeforeItsJolt() {
+        val felt = ShakeDetector().feed(0L to jolt, 50L to still, 200L to jolt, 250L to still, 700L to jolt)
+        assertEquals(listOf(200L to Motion.JOLT, 700L to Motion.STILL), felt)
     }
 
     @Test

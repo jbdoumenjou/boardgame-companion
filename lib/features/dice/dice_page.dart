@@ -89,12 +89,15 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
   /// starts, and tumble, hidden, until it stops.
   bool _inCup = false;
 
+  /// The dice changed mid-shake: the rest of that shake rolls nothing.
+  bool _shakeCancelled = false;
+
   /// While the dice rattle in the cup, the tumble swings back and forth.
   static const _cupSwing = 0.6;
 
   /// Not behind the help sheet, which hides the Roll button too.
   void _jolt() {
-    if (!mounted || _cup.rollingCount == 0) return;
+    if (!mounted || _shakeCancelled || _cup.rollingCount == 0) return;
     if (ModalRoute.isCurrentOf(context) == false) return;
     Shake.rattle(sound: _sound);
     if (_inCup) return;
@@ -110,6 +113,7 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
 
   /// The shaking stopped: the dice land.
   void _still() {
+    _shakeCancelled = false;
     if (!mounted || !_inCup) return;
     _inCup = false;
     _shake.forward();
@@ -154,6 +158,7 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
   /// ended, it would look for dice that are gone.
   void _clearTable(void Function() clear) => setState(() {
     _shake.stop();
+    if (_inCup) _shakeCancelled = true;
     _inCup = false;
     _impact.reset();
     _rolled = {};
@@ -634,7 +639,10 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
     // readers too, as excludeSemantics hides the GestureDetector's own.
     final onTap = _cup.count > 1 ? () => _toggleHold(index) : null;
     return Semantics(
-      label: strings.die(index + 1, value, critical: critical, kept: held),
+      // A tumbling die keeps its value secret, as on screen.
+      label: tumbling
+          ? strings.rolling
+          : strings.die(index + 1, value, critical: critical, kept: held),
       button: onTap != null,
       onTap: onTap,
       excludeSemantics: true,

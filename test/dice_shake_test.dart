@@ -140,7 +140,10 @@ void main() {
     expect(find.text('3 dice'), findsOneWidget);
     expect(rollButton(tester).onPressed, isNotNull);
 
-    // The end of that shake rolls nothing, and nothing tumbles.
+    // The rest of that shake rolls nothing, and nothing tumbles.
+    await tester.pump(const Duration(milliseconds: 150));
+    await feel(tester, 'jolt');
+    expect(calls.where((c) => c.startsWith('rattle')), hasLength(1));
     await feel(tester, 'still');
     await tester.pump(const Duration(milliseconds: 300));
     final tray = tester.widget<CustomPaint>(
@@ -151,6 +154,35 @@ void main() {
     expect((tray.painter! as ArcaneTrayPainter).glow, 0);
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Roll 1'), findsNothing);
+    expect(find.text('3 dice'), findsOneWidget);
+
+    // The next shake rolls as usual.
+    await shake(tester);
+    expect(find.text('Roll 1'), findsOneWidget);
+  });
+
+  testWidgets('a screen reader hears no value while the dice tumble', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await open(tester);
+    await shake(tester);
+    // Keep the first die: it stays known through the next shake.
+    final kept = find.bySemanticsLabel(RegExp(r'^Die 1: \d+'));
+    final label = tester.getSemantics(kept).label;
+    await tester.tap(find.byType(DieFace).first);
+    await tester.pump();
+
+    await feel(tester, 'jolt');
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.bySemanticsLabel('$label, kept'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'^Die 2')), findsNothing);
+    expect(find.bySemanticsLabel('Rolling'), findsWidgets);
+
+    await feel(tester, 'still');
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.bySemanticsLabel(RegExp(r'^Die 2: \d+')), findsOneWidget);
+    semantics.dispose();
   });
 
   testWidgets('a phone without the shake channel still rolls by button', (

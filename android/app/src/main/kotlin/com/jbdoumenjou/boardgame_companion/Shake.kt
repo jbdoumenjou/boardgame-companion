@@ -40,6 +40,13 @@ class ShakeDetector(
         // and a rise this close to the last is the same jolt, wavering.
         val rise = calm && g >= threshold
         calm = g < threshold
+        // Quiet for long enough: the shake is over, whatever comes now. A
+        // rise at this very moment may start the next one.
+        if (shaking && last != null && now - last >= still) {
+            shaking = false
+            lastJolt = if (rise) now else null
+            return Motion.STILL
+        }
         if (rise && (last == null || now - last >= gap)) {
             lastJolt = now
             if (shaking || (last != null && now - last <= window)) {
@@ -47,11 +54,6 @@ class ShakeDetector(
                 return Motion.JOLT
             }
             return Motion.NONE
-        }
-        if (shaking && last != null && now - last > still) {
-            shaking = false
-            lastJolt = null
-            return Motion.STILL
         }
         return Motion.NONE
     }
@@ -101,10 +103,7 @@ class ShakeSensor(private val context: Context, private val felt: (Motion) -> Un
      * Dice knocking in the cup unless the [sound] is off, on the media
      * volume like the timer's music, and a tick the shaking hand feels.
      */
-    fun rattle(sound: Boolean) {
-        if (sound) rattle.play()
-        vibrate(30)
-    }
+    fun rattle(sound: Boolean) = rattleAndTick(sound, rattle = rattle::play, tick = { vibrate(30) })
 
     fun release() = rattle.release()
 

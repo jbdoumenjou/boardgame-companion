@@ -8,50 +8,81 @@ import kotlin.math.exp
 import kotlin.math.sin
 import kotlin.random.Random
 
+/** A short sound loaded once, played again and again at any [rate]. */
+interface Clip {
+    fun play(rate: Int)
+
+    fun release()
+}
+
 /**
  * Dice knocking against each other: two or three short clacks, made here.
  * A little higher or lower each time, so a shake does not sound like a
- * loop.
+ * loop. A clip that fails to [open] is tried again at the next jolt.
  */
-class Rattle(private val random: Random = Random.Default) {
-    private val rate = 22050
-    private var track: AudioTrack? = null
+class Rattle(
+    private val open: () -> Clip = { speakerClip(clacks(RATE, Random.Default)) },
+    private val random: Random = Random.Default,
+) {
+    private var clip: Clip? = null
 
     fun play() {
-        val track = track ?: open().also { track = it }
-        track.stop()
-        track.reloadStaticData()
-        track.playbackRate = (rate * (0.85 + random.nextDouble() * 0.3)).toInt()
-        track.play()
+        val clip = clip ?: open().also { clip = it }
+        clip.play((RATE * (0.85 + random.nextDouble() * 0.3)).toInt())
     }
 
     fun release() {
-        track?.release()
-        track = null
+        clip?.release()
+        clip = null
     }
+}
 
-    private fun open(): AudioTrack {
-        val pcm = clacks(rate, random)
-        val track = AudioTrack.Builder()
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_GAME)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build(),
-            )
-            .setAudioFormat(
-                AudioFormat.Builder()
-                    .setSampleRate(rate)
-                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                    .build(),
-            )
-            .setBufferSizeInBytes(pcm.size * 2)
-            .setTransferMode(AudioTrack.MODE_STATIC)
-            .build()
+const val RATE = 22050
+
+/** [pcm] on the phone's speaker, at the game volume. */
+fun speakerClip(pcm: ShortArray): Clip {
+    val track = AudioTrack.Builder()
+        .setAudioAttributes(
+            AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_GAME)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build(),
+        )
+        .setAudioFormat(
+            AudioFormat.Builder()
+                .setSampleRate(RATE)
+                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                .build(),
+        )
+        .setBufferSizeInBytes(pcm.size * 2)
+        .setTransferMode(AudioTrack.MODE_STATIC)
+        .build()
+    try {
         written(track.write(pcm, 0, pcm.size))
-        return track
+    } catch (e: RuntimeException) {
+        track.release()
+        throw e
     }
+    return object : Clip {
+        override fun play(rate: Int) {
+            track.stop()
+            track.reloadStaticData()
+            track.playbackRate = rate
+            track.play()
+        }
+
+        override fun release() = track.release()
+    }
+}
+
+/**
+ * A rattle at a jolt: the [tick] first, so that the shaking hand feels it
+ * even when the [sound] is off or fails.
+ */
+fun rattleAndTick(sound: Boolean, rattle: () -> Unit, tick: () -> Unit) {
+    tick()
+    if (sound) rattle()
 }
 
 /** Three clacks of dice in 90 ms: a knock of noise with a hard ring. */
