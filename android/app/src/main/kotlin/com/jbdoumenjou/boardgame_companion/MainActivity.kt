@@ -65,7 +65,7 @@ class MainActivity : FlutterActivity() {
                     when (call.method) {
                         "listen" -> shake.listen(true)
                         "stop" -> shake.listen(false)
-                        "rattle" -> shake.rattle()
+                        "rattle" -> shake.rattle(sound = call.arguments == true)
                         else -> return@setMethodCallHandler result.notImplemented()
                     }
                     result.success(null)

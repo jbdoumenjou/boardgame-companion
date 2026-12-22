@@ -5,6 +5,7 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.media.AudioManager
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -93,9 +94,13 @@ class ShakeSensor(private val context: Context, private val felt: (Motion) -> Un
 
     override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) {}
 
-    /** Dice knocking in the cup, and a tick the shaking hand feels. */
-    fun rattle() {
-        rattle.play()
+    /**
+     * Dice knocking in the cup, unless the [sound] is off or the phone is
+     * on silent or vibrate, and a tick the shaking hand feels.
+     */
+    fun rattle(sound: Boolean) {
+        val ringer = context.getSystemService(AudioManager::class.java)?.ringerMode
+        if (sound && ringer == AudioManager.RINGER_MODE_NORMAL) rattle.play()
         vibrate(30)
     }
 

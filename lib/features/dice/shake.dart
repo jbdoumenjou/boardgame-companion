@@ -28,12 +28,13 @@ class Shake {
     return _call('stop');
   }
 
-  /// Dice knocking in the cup, and a tick the shaking hand feels.
-  static Future<void> rattle() => _call('rattle');
+  /// Dice knocking in the cup, unless [sound] is off or the phone is on
+  /// silent, and a tick the shaking hand feels.
+  static Future<void> rattle({required bool sound}) => _call('rattle', sound);
 
-  static Future<void> _call(String method) async {
+  static Future<void> _call(String method, [Object? argument]) async {
     try {
-      await channel.invokeMethod<void>(method);
+      await channel.invokeMethod<void>(method, argument);
     } on MissingPluginException {
       // No accelerometer channel on this platform: the button still rolls.
     } on PlatformException {

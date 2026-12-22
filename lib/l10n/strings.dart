@@ -71,6 +71,9 @@ abstract class Strings {
   String get helpRed;
   String get helpByValue;
   String get helpReset;
+  String get helpShake;
+  String get soundOn;
+  String get soundOff;
   String get rolling;
   String totalOf(int total);
   String get total;
@@ -235,8 +238,7 @@ class EnglishStrings extends Strings {
   @override
   String get chooseDice => 'Choose your dice, then tap Roll or shake the phone';
   @override
-  String get helpRoll =>
-      'Choose how many dice and their sides, then tap Roll or shake the phone.';
+  String get helpRoll => 'Choose how many dice and their sides, then tap Roll.';
   @override
   String get helpKeep =>
       'Tap a die to keep it: the next roll leaves it as it is.';
@@ -249,6 +251,14 @@ class EnglishStrings extends Strings {
   @override
   String get helpReset =>
       'Reset starts a new turn: the roll count goes back to zero.';
+  @override
+  String get helpShake =>
+      'Or shake the phone like a dice cup: the dice rattle, and land when '
+      'you stop.';
+  @override
+  String get soundOn => 'Turn the sound on';
+  @override
+  String get soundOff => 'Turn the sound off';
   @override
   String get rolling => 'Rolling';
   @override
@@ -480,7 +490,7 @@ class FrenchStrings extends Strings {
       'Choisissez vos dés, puis touchez Lancer ou secouez le téléphone';
   @override
   String get helpRoll =>
-      'Choisissez le nombre de dés et leurs faces, puis touchez Lancer ou secouez le téléphone.';
+      'Choisissez le nombre de dés et leurs faces, puis touchez Lancer.';
   @override
   String get helpKeep =>
       'Touchez un dé pour le garder\u00A0: le prochain lancer n’y touche pas.';
@@ -496,6 +506,14 @@ class FrenchStrings extends Strings {
   String get helpReset =>
       'Réinitialiser commence un nouveau tour\u00A0: le compteur de lancers '
       'revient à zéro.';
+  @override
+  String get helpShake =>
+      'Ou secouez le téléphone comme un gobelet\u00A0: les dés '
+      's’entrechoquent, et tombent quand vous arrêtez.';
+  @override
+  String get soundOn => 'Mettre le son';
+  @override
+  String get soundOff => 'Couper le son';
   @override
   String get rolling => 'Lancer en cours';
   @override

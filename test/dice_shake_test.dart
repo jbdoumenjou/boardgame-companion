@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:boardgame_companion/features/dice/dice_page.dart';
 import 'package:boardgame_companion/shared/arcane_tray.dart';
+import 'package:boardgame_companion/shared/store.dart';
 import 'package:boardgame_companion/features/dice/die_face.dart';
 import 'package:boardgame_companion/features/dice/shake.dart';
 import 'package:flutter/services.dart';
@@ -19,18 +20,24 @@ void main() {
   setUp(() {
     calls = [];
     messenger.setMockMethodCallHandler(Shake.channel, (call) async {
-      calls.add(call.method);
+      calls.add(
+        call.arguments == null
+            ? call.method
+            : '${call.method} ${call.arguments}',
+      );
       return null;
     });
   });
 
   tearDown(() => messenger.setMockMethodCallHandler(Shake.channel, null));
 
-  Future<void> open(WidgetTester tester) async {
+  Future<void> open(WidgetTester tester, {Store? store}) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.6;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(localized(DicePage(random: Random(42))));
+    await tester.pumpWidget(
+      localized(DicePage(random: Random(42)), store: store),
+    );
   }
 
   /// What MainActivity sends: "jolt" during a shake, "still" after it.
@@ -81,7 +88,7 @@ void main() {
     await open(tester);
     await feel(tester, 'jolt');
     expect(find.text('Roll 1'), findsOneWidget);
-    expect(calls, ['listen', 'rattle']);
+    expect(calls, ['listen', 'rattle true']);
 
     // However long the shake, the dice keep tumbling, hidden.
     for (var i = 0; i < 10; i++) {
@@ -89,7 +96,7 @@ void main() {
       await feel(tester, 'jolt');
     }
     expect(find.text('?'), findsOneWidget);
-    expect(calls.where((c) => c == 'rattle'), hasLength(11));
+    expect(calls.where((c) => c == 'rattle true'), hasLength(11));
     expect(rollButton(tester).onPressed, isNull, reason: 'one roll at a time');
 
     await feel(tester, 'still');
@@ -165,5 +172,90 @@ void main() {
     await shake(tester);
     expect(find.text('Roll 1'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the sound button silences the dice, and is remembered', (
+    tester,
+  ) async {
+    final store = MemoryStore();
+    await open(tester, store: store);
+    await tester.tap(find.byTooltip('Turn the sound off'));
+    await tester.pump();
+    expect(find.byIcon(Icons.volume_off), findsOneWidget);
+    expect(store.read(DicePage.soundKey), 'off');
+
+    await feel(tester, 'jolt');
+    expect(calls.last, 'rattle false', reason: 'the tick is still felt');
+
+    // Back later: still silent, until turned on again.
+    await tester.pumpWidget(const SizedBox());
+    await open(tester, store: store);
+    expect(find.byIcon(Icons.volume_off), findsOneWidget);
+    await tester.tap(find.byTooltip('Turn the sound on'));
+    await tester.pump();
+    expect(store.read(DicePage.soundKey), 'on');
+    await shake(tester);
+    expect(calls.where((c) => c.startsWith('rattle')).last, 'rattle true');
+  });
+
+  group('the hint to shake', () {
+    double angle(WidgetTester tester) => tester
+        .widget<Transform>(
+          find
+              .ancestor(
+                of: find.byIcon(Icons.vibration),
+                matching: find.byType(Transform),
+              )
+              .first,
+        )
+        .transform
+        .getRotation()
+        .entry(1, 0);
+
+    testWidgets('a phone wiggles on the empty tray, then rests', (
+      tester,
+    ) async {
+      await open(tester);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(angle(tester).abs(), greaterThan(0.05));
+      await tester.pumpAndSettle();
+      expect(angle(tester), closeTo(0, 1e-9));
+
+      // Gone once the dice are on the tray; back, wiggling, for a new turn.
+      await shake(tester);
+      expect(find.byIcon(Icons.vibration), findsNothing);
+      await tester.tap(find.byTooltip('Reset'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(angle(tester).abs(), greaterThan(0.05));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('the phone stays still when animations are off', (
+      tester,
+    ) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await open(tester);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(angle(tester), closeTo(0, 1e-9));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('the help explains shaking', (tester) async {
+      await open(tester);
+      await tester.tap(find.byTooltip('How it works'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Or shake the phone like a dice cup: the dice rattle, and land '
+          'when you stop.',
+        ),
+        findsOneWidget,
+      );
+    });
   });
 }

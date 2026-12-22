@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/strings.dart';
 import '../../shared/arcane_theme.dart';
 import '../../shared/arcane_tray.dart';
+import '../../shared/store.dart';
 import 'dice_cup.dart';
 import 'die_face.dart';
 import 'shake.dart';
@@ -19,6 +20,9 @@ class DicePage extends StatefulWidget {
 
   /// Defaults to a cryptographically secure generator; tests pass a seed.
   final Random? random;
+
+  /// Whether the dice rattle aloud in the cup: 'on' (default) or 'off'.
+  static const soundKey = 'dice_sound';
 
   @override
   State<DicePage> createState() => _DicePageState();
@@ -45,6 +49,20 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
     duration: const Duration(milliseconds: 700),
   )..addListener(() => setState(() {}));
 
+  /// The phone on the empty tray wiggles, to show it can be shaken.
+  late final AnimationController _wiggle = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1400),
+  )..addListener(() => setState(() {}));
+
+  late final Store _store = StoreScope.of(context);
+  late bool _sound = _store.read(DicePage.soundKey) != 'off';
+
+  void _toggleSound() {
+    setState(() => _sound = !_sound);
+    _store.tryWrite(DicePage.soundKey, _sound ? 'on' : 'off');
+  }
+
   bool _isCritical(int index) =>
       DieLook.of(_cup.values[index], _cup.sides) != DieLook.plain;
 
@@ -63,6 +81,7 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
   void initState() {
     super.initState();
     Shake.listen(onJolt: _jolt, onStill: _still);
+    _wiggle.forward();
   }
 
   /// The phone is a dice cup being shaken: the dice are cast as the shake
@@ -74,7 +93,7 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
 
   void _jolt() {
     if (!mounted || _cup.rollingCount == 0) return;
-    Shake.rattle();
+    Shake.rattle(sound: _sound);
     if (_inCup) return;
     _inCup = true;
     _cast();
@@ -98,6 +117,7 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
     Shake.stop();
     _shake.dispose();
     _impact.dispose();
+    _wiggle.dispose();
     super.dispose();
   }
 
@@ -120,7 +140,10 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
 
   void _setSides(int sides) => _clearTable(() => _cup.sides = sides);
 
-  void _reset() => _clearTable(_cup.reset);
+  void _reset() {
+    _clearTable(_cup.reset);
+    _wiggle.forward(from: 0);
+  }
 
   void _toggleHold(int index) => setState(() => _cup.toggleHold(index));
 
@@ -163,6 +186,13 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
       appBar: AppBar(
         title: Text(Strings.of(context).dice),
         actions: [
+          IconButton(
+            icon: Icon(_sound ? Icons.volume_up : Icons.volume_off),
+            tooltip: _sound
+                ? Strings.of(context).soundOff
+                : Strings.of(context).soundOn,
+            onPressed: _toggleSound,
+          ),
           IconButton(
             icon: const Icon(Icons.help_outline),
             tooltip: Strings.of(context).howItWorks,
@@ -293,6 +323,7 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
               line(DieFace(value: sides, sides: sides, size: 30), s.helpGold),
               line(DieFace(value: 1, sides: sides, size: 30), s.helpRed),
               line(const Icon(Icons.bar_chart), s.helpByValue),
+              line(const Icon(Icons.vibration), s.helpShake),
               line(const Icon(Icons.restart_alt), s.helpReset),
               const SizedBox(height: 8),
             ],
@@ -369,20 +400,36 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
         ),
         child: _cup.hasRolled
             ? _landed(context)
-            : Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(
-                    Strings.of(context).chooseDice,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Colors.white70,
-                      fontFamily: 'serif',
-                      fontSize: 18,
-                    ),
-                  ),
-                ),
-              ),
+            : Center(child: _invite(context)),
+      ),
+    );
+  }
+
+  /// Before the first roll: what to do, and a phone that wiggles to show
+  /// it can be shaken.
+  Widget _invite(BuildContext context) {
+    // With animations off, Flutter ends the wiggle at once.
+    final t = _wiggle.value;
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Transform.rotate(
+            angle: sin(t * pi * 8) * 0.3 * (1 - t),
+            child: const Icon(Icons.vibration, size: 56, color: arcaneGold),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            Strings.of(context).chooseDice,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Colors.white70,
+              fontFamily: 'serif',
+              fontSize: 18,
+            ),
+          ),
+        ],
       ),
     );
   }
