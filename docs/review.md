@@ -27,13 +27,25 @@ smallest useful fix.
 - P2: a concrete defect with narrower impact. Fix before merge or track it.
 - P3: optional improvement.
 
+## Human attention required
+
+Include this section in every review, even when there are no findings.
+List the decisions, risks and manual checks that need human judgment.
+For each check, say what to try and what to expect. Write `None` if
+nothing needs special attention.
+
 ## Review comment
+
+Post each review and status update as a new PR comment. Leave earlier
+comments intact. In follow-ups, reference the previous review and explain
+what changed, which findings are resolved and what remains open.
 
 ```text
 Reviewer — <agent>
 Reviewed <base>…<head>
 Findings: <priority, location, scenario, impact, fix> or none
 Validation: <commands run and results, skipped checks>
+Human attention required: <decisions and manual checks> or None
 Status: Changes required | Awaiting human decision | Ready to merge
 ```
 
