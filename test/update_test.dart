@@ -41,27 +41,41 @@ void main() {
   });
 
   group('check', () {
-    Future<String?> check(String? installed, String? latest) => Update(
+    Future<VersionStatus?> check(String? installed, String? latest) => Update(
       installed: () async => installed,
       latest: () async => latest,
     ).check();
 
     test('names a newer release', () async {
-      expect(await check('0.4.0', '0.5.0'), '0.5.0');
+      final status = (await check('0.4.0', '0.5.0'))!;
+      expect(status.installed, '0.4.0');
+      expect(status.newer, '0.5.0');
+      expect(status.checked, isTrue);
     });
 
-    test('says nothing about a malformed release', () async {
-      expect(await check('0.4.0', '1.bad.tag'), isNull);
+    test('is up to date when the release is the same, or older', () async {
+      for (final latest in ['0.4.0', '0.3.9']) {
+        final status = (await check('0.4.0', latest))!;
+        expect(status.newer, isNull);
+        expect(status.checked, isTrue);
+      }
     });
 
-    test('says nothing when up to date, or ahead', () async {
-      expect(await check('0.4.0', '0.4.0'), isNull);
-      expect(await check('0.5.0', '0.4.0'), isNull);
+    test('makes no claim without an answer it can compare', () async {
+      for (final (installed, latest) in [
+        ('0.4.0', null),
+        ('0.4.0', '1.bad.tag'),
+        ('debug', '0.5.0'),
+      ]) {
+        final status = (await check(installed, latest))!;
+        expect(status.installed, installed);
+        expect(status.newer, isNull);
+        expect(status.checked, isFalse, reason: '$installed, $latest');
+      }
     });
 
-    test('says nothing when either version is unknown', () async {
+    test('says nothing when the installed version is unknown', () async {
       expect(await check(null, '0.5.0'), isNull);
-      expect(await check('0.4.0', null), isNull);
     });
 
     test('says nothing when anything fails', () async {

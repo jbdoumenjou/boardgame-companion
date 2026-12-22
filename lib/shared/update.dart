@@ -28,13 +28,21 @@ class Update {
     'https://api.github.com/repos/jbdoumenjou/boardgame-companion/releases/latest',
   );
 
-  /// The newer version's number, like "0.5.0"; null when the app is up to
-  /// date, offline, or anything goes wrong.
-  Future<String?> check() async {
+  /// The installed version and what GitHub says about it; null when the
+  /// installed version is unknown (not on Android, or anything fails).
+  Future<VersionStatus?> check() async {
     try {
       final (installed, latest) = await (_installed(), _latest()).wait;
-      if (installed == null || latest == null) return null;
-      return newer(latest, installed) ? latest : null;
+      if (installed == null) return null;
+      // No answer, or one that cannot be compared: no claim either way.
+      if (latest == null || !isVersion(latest) || !isVersion(installed)) {
+        return VersionStatus(installed);
+      }
+      return VersionStatus(
+        installed,
+        newer: newer(latest, installed) ? latest : null,
+        checked: true,
+      );
     } catch (_) {
       return null;
     }
@@ -50,6 +58,19 @@ class Update {
       // No browser.
     }
   }
+}
+
+/// The app's version, and whether a newer one is out.
+class VersionStatus {
+  const VersionStatus(this.installed, {this.newer, this.checked = false});
+
+  final String installed;
+
+  /// A newer release's number, like "0.5.0", if one is out.
+  final String? newer;
+
+  /// GitHub answered: the app can say it is up to date.
+  final bool checked;
 }
 
 /// The installed app's version, like "0.4.0", or null off Android.

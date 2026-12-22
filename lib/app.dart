@@ -4,20 +4,21 @@ import 'features/home/home_page.dart';
 import 'l10n/language_setting.dart';
 import 'l10n/strings.dart';
 import 'shared/store.dart';
+import 'shared/update.dart';
 
 class BoardgameCompanionApp extends StatelessWidget {
   const BoardgameCompanionApp({
     super.key,
     required this.language,
     required this.store,
-    this.newVersion,
+    this.version,
   });
 
   final LanguageSetting language;
   final Store store;
 
-  /// A newer release's number once known, or null.
-  final Future<String?>? newVersion;
+  /// The app's version and whether a newer one is out, once known.
+  final Future<VersionStatus?>? version;
 
   @override
   Widget build(BuildContext context) {
@@ -47,7 +48,7 @@ class BoardgameCompanionApp extends StatelessWidget {
           brightness: Brightness.dark,
         ),
       ),
-      home: HomePage(language: language, newVersion: newVersion),
+      home: HomePage(language: language, version: version),
     );
   }
 }

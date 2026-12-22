@@ -87,13 +87,15 @@ No Play Store needed. Takes two minutes, on any phone with Android 7 or newer.
 If Play Protect offers to scan the app, let it scan. If it says the app may be
 harmful or blocks the install, **stop** and ask for help.
 
-**A new version is out?** The app says so on its home screen: tap
-**Update** to open the download page, then do the same steps. It replaces
-the old one and keeps everything; no need to uninstall. To know, the app
-asks GitHub for the latest version once when it starts. The request
-carries no game data, no names and not even the installed version; like
-any website, GitHub sees the phone's IP address. Without a connection the
-app simply says nothing.
+**A new version is out?** The bottom of the home screen says so: tap
+**New version … · Update** to open the download page, then do the same
+steps. It replaces the old one and keeps everything; no need to uninstall.
+
+Otherwise the bottom of the home screen shows the installed version, with
+"Up to date" once GitHub has answered. To know, the app asks GitHub for the
+latest version once when it starts. The request carries no game data, no
+names and not even the installed version; like any website, GitHub sees the
+phone's IP address. Without a connection, the app shows only its version.
 
 **It does not install?** Download the `.apk` again from the link above and
 retry. If it still fails, keep the app you already have and ask for help,

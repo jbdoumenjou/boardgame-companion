@@ -23,7 +23,7 @@ Future<void> main() async {
       language: LanguageSetting(store),
       store: store,
       // Asked once per start; quiet when offline.
-      newVersion: Update().check(),
+      version: Update().check(),
     ),
   );
 }

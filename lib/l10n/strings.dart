@@ -24,9 +24,9 @@ abstract class Strings {
   String get language;
   String get firstPlayer;
   String get dice;
-  String newVersion(String version);
-  String get update;
-  String get later;
+  String version(String version);
+  String upToDate(String version);
+  String updateTo(String version);
   String get sandTimer;
   String get musicOn;
   String get musicOff;
@@ -151,11 +151,11 @@ class EnglishStrings extends Strings {
   @override
   String get dice => 'Dice';
   @override
-  String newVersion(String version) => 'Version $version is out!';
+  String version(String version) => 'Version $version';
   @override
-  String get update => 'Update';
+  String upToDate(String version) => 'Version $version · Up to date';
   @override
-  String get later => 'Later';
+  String updateTo(String version) => 'New version $version · Update';
   @override
   String get sandTimer => 'Sand timer';
   @override
@@ -392,11 +392,12 @@ class FrenchStrings extends Strings {
   @override
   String get dice => 'Dés';
   @override
-  String newVersion(String version) => 'La version $version est sortie\u00A0!';
+  String version(String version) => 'Version $version';
   @override
-  String get update => 'Mettre à jour';
+  String upToDate(String version) => 'Version $version · À jour';
   @override
-  String get later => 'Plus tard';
+  String updateTo(String version) =>
+      'Nouvelle version $version · Mettre à jour';
   @override
   String get sandTimer => 'Sablier';
   @override

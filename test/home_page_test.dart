@@ -10,12 +10,12 @@ import 'package:boardgame_companion/shared/update.dart';
 import 'helpers.dart';
 
 /// The app over [store], as `main.dart` builds it.
-BoardgameCompanionApp app([Store? store, Future<String?>? newVersion]) {
+BoardgameCompanionApp app([Store? store, VersionStatus? version]) {
   final s = store ?? MemoryStore();
   return BoardgameCompanionApp(
     language: LanguageSetting(s),
     store: s,
-    newVersion: newVersion,
+    version: Future.value(version),
   );
 }
 
@@ -141,14 +141,40 @@ void main() {
     expect(find.text('Tap the hourglass to start or pause'), findsOneWidget);
   });
 
-  group('new version banner', () {
-    testWidgets('none when up to date', (tester) async {
-      await tester.pumpWidget(app(null, Future.value()));
+  group('version line', () {
+    const outdated = VersionStatus('0.4.0', newer: '0.5.0', checked: true);
+
+    /// A phone, upright: the tools and the line fit without scrolling.
+    void phone(WidgetTester tester) {
+      tester.view.physicalSize = const Size(1080, 2340);
+      tester.view.devicePixelRatio = 2.6;
+      addTearDown(tester.view.reset);
+    }
+
+    testWidgets('none off Android', (tester) async {
+      phone(tester);
+      await tester.pumpWidget(app());
       await tester.pump();
-      expect(find.byType(MaterialBanner), findsNothing);
+      expect(find.textContaining('Version'), findsNothing);
     });
 
-    testWidgets('says a new version is out and opens its page', (tester) async {
+    testWidgets('quiet when up to date, or when GitHub did not answer', (
+      tester,
+    ) async {
+      phone(tester);
+      await tester.pumpWidget(
+        app(null, const VersionStatus('0.4.0', checked: true)),
+      );
+      await tester.pump();
+      expect(find.text('Version 0.4.0 · Up to date'), findsOneWidget);
+      expect(find.byType(FilledButton), findsNothing);
+
+      await tester.pumpWidget(app(null, const VersionStatus('0.4.0')));
+      await tester.pump();
+      expect(find.text('Version 0.4.0'), findsOneWidget);
+    });
+
+    testWidgets('a button opens the page of a newer version', (tester) async {
       final opened = <Object?>[];
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -159,25 +185,27 @@ void main() {
       addTearDown(
         () => messenger.setMockMethodCallHandler(Update.channel, null),
       );
-      await tester.pumpWidget(app(null, Future.value('0.5.0')));
+      phone(tester);
+      await tester.pumpWidget(app(null, outdated));
       await tester.pump();
-      expect(find.text('Version 0.5.0 is out!'), findsOneWidget);
+      final button = find.widgetWithText(
+        FilledButton,
+        'New version 0.5.0 · Update',
+      );
+      expect(button, findsOneWidget);
+      expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
+      // At the bottom, below the tools.
+      expect(
+        tester.getTopLeft(button).dy,
+        greaterThan(tester.getBottomLeft(find.text('Sand timer')).dy),
+      );
 
-      await tester.tap(find.text('Update'));
+      await tester.tap(button);
       await tester.pump();
       expect(opened, [Update.page]);
     });
 
-    testWidgets('Later hides it, and the tools stay', (tester) async {
-      await tester.pumpWidget(app(null, Future.value('0.5.0')));
-      await tester.pump();
-      await tester.tap(find.text('Later'));
-      await tester.pump();
-      expect(find.byType(MaterialBanner), findsNothing);
-      expect(find.text('Dice'), findsOneWidget);
-    });
-
-    testWidgets('on its side with large text, the tools scroll in full', (
+    testWidgets('on its side with large text, all scrolls into view', (
       tester,
     ) async {
       tester.platformDispatcher.localesTestValue = const [Locale('fr')];
@@ -188,52 +216,30 @@ void main() {
       tester.view.devicePixelRatio = 2.6;
       tester.view.padding = const FakeViewPadding(top: 62, bottom: 62);
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(app(null, Future.value('0.5.0')));
+      await tester.pumpWidget(app(null, outdated));
       await tester.pump();
-
-      final label = find.text('Premier joueur');
-      await tester.ensureVisible(label);
-      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
       final screen = Offset.zero & tester.view.physicalSize / 2.6;
-      final box = tester.getRect(label);
-      expect(screen.contains(box.topLeft), isTrue, reason: '$box');
-      expect(screen.contains(box.bottomRight), isTrue, reason: '$box');
 
-      await tester.tap(label);
+      for (final text in [
+        'Premier joueur',
+        'Nouvelle version 0.5.0 · Mettre à jour',
+      ]) {
+        final found = find.text(text);
+        await tester.scrollUntilVisible(found, 100);
+        await tester.pumpAndSettle();
+        final box = tester.getRect(found);
+        expect(screen.contains(box.topLeft), isTrue, reason: '$text $box');
+        expect(screen.contains(box.bottomRight), isTrue, reason: '$text $box');
+      }
+
+      await tester.scrollUntilVisible(find.text('Premier joueur'), -100);
+      await tester.ensureVisible(find.text('Premier joueur'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Premier joueur'));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       expect(find.byType(FirstPlayerPage), findsOneWidget);
-      tester.state<NavigatorState>(find.byType(Navigator)).pop();
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
-      // Still there, above: Later was not tapped.
-      await tester.fling(
-        find.byType(CustomScrollView),
-        const Offset(0, 1000),
-        1000,
-      );
-      await tester.pumpAndSettle();
-      expect(find.byType(MaterialBanner), findsOneWidget);
-    });
-
-    testWidgets('Later holds across a language change and a tool', (
-      tester,
-    ) async {
-      await tester.pumpWidget(app(null, Future.value('0.5.0')));
-      await tester.pump();
-      await tester.tap(find.text('Later'));
-      await tester.pump();
-
-      await tester.tap(find.byTooltip('Language'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Français'));
-      await tester.pumpAndSettle();
-      expect(find.text('Dés'), findsOneWidget);
-      await tester.tap(find.text('Dés'));
-      await tester.pumpAndSettle();
-      tester.state<NavigatorState>(find.byType(Navigator)).pop();
-      await tester.pumpAndSettle();
-      expect(find.byType(MaterialBanner), findsNothing);
     });
 
     testWidgets('in French, with large text, on a small phone', (tester) async {
@@ -244,12 +250,24 @@ void main() {
       tester.view.physicalSize = const Size(832, 1476);
       tester.view.devicePixelRatio = 2.6;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(app(null, Future.value('0.5.0')));
+      await tester.pumpWidget(app(null, outdated));
       await tester.pump();
       expect(tester.takeException(), isNull);
-      expect(find.text('La version 0.5.0 est sortie\u00A0!'), findsOneWidget);
-      expect(find.text('Mettre à jour'), findsOneWidget);
-      expect(find.text('Plus tard'), findsOneWidget);
+      expect(
+        find.text('Nouvelle version 0.5.0 · Mettre à jour'),
+        findsOneWidget,
+      );
+
+      await tester.pumpWidget(
+        app(null, const VersionStatus('0.4.0', checked: true)),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Version 0.4.0 · À jour'), findsOneWidget);
+
+      await tester.pumpWidget(app(null, const VersionStatus('0.4.0')));
+      await tester.pump();
+      expect(find.text('Version 0.4.0'), findsOneWidget);
     });
   });
 }

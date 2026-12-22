@@ -42,27 +42,20 @@ final tools = <Tool>[
   ),
 ];
 
-class HomePage extends StatefulWidget {
-  const HomePage({super.key, required this.language, this.newVersion});
+class HomePage extends StatelessWidget {
+  const HomePage({super.key, required this.language, this.version});
 
   final LanguageSetting language;
 
-  /// A newer release's number once known, or null: shown in a banner.
-  final Future<String?>? newVersion;
+  /// The app's version and whether a newer one is out, once known: shown
+  /// at the bottom.
+  final Future<VersionStatus?>? version;
 
-  @override
-  State<HomePage> createState() => _HomePageState();
-}
-
-class _HomePageState extends State<HomePage> {
   /// Language names stay in their own language, so anyone finds theirs.
   static const _languages = {'en': 'English', 'fr': 'Français'};
 
   /// The largest text in the tool cards: a word must fit across one.
   static const _maxScale = 1.5;
-
-  /// Later was tapped: no banner until the app starts again.
-  bool _later = false;
 
   @override
   Widget build(BuildContext context) {
@@ -75,7 +68,7 @@ class _HomePageState extends State<HomePage> {
           PopupMenuButton<String>(
             icon: const Icon(Icons.translate),
             tooltip: strings.language,
-            onSelected: (code) => widget.language.choose(Locale(code)),
+            onSelected: (code) => language.choose(Locale(code)),
             itemBuilder: (_) => [
               for (final MapEntry(key: code, value: name) in _languages.entries)
                 CheckedPopupMenuItem(
@@ -87,51 +80,68 @@ class _HomePageState extends State<HomePage> {
           ),
         ],
       ),
-      // The banner scrolls with the tools: on a short screen, pinned, it
-      // would leave them no room.
       body: CustomScrollView(
         slivers: [
-          if (!_later)
-            SliverToBoxAdapter(
-              child: FutureBuilder(
-                future: widget.newVersion,
-                builder: (context, snapshot) => snapshot.data == null
-                    ? const SizedBox.shrink()
-                    : _banner(context, snapshot.data!),
-              ),
-            ),
           SliverPadding(
             padding: const EdgeInsets.all(16),
             sliver: _tools(context),
+          ),
+          // The version line sits at the bottom, below the tools.
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: FutureBuilder(
+                future: version,
+                builder: (context, snapshot) => snapshot.data == null
+                    ? const SizedBox.shrink()
+                    : _version(context, snapshot.data!),
+              ),
+            ),
           ),
         ],
       ),
     );
   }
 
-  /// A newer version is out: say so, with a way to get it.
-  Widget _banner(BuildContext context, String version) {
+  /// The version, quiet when up to date; a button when a newer one is out.
+  Widget _version(BuildContext context, VersionStatus status) {
     final strings = Strings.of(context);
-    const tall = Size(0, 48);
-    return MaterialBanner(
-      leading: const Icon(Icons.system_update, size: 32),
-      content: Text(
-        strings.newVersion(version),
-        style: Theme.of(context).textTheme.titleMedium,
-      ),
-      actions: [
-        TextButton(
-          style: TextButton.styleFrom(minimumSize: tall),
-          onPressed: () => setState(() => _later = true),
-          child: Text(strings.later),
-        ),
-        FilledButton.icon(
-          style: FilledButton.styleFrom(minimumSize: tall),
-          icon: const Icon(Icons.download),
-          label: Text(strings.update),
-          onPressed: Update.open,
-        ),
-      ],
+    final newer = status.newer;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      child: newer != null
+          ? SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 56),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
+                ),
+                icon: const Icon(Icons.download),
+                label: Text(
+                  strings.updateTo(newer),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                onPressed: Update.open,
+              ),
+            )
+          : Text(
+              status.checked
+                  ? strings.upToDate(status.installed)
+                  : strings.version(status.installed),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
     );
   }
 
