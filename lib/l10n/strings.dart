@@ -84,6 +84,7 @@ abstract class Strings {
   String get criticalSuccess;
   String get criticalFail;
   String die(int number, int value, {String? critical, bool kept = false});
+  String dieRolling(int number);
 
   // Scores
   String get scores;
@@ -284,6 +285,9 @@ class EnglishStrings extends Strings {
     if (critical != null) critical.toLowerCase(),
     if (kept) 'kept',
   ].join(', ');
+
+  @override
+  String dieRolling(int number) => 'Die $number: rolling';
 
   @override
   String get scores => 'Scores';
@@ -541,6 +545,9 @@ class FrenchStrings extends Strings {
     if (critical != null) critical.toLowerCase(),
     if (kept) 'gardé',
   ].join(', ');
+
+  @override
+  String dieRolling(int number) => 'Dé $number\u00A0: en cours de lancer';
 
   @override
   String get scores => 'Scores';

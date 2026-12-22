@@ -68,6 +68,7 @@ List<String> everyText(Strings s) => [
   s.criticalSuccess,
   s.criticalFail,
   s.die(1, 20, critical: s.criticalSuccess, kept: true),
+  s.dieRolling(1),
   s.scores,
   s.partyTitle,
   s.heroName,

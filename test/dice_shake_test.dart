@@ -176,8 +176,8 @@ void main() {
     await feel(tester, 'jolt');
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.bySemanticsLabel('$label, kept'), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp(r'^Die 2')), findsNothing);
-    expect(find.bySemanticsLabel('Rolling'), findsWidgets);
+    expect(find.bySemanticsLabel('Die 2: rolling'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'^Die 2: \d')), findsNothing);
 
     await feel(tester, 'still');
     await tester.pump(const Duration(seconds: 1));

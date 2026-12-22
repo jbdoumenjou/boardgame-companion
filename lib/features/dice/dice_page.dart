@@ -641,7 +641,7 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
     return Semantics(
       // A tumbling die keeps its value secret, as on screen.
       label: tumbling
-          ? strings.rolling
+          ? strings.dieRolling(index + 1)
           : strings.die(index + 1, value, critical: critical, kept: held),
       button: onTap != null,
       onTap: onTap,
