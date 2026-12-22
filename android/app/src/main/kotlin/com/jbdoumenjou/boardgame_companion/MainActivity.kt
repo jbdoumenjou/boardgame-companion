@@ -10,6 +10,8 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private val sound by lazy { TimerSound(this) }
+    private var shakeChannel: MethodChannel? = null
+    private val shake by lazy { ShakeSensor(this) { shakeChannel?.invokeMethod("shaken", null) } }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -51,17 +53,41 @@ class MainActivity : FlutterActivity() {
                     result.error(call.method, e.message, null)
                 }
             }
+
+        // Rolling the dice by shaking the phone, see lib/features/dice/shake.dart.
+        shakeChannel = MethodChannel(messenger, "boardgame_companion/shake").apply {
+            setMethodCallHandler { call, result ->
+                try {
+                    when (call.method) {
+                        "listen" -> shake.listen(true)
+                        "stop" -> shake.listen(false)
+                        "buzz" -> shake.buzz()
+                        else -> return@setMethodCallHandler result.notImplemented()
+                    }
+                    result.success(null)
+                } catch (e: RuntimeException) {
+                    result.error(call.method, e.message, null)
+                }
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        shake.shown(true)
     }
 
     // Hidden, the timer stops ticking: so does the music, until the next
-    // second shown asks for it again.
+    // second shown asks for it again. The accelerometer rests too.
     override fun onPause() {
         sound.stop()
+        shake.shown(false)
         super.onPause()
     }
 
     override fun onDestroy() {
         sound.stop()
+        shake.listen(false)
         super.onDestroy()
     }
 }

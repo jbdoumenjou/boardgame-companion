@@ -74,7 +74,10 @@ void main() {
   testWidgets('rolls two six-sided dice and shows their total', (tester) async {
     await openDice(tester);
     expect(find.text('2 dice'), findsOneWidget);
-    expect(find.text('Choose your dice, then tap Roll'), findsOneWidget);
+    expect(
+      find.text('Choose your dice, then tap Roll or shake the phone'),
+      findsOneWidget,
+    );
 
     await roll(tester);
     final labels = dieLabels(tester).toList();
@@ -130,7 +133,10 @@ void main() {
     await roll(tester);
     await tester.tap(find.text('d20'));
     await tester.pump();
-    expect(find.text('Choose your dice, then tap Roll'), findsOneWidget);
+    expect(
+      find.text('Choose your dice, then tap Roll or shake the phone'),
+      findsOneWidget,
+    );
 
     await roll(tester);
     for (final label in dieLabels(tester)) {
@@ -264,7 +270,10 @@ void main() {
 
     await tester.tap(find.byTooltip('Reset'));
     await tester.pump();
-    expect(find.text('Choose your dice, then tap Roll'), findsOneWidget);
+    expect(
+      find.text('Choose your dice, then tap Roll or shake the phone'),
+      findsOneWidget,
+    );
     expect(find.text('Roll'), findsOneWidget);
     expect(find.text('2 dice'), findsOneWidget);
     expect(reset().onPressed, isNull);
@@ -280,10 +289,16 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
     await tester.tap(find.byTooltip('Reset'));
     await tester.pump();
-    expect(find.text('Choose your dice, then tap Roll'), findsOneWidget);
+    expect(
+      find.text('Choose your dice, then tap Roll or shake the phone'),
+      findsOneWidget,
+    );
     // The stopped roll does not come back when its time is up.
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('Choose your dice, then tap Roll'), findsOneWidget);
+    expect(
+      find.text('Choose your dice, then tap Roll or shake the phone'),
+      findsOneWidget,
+    );
     expect(find.text('Roll'), findsOneWidget);
   });
 
@@ -344,7 +359,10 @@ void main() {
         // Past the end of the stopped roll: nothing comes back, nothing throws.
         await tester.pump(const Duration(seconds: 2));
         expect(tester.takeException(), isNull);
-        expect(find.text('Choose your dice, then tap Roll'), findsOneWidget);
+        expect(
+          find.text('Choose your dice, then tap Roll or shake the phone'),
+          findsOneWidget,
+        );
         expect(find.text('Roll'), findsOneWidget);
 
         await roll(tester);

@@ -8,6 +8,7 @@ import '../../shared/arcane_theme.dart';
 import '../../shared/arcane_tray.dart';
 import 'dice_cup.dart';
 import 'die_face.dart';
+import 'shake.dart';
 
 /// Rolls any number of identical dice on a felt tray. The display suits
 /// every kind of game: the total for board games, pips on a d6, a gold
@@ -59,7 +60,23 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
   bool get _rolling => _shake.isAnimating;
 
   @override
+  void initState() {
+    super.initState();
+    Shake.listen(_shaken);
+  }
+
+  /// A shake rolls like the button, with a buzz the shaking hand feels.
+  /// Not behind the help sheet, which hides the button too.
+  void _shaken() {
+    if (!mounted || _cup.rollingCount == 0) return;
+    if (ModalRoute.isCurrentOf(context) == false) return;
+    _roll();
+    Shake.buzz();
+  }
+
+  @override
   void dispose() {
+    Shake.stop();
     _shake.dispose();
     _impact.dispose();
     super.dispose();
