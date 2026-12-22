@@ -144,8 +144,10 @@ origin v0.2.0 && git tag -d v0.2.0`) and tag again.
 The same tag publishes the web version to GitHub Pages
 (`.github/workflows/pages.yml`, built by `make web`). Pull requests only
 build it. Once, an admin must pick **Settings → Pages → Source: GitHub
-Actions**; **Actions → Web app → Run workflow** then publishes any tag
-again by hand.
+Actions**, then in **Settings → Environments → github-pages**, add the tag
+rule `v*` next to `main` (GitHub allows only `main` there at first).
+**Actions → Web app → Run workflow** publishes `main` or a later tag again
+by hand.
 
 ## Share a build by hand
 
