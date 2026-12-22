@@ -47,8 +47,24 @@ class _TimerPageState extends State<TimerPage> with TickerProviderStateMixin {
   late final Store _store = StoreScope.of(context);
   late bool _music = _store.read(TimerPage.musicKey) != 'off';
 
+  // Hidden (another app, the home screen, the screen locked): the sand
+  // waits, as nobody would hear the ring. Back, a tap resumes it. Not on
+  // "inactive", which a passing system dialog also causes.
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(
+      onHide: () {
+        if (_timer.running) setState(_pause);
+      },
+    );
+  }
+
   @override
   void dispose() {
+    _lifecycle.dispose();
     if (_timer.running) _quiet();
     _ticker.dispose();
     _flash.dispose();
@@ -91,11 +107,15 @@ class _TimerPageState extends State<TimerPage> with TickerProviderStateMixin {
     _ringing.forward(from: 0);
   }
 
+  void _pause() {
+    _timer.pause();
+    _ticker.stop();
+    _quiet();
+  }
+
   void _toggle() {
     if (_timer.running) {
-      _timer.pause();
-      _ticker.stop();
-      _quiet();
+      _pause();
     } else {
       _timer.start();
       _flash.reset();

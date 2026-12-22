@@ -59,6 +59,8 @@ Helpers for our board game nights. Android only for now; iOS may come later.
   - A little chiptune, made by the app, speeds up as the sand runs out.
     The note button in the top bar turns it off.
   - The screen stays on while the sand runs.
+  - Switching to another app or locking the phone pauses the sand; tap
+    Resume when you are back.
 
 <p align="center">
   <img src="docs/images/timer.gif" alt="A golden hourglass with a snail phone on top, a snail with a cat's face and a receiver on its shell: 30 seconds are picked and started, tiny cats tumble through the neck and pile up below, the glass turns red and the snail fidgets in the last seconds, then it rings, shaking, and picks up the receiver: Time's up" width="300">

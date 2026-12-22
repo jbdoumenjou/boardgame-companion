@@ -228,6 +228,70 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('hiding the app pauses the sand; coming back waits for a tap', (
+    tester,
+  ) async {
+    Future<void> go(List<AppLifecycleState> states) async {
+      for (final state in states) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await tester.pump();
+    }
+
+    await open(tester);
+    await tester.tap(find.text('30 s'));
+    await tester.tap(find.text('Start'));
+    await wait(tester, 5);
+    expect(find.text('0:25'), findsOneWidget);
+
+    // A passing system dialog only makes the app inactive: the sand runs.
+    await go([AppLifecycleState.inactive]);
+    await go([AppLifecycleState.resumed]);
+    await wait(tester, 1);
+    expect(find.text('0:24'), findsOneWidget);
+    expect(find.text('Pause'), findsOneWidget);
+
+    calls.clear();
+    await go([
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ]);
+    expect(find.text('Resume'), findsOneWidget);
+    expect(calls, contains('musicStop'));
+    expect(awake(), ['keepAwake false']);
+
+    // Back later: the sand waits where it was.
+    await go([
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]);
+    await wait(tester, 3);
+    expect(find.text('0:24'), findsOneWidget);
+    expect(find.text('Resume'), findsOneWidget);
+
+    await tester.tap(find.text('Resume'));
+    await wait(tester, 2);
+    expect(find.text('0:22'), findsOneWidget);
+  });
+
+  testWidgets('hiding the app leaves a stopped timer as it is', (tester) async {
+    await open(tester);
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pump();
+    expect(find.text('Start'), findsOneWidget);
+    expect(calls, isEmpty);
+  });
+
   testWidgets('music speeds up as the sand runs, then the phone rings', (
     tester,
   ) async {
