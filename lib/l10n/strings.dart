@@ -27,6 +27,16 @@ abstract class Strings {
   String newVersion(String version);
   String get update;
   String get later;
+  String get sandTimer;
+  String get musicOn;
+  String get musicOff;
+  String get start;
+  String get pause;
+  String get resume;
+  String get again;
+  String get timesUp;
+  String get tapGlass;
+  String timeLeft(String clock);
 
   // First player
   String get back;
@@ -146,6 +156,26 @@ class EnglishStrings extends Strings {
   String get update => 'Update';
   @override
   String get later => 'Later';
+  @override
+  String get sandTimer => 'Sand timer';
+  @override
+  String get musicOn => 'Turn the music on';
+  @override
+  String get musicOff => 'Turn the music off';
+  @override
+  String get start => 'Start';
+  @override
+  String get pause => 'Pause';
+  @override
+  String get resume => 'Resume';
+  @override
+  String get again => 'Again';
+  @override
+  String get timesUp => "Time's up!";
+  @override
+  String get tapGlass => 'Tap the hourglass to start or pause';
+  @override
+  String timeLeft(String clock) => 'Sand timer, $clock left';
 
   @override
   String get back => 'Back';
@@ -367,6 +397,26 @@ class FrenchStrings extends Strings {
   String get update => 'Mettre à jour';
   @override
   String get later => 'Plus tard';
+  @override
+  String get sandTimer => 'Sablier';
+  @override
+  String get musicOn => 'Mettre la musique';
+  @override
+  String get musicOff => 'Couper la musique';
+  @override
+  String get start => 'Lancer';
+  @override
+  String get pause => 'Pause';
+  @override
+  String get resume => 'Reprendre';
+  @override
+  String get again => 'Encore';
+  @override
+  String get timesUp => 'Temps écoulé\u00A0!';
+  @override
+  String get tapGlass => 'Touchez le sablier pour lancer ou mettre en pause';
+  @override
+  String timeLeft(String clock) => 'Sablier, il reste $clock';
 
   @override
   String get back => 'Retour';

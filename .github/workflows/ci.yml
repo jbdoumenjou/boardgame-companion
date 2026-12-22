@@ -66,4 +66,5 @@ jobs:
           key: ci-${{ runner.os }}-flutter-${{ env.FLUTTER_VERSION }}-${{ hashFiles('pubspec.lock', 'android/**/*.kts', 'android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: ci-${{ runner.os }}-flutter-${{ env.FLUTTER_VERSION }}-
       - run: flutter pub get
+      - run: make android-test
       - run: make check-signing

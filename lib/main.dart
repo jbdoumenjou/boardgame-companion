@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
 import 'features/score/score_page.dart';
+import 'features/timer/timer_page.dart';
 import 'l10n/language_setting.dart';
 import 'shared/store.dart';
 import 'shared/update.dart';
@@ -12,7 +13,7 @@ Future<void> main() async {
   final store = await Store.open(() async {
     final prefs = await SharedPreferencesWithCache.create(
       cacheOptions: const SharedPreferencesWithCacheOptions(
-        allowList: {LanguageSetting.key, ...ScorePage.keys},
+        allowList: {LanguageSetting.key, ...ScorePage.keys, TimerPage.musicKey},
       ),
     );
     return _PrefsStore(prefs);
