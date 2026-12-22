@@ -201,12 +201,12 @@ void main() {
   group('the hint to shake', () {
     double angle(WidgetTester tester) => tester
         .widget<Transform>(
-          find
-              .ancestor(
-                of: find.byIcon(Icons.vibration),
-                matching: find.byType(Transform),
-              )
-              .first,
+          find.byWidgetPredicate(
+            (w) =>
+                w is Transform &&
+                w.child is Icon &&
+                (w.child! as Icon).icon == Icons.vibration,
+          ),
         )
         .transform
         .getRotation()
@@ -222,13 +222,39 @@ void main() {
       expect(angle(tester), closeTo(0, 1e-9));
 
       // Gone once the dice are on the tray; back, wiggling, for a new turn.
+      final invite = find.textContaining('Choose your dice');
       await shake(tester);
-      expect(find.byIcon(Icons.vibration), findsNothing);
+      await tester.pumpAndSettle();
+      expect(invite, findsNothing);
       await tester.tap(find.byTooltip('Reset'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
+      expect(invite, findsOneWidget);
       expect(angle(tester).abs(), greaterThan(0.05));
       await tester.pumpAndSettle();
+    });
+
+    testWidgets('landed dice invite a shake to roll again', (tester) async {
+      await open(tester);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.casino));
+      await tester.pump();
+      // Not while the dice tumble.
+      expect(find.text('Shake the phone to roll again'), findsNothing);
+      await tester.pump(const Duration(milliseconds: 900));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('Shake the phone to roll again'), findsOneWidget);
+      expect(angle(tester).abs(), greaterThan(0.05), reason: 'it wiggles');
+      await tester.pumpAndSettle();
+      expect(angle(tester), closeTo(0, 1e-9));
+
+      // With every die kept, there is nothing to shake for.
+      for (final die in [0, 1]) {
+        await tester.tap(find.byType(DieFace).at(die));
+        await tester.pump();
+      }
+      expect(find.text('Shake the phone to roll again'), findsNothing);
     });
 
     testWidgets('the phone stays still when animations are off', (

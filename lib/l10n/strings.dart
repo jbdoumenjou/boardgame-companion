@@ -79,6 +79,7 @@ abstract class Strings {
   String get total;
   String get byValue;
   String get tapToKeep;
+  String get shakeAgain;
   String rollNumber(int n);
   String get criticalSuccess;
   String get criticalFail;
@@ -269,6 +270,8 @@ class EnglishStrings extends Strings {
   String get byValue => 'BY VALUE';
   @override
   String get tapToKeep => 'Tap a die to keep it for the next roll';
+  @override
+  String get shakeAgain => 'Shake the phone to roll again';
   @override
   String rollNumber(int n) => 'Roll $n';
   @override
@@ -524,6 +527,8 @@ class FrenchStrings extends Strings {
   String get byValue => 'PAR VALEUR';
   @override
   String get tapToKeep => 'Touchez un dé pour le garder au prochain lancer';
+  @override
+  String get shakeAgain => 'Secouez le téléphone pour relancer';
   @override
   String rollNumber(int n) => 'Lancer $n';
   @override

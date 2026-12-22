@@ -63,6 +63,7 @@ List<String> everyText(Strings s) => [
   s.total,
   s.byValue,
   s.tapToKeep,
+  s.shakeAgain,
   s.rollNumber(2),
   s.criticalSuccess,
   s.criticalFail,

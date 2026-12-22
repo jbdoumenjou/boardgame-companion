@@ -35,6 +35,7 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
         ..addListener(() => setState(() {}))
         ..addStatusListener((status) {
           if (status != AnimationStatus.completed) return;
+          _wiggle.forward(from: 0);
           if (_rolled.any(_isCritical)) {
             HapticFeedback.heavyImpact();
             _impact.forward(from: 0);
@@ -410,17 +411,12 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
   /// Before the first roll: what to do, and a phone that wiggles to show
   /// it can be shaken.
   Widget _invite(BuildContext context) {
-    // With animations off, Flutter ends the wiggle at once.
-    final t = _wiggle.value;
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Transform.rotate(
-            angle: sin(t * pi * 8) * 0.3 * (1 - t),
-            child: const Icon(Icons.vibration, size: 56, color: arcaneGold),
-          ),
+          _wiggling(const Icon(Icons.vibration, size: 56, color: arcaneGold)),
           const SizedBox(height: 12),
           Text(
             Strings.of(context).chooseDice,
@@ -433,6 +429,16 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
           ),
         ],
       ),
+    );
+  }
+
+  /// [phone], wiggling for a moment when the tray is ready for a shake.
+  Widget _wiggling(Widget phone) {
+    // With animations off, Flutter ends the wiggle at once.
+    final t = _wiggle.value;
+    return Transform.rotate(
+      angle: sin(t * pi * 8) * 0.3 * (1 - t),
+      child: phone,
     );
   }
 
@@ -513,6 +519,24 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
             Text(
               s.tapToKeep,
               style: textTheme.bodySmall?.copyWith(color: Colors.white70),
+            ),
+          ],
+          if (!_rolling && _cup.rollingCount > 0) ...[
+            const SizedBox(height: 12),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _wiggling(
+                  const Icon(Icons.vibration, size: 20, color: arcaneGold),
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    s.shakeAgain,
+                    style: textTheme.bodySmall?.copyWith(color: Colors.white70),
+                  ),
+                ),
+              ],
             ),
           ],
         ],
