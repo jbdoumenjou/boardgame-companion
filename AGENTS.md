@@ -10,7 +10,8 @@ and Dart standard library; a new package needs a reason a reviewer would accept.
 
 ## Language
 
-Code, identifiers, comments, commit messages and docs are in English.
+Code, identifiers, comments, commit messages and docs are in English. One
+exception: `web/guide/`, the install guide for the family, is in French.
 
 ## Code
 
