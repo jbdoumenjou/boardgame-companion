@@ -4,6 +4,7 @@ import 'package:boardgame_companion/features/dice/dice_page.dart';
 import 'package:boardgame_companion/shared/arcane_tray.dart';
 import 'package:boardgame_companion/shared/store.dart';
 import 'package:boardgame_companion/features/dice/die_face.dart';
+import 'package:boardgame_companion/features/dice/motion_sensor.dart';
 import 'package:boardgame_companion/features/dice/shake.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,10 +15,69 @@ import 'helpers.dart';
 TestDefaultBinaryMessenger get messenger =>
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
+/// A browser's motion sensor, read by hand.
+class FakeSensor implements MotionSensor {
+  FakeSensor({this.asks = false, List<Object> answers = const []})
+    : _answers = [...answers];
+
+  @override
+  bool asks;
+
+  /// What each [allow] gives in turn: allowed or not, or an error when
+  /// the browser refuses to ask, as Safari does before a tap.
+  final List<Object> _answers;
+
+  final log = <String>[];
+  void Function(double x, double y, double z, int ms)? _reading;
+  void Function()? _hidden;
+  int _now = 0;
+
+  /// One reading, [ms] after the last: a jolt or the phone held still.
+  void read({bool jolt = false, int ms = 20}) =>
+      _reading?.call(jolt ? 18 : 0, 0, 9.81, _now += ms);
+
+  void hide() => _hidden?.call();
+
+  @override
+  Future<bool> allow() async {
+    log.add('allow');
+    final answer = _answers.removeAt(0);
+    if (answer is! bool) throw answer;
+    if (answer) asks = false;
+    return answer;
+  }
+
+  @override
+  void start({
+    required void Function(double x, double y, double z, int ms) reading,
+    required void Function() hidden,
+  }) {
+    log.add('start');
+    _reading = reading;
+    _hidden = hidden;
+  }
+
+  @override
+  void stop() {
+    log.add('stop');
+    _reading = null;
+  }
+
+  @override
+  void tick() => log.add('tick');
+
+  @override
+  void rattle() => log.add('rattle');
+}
+
 void main() {
   late List<String> calls;
+  // Android's way, by its channel, even when the tests run in a browser.
+  final browser = Shake.web;
+  tearDown(() => Shake.web = browser);
 
   setUp(() {
+    Shake.web = null;
     calls = [];
     messenger.setMockMethodCallHandler(Shake.channel, (call) async {
       calls.add(
@@ -352,5 +412,154 @@ void main() {
     // The sheet closed, shaking rolls again.
     await shake(tester);
     expect(find.text('Roll 2'), findsOneWidget);
+  });
+
+  group('on the web', () {
+    /// A shake as the browser feels it: jolts 200 ms apart, then still.
+    Future<void> webShake(WidgetTester tester, FakeSensor sensor) async {
+      for (var i = 0; i < 3; i++) {
+        sensor
+          ..read(jolt: true, ms: 180)
+          ..read();
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      sensor.read(ms: 500);
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    testWidgets('a computer gives no reading: nothing talks of shaking', (
+      tester,
+    ) async {
+      final sensor = FakeSensor();
+      Shake.web = sensor;
+      await open(tester);
+      expect(sensor.log, ['start']);
+      expect(calls, isEmpty, reason: "no Android channel on the web");
+      expect(find.byIcon(Icons.vibration), findsNothing);
+      expect(find.text('Choose your dice, then tap Roll'), findsOneWidget);
+      expect(find.byTooltip('Turn the sound off'), findsNothing);
+    });
+
+    testWidgets('a phone shakes the dice, with a tick and a rattle', (
+      tester,
+    ) async {
+      final sensor = FakeSensor();
+      Shake.web = sensor;
+      await open(tester);
+      sensor.read();
+      await tester.pump();
+      expect(
+        find.text('Choose your dice, then tap Roll or shake the phone'),
+        findsOneWidget,
+      );
+      expect(find.byTooltip('Turn the sound off'), findsOneWidget);
+
+      await webShake(tester, sensor);
+      expect(find.text('Roll 1'), findsOneWidget);
+      expect(sensor.log.skip(1).take(2), ['tick', 'rattle']);
+
+      // Sound off: the tick only.
+      await tester.tap(find.byTooltip('Turn the sound off'));
+      await tester.pump();
+      sensor.log.clear();
+      await webShake(tester, sensor);
+      expect(find.text('Roll 2'), findsOneWidget);
+      expect(sensor.log, everyElement('tick'));
+
+      await tester.pumpWidget(const SizedBox());
+      expect(sensor.log.last, 'stop');
+    });
+
+    testWidgets('hidden mid-shake, the dice land', (tester) async {
+      final sensor = FakeSensor();
+      Shake.web = sensor;
+      await open(tester);
+      sensor
+        ..read(jolt: true)
+        ..read()
+        ..read(jolt: true, ms: 180);
+      await tester.pump(const Duration(seconds: 1));
+      expect(rollButton(tester).enabled, isFalse, reason: 'in the cup');
+
+      sensor.hide();
+      await tester.pump(const Duration(seconds: 1));
+      expect(rollButton(tester).enabled, isTrue);
+      expect(find.text('Roll 1'), findsOneWidget);
+
+      // Back, a new shake starts afresh: one jolt is not a shake.
+      sensor.read(jolt: true, ms: 5000);
+      await tester.pump(const Duration(seconds: 1));
+      expect(rollButton(tester).enabled, isTrue);
+      expect(find.text('Roll 1'), findsOneWidget);
+    });
+
+    testWidgets('Chrome allows at once: no button to tap', (tester) async {
+      final sensor = FakeSensor(asks: true, answers: [true]);
+      Shake.web = sensor;
+      await open(tester);
+      expect(sensor.log, ['allow', 'start']);
+      sensor.read();
+      await tester.pump();
+      expect(find.text('Roll by shaking the phone'), findsNothing);
+      expect(
+        find.text('Choose your dice, then tap Roll or shake the phone'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('an iPhone asks first, from a tap', (tester) async {
+      final sensor = FakeSensor(
+        asks: true,
+        answers: [StateError('not from a tap'), true],
+      );
+      Shake.web = sensor;
+      await open(tester);
+      expect(sensor.log, ['allow'], reason: 'tried, refused before a tap');
+      expect(find.byIcon(Icons.vibration), findsOneWidget);
+
+      await tester.tap(find.text('Roll by shaking the phone'));
+      await tester.pump();
+      expect(sensor.log, ['allow', 'allow', 'start']);
+      sensor.read();
+      await tester.pump();
+      expect(find.text('Roll by shaking the phone'), findsNothing);
+      expect(
+        find.text('Choose your dice, then tap Roll or shake the phone'),
+        findsOneWidget,
+      );
+      await webShake(tester, sensor);
+      expect(find.text('Roll 1'), findsOneWidget);
+    });
+
+    testWidgets('after a roll, the iPhone can still be asked', (tester) async {
+      Shake.web = FakeSensor(asks: true, answers: [false]);
+      await open(tester);
+      await tester.tap(find.byIcon(Icons.casino));
+      await tester.pump();
+      expect(find.text('Roll by shaking the phone'), findsNothing);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Roll by shaking the phone'), findsOneWidget);
+    });
+
+    for (final (why, sensor) in [
+      ('refused', () => FakeSensor(asks: true, answers: [false, false])),
+      (
+        'cannot ask',
+        () =>
+            FakeSensor(asks: true, answers: [StateError('a'), StateError('b')]),
+      ),
+    ]) {
+      testWidgets('an iPhone that $why rolls by button only', (tester) async {
+        final refusing = sensor();
+        Shake.web = refusing;
+        await open(tester);
+        await tester.tap(find.text('Roll by shaking the phone'));
+        await tester.pump();
+        expect(refusing.log, ['allow', 'allow']);
+        expect(find.text('Roll by shaking the phone'), findsNothing);
+        expect(find.byIcon(Icons.vibration), findsNothing);
+        expect(find.text('Choose your dice, then tap Roll'), findsOneWidget);
+      });
+    }
   });
 }

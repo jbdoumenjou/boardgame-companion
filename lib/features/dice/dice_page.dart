@@ -56,9 +56,19 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
     duration: const Duration(milliseconds: 1400),
   )..addListener(() => setState(() {}));
 
-  /// Whether this phone can be shaken: not on the web, for one. Without
-  /// it, nothing talks of shaking.
-  bool _canShake = false;
+  /// Whether this phone can be shaken: not on a computer, for one.
+  /// Without it, nothing talks of shaking; on an iPhone, a button asks.
+  CanShake _canShake = CanShake.no;
+
+  bool get _shakes => _canShake == CanShake.yes;
+
+  void _shaking(CanShake can) {
+    if (mounted) setState(() => _canShake = can);
+  }
+
+  /// The iPhone's browser asks before giving the motion: from this tap.
+  void _allowShake() =>
+      Shake.allow(onJolt: _jolt, onStill: _still).then(_shaking);
 
   late final Store _store = StoreScope.of(context);
   late bool _sound = _store.read(DicePage.soundKey) != 'off';
@@ -85,9 +95,7 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    Shake.listen(onJolt: _jolt, onStill: _still).then((can) {
-      if (can && mounted) setState(() => _canShake = true);
-    });
+    Shake.listen(onJolt: _jolt, onStill: _still).then(_shaking);
     _wiggle.forward();
   }
 
@@ -200,7 +208,7 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
       appBar: AppBar(
         title: Text(Strings.of(context).dice),
         actions: [
-          if (_canShake)
+          if (_shakes)
             IconButton(
               icon: Icon(_sound ? Icons.volume_up : Icons.volume_off),
               tooltip: _sound
@@ -338,7 +346,7 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
               line(DieFace(value: sides, sides: sides, size: 30), s.helpGold),
               line(DieFace(value: 1, sides: sides, size: 30), s.helpRed),
               line(const Icon(Icons.bar_chart), s.helpByValue),
-              if (_canShake) line(const Icon(Icons.vibration), s.helpShake),
+              if (_shakes) line(const Icon(Icons.vibration), s.helpShake),
               line(const Icon(Icons.restart_alt), s.helpReset),
               const SizedBox(height: 8),
             ],
@@ -428,12 +436,12 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (_canShake) ...[
+          if (_shakes) ...[
             _wiggling(const Icon(Icons.vibration, size: 56, color: arcaneGold)),
             const SizedBox(height: 12),
           ],
           Text(
-            _canShake
+            _shakes
                 ? Strings.of(context).chooseDiceOrShake
                 : Strings.of(context).chooseDice,
             textAlign: TextAlign.center,
@@ -443,10 +451,21 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
               fontSize: 18,
             ),
           ),
+          if (_canShake == CanShake.ask) ...[
+            const SizedBox(height: 16),
+            _allowButton(context),
+          ],
         ],
       ),
     );
   }
+
+  /// On an iPhone's browser: the tap that lets the phone be shaken.
+  Widget _allowButton(BuildContext context) => OutlinedButton.icon(
+    onPressed: _allowShake,
+    icon: const Icon(Icons.vibration),
+    label: Text(Strings.of(context).allowShake),
+  );
 
   /// [phone], wiggling for a moment when the tray is ready for a shake.
   Widget _wiggling(Widget phone) {
@@ -537,7 +556,11 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
               style: textTheme.bodySmall?.copyWith(color: Colors.white70),
             ),
           ],
-          if (_canShake && !_rolling && _cup.rollingCount > 0) ...[
+          if (_canShake == CanShake.ask && !_rolling) ...[
+            const SizedBox(height: 12),
+            _allowButton(context),
+          ],
+          if (_shakes && !_rolling && _cup.rollingCount > 0) ...[
             const SizedBox(height: 12),
             Row(
               mainAxisSize: MainAxisSize.min,

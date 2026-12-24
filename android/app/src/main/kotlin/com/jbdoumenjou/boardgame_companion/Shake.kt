@@ -18,7 +18,8 @@ enum class Motion { NONE, JOLT, STILL }
  * [window] ms apart, start a shake: a phone picked up, put down or passed
  * around gives one jolt, or two too far apart. While shaking, every jolt
  * is a [Motion.JOLT]; [still] ms without one, the shake is over and the
- * dice land: [Motion.STILL].
+ * dice land: [Motion.STILL]. The web has the same in Dart
+ * (lib/features/dice/shake_detector.dart): keep them in step.
  */
 class ShakeDetector(
     private val threshold: Double = 1.7,

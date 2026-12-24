@@ -50,6 +50,7 @@ List<String> everyText(Strings s) => [
   s.moreDice,
   s.chooseDice,
   s.chooseDiceOrShake,
+  s.allowShake,
   s.helpRoll,
   s.helpKeep,
   s.helpGold,
