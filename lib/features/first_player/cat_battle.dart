@@ -11,6 +11,7 @@ class Attack {
     required this.target,
     required this.power,
     required this.knockOut,
+    this.duel = false,
   });
 
   final int attacker;
@@ -19,13 +20,18 @@ class Attack {
 
   /// False when the target dodges.
   final bool knockOut;
+
+  /// Between the last two cats standing: both cast at once, so that
+  /// nobody can tell the attacker, the likely winner, before the outcome.
+  final bool duel;
 }
 
 /// A scripted fight between cats, identified by finger id.
 ///
 /// The [winner] is picked beforehand, so the battle never changes anyone's
-/// odds: it attacks at random, but only the winner dodges, at most
-/// [maxDodges] times, and every other cat is knocked out once.
+/// odds. It keeps the secret until the end: any standing cat may attack,
+/// and any may dodge, at most [maxDodges] times in all; only the winner is
+/// never knocked out.
 class CatBattle {
   CatBattle({
     required List<int> cats,
@@ -39,30 +45,34 @@ class CatBattle {
     final standing = [...cats];
     var dodges = 0;
     while (standing.length > 1) {
-      final targets = dodges < maxDodges
+      // A miss now and then, on any standing cat: a miss on the winner
+      // alone would give it away.
+      final miss = dodges < maxDodges && random.nextInt(standing.length) == 0;
+      final targets = miss
           ? standing
           : [
               for (final c in standing)
                 if (c != winner) c,
             ];
       final target = targets[random.nextInt(targets.length)];
+      final duel = standing.length == 2;
       final attackers = [
         for (final c in standing)
           if (c != target) c,
       ];
-      final knockOut = target != winner;
-      if (knockOut) {
+      if (miss) {
+        dodges++;
+      } else {
         standing.remove(target);
         _knockOutSteps[target] = attacks.length;
-      } else {
-        dodges++;
       }
       attacks.add(
         Attack(
           attacker: attackers[random.nextInt(attackers.length)],
           target: target,
           power: CatPower.values[random.nextInt(CatPower.values.length)],
-          knockOut: knockOut,
+          knockOut: !miss,
+          duel: duel,
         ),
       );
     }

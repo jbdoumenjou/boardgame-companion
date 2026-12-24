@@ -44,6 +44,149 @@ void main() {
     }
   });
 
+  testWidgets('in a duel, nothing shows who attacks before the outcome', (
+    tester,
+  ) async {
+    final fingers = [
+      for (final (i, position) in const [
+        Offset(200, 700),
+        Offset(200, 100),
+      ].indexed)
+        Finger(
+          id: i,
+          position: position,
+          color: fingerPalette[i],
+          effect: FingerEffect.pulse,
+          hero: CatHero.values[i],
+        ),
+    ];
+    final battle = CatBattle(cats: [0, 1], winner: 0, random: Random(0));
+    const step = CatBattle.stepDuration;
+
+    /// The first step at [t] of it, with cat [attacker] attacking.
+    Future<List<int>> frame(
+      int attacker, {
+      required bool knockOut,
+      required double t,
+      bool duel = true,
+      CatPower power = CatPower.sword,
+    }) async {
+      battle.attacks[0] = Attack(
+        attacker: attacker,
+        target: 1 - attacker,
+        power: power,
+        knockOut: knockOut,
+        duel: duel,
+      );
+      final recorder = PictureRecorder();
+      CatPainter(
+        fingers: fingers,
+        battle: battle,
+        time: 1.5,
+        countdownProgress: null,
+        battleTime: step * t,
+        strings: const EnglishStrings(),
+      ).paint(Canvas(recorder), const Size(400, 800));
+      final bytes = await tester.runAsync(() async {
+        final image = await recorder.endRecording().toImage(400, 800);
+        return image.toByteData();
+      });
+      return bytes!.buffer.asUint8List();
+    }
+
+    // Until the impact for a knock-out, and until the target starts to
+    // jump aside for a miss.
+    for (final (knockOut, times) in const [
+      (true, [0.1, 0.3, 0.55]),
+      (false, [0.1, 0.3, 0.44]),
+    ]) {
+      for (final t in times) {
+        expect(
+          await frame(0, knockOut: knockOut, t: t),
+          await frame(1, knockOut: knockOut, t: t),
+          reason: 'knockOut: $knockOut, t: $t',
+        );
+      }
+    }
+    // Spells cross on their way, whoever casts.
+    for (final t in const [0.3, 0.5]) {
+      expect(
+        await frame(0, knockOut: true, t: t, power: CatPower.fireball),
+        await frame(1, knockOut: true, t: t, power: CatPower.fireball),
+        reason: 'fireball, t: $t',
+      );
+    }
+    // Outside a duel, the attacker shows: the check above can tell.
+    expect(
+      await frame(0, knockOut: true, t: 0.3, duel: false),
+      isNot(await frame(1, knockOut: true, t: 0.3, duel: false)),
+    );
+  });
+
+  test('in a sword duel, the cats move smoothly through the outcome', () {
+    final fingers = [
+      for (final (i, position) in const [
+        Offset(200, 700),
+        Offset(200, 100),
+      ].indexed)
+        Finger(
+          id: i,
+          position: position,
+          color: fingerPalette[i],
+          effect: FingerEffect.pulse,
+          hero: CatHero.values[i],
+        ),
+    ];
+    const size = Size(400, 800);
+    const step = CatBattle.stepDuration;
+    const hit = CatBattle.impactAt;
+    const jump = hit - 0.15;
+    Map<int, Offset> at(CatBattle battle, double t) => CatPainter(
+      fingers: fingers,
+      battle: battle,
+      time: 1.5,
+      countdownProgress: null,
+      battleTime: step * t,
+      strings: const EnglishStrings(),
+    ).positions(size);
+
+    for (final knockOut in [true, false]) {
+      // A two-cat battle that opens with this outcome, fought with swords.
+      var seed = 0;
+      var battle = CatBattle(cats: [0, 1], winner: 0, random: Random(seed));
+      while (battle.attacks.first.knockOut != knockOut) {
+        battle = CatBattle(cats: [0, 1], winner: 0, random: Random(++seed));
+      }
+      final first = battle.attacks.first;
+      battle.attacks[0] = Attack(
+        attacker: first.attacker,
+        target: first.target,
+        power: CatPower.sword,
+        knockOut: knockOut,
+        duel: true,
+      );
+      final start = at(battle, 0);
+      for (final t in [jump, hit]) {
+        final before = at(battle, t - 0.001);
+        final after = at(battle, t + 0.001);
+        for (final cat in [0, 1]) {
+          expect(
+            (after[cat]! - before[cat]!).distance,
+            lessThan(2),
+            reason: 'knockOut: $knockOut, cat $cat at $t',
+          );
+        }
+      }
+      // The blow lands where the swords meet, far from where cats stood.
+      final blow = at(battle, hit + 0.001);
+      expect(
+        (blow[first.target]! - start[first.target]!).distance,
+        greaterThan(50),
+      );
+      expect((blow[0]! - blow[1]!).distance, lessThan(80));
+    }
+  });
+
   group('placeCats', () {
     const screen = Size(400, 800);
     const middle = Offset(200, 400);

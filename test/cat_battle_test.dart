@@ -15,7 +15,8 @@ void main() {
       for (final a in battle.attacks) {
         expect(standing, containsAll([a.attacker, a.target]));
         expect(a.attacker, isNot(a.target));
-        expect(a.knockOut, a.target != winner);
+        expect(a.duel, standing.length == 2, reason: 'the last two only');
+        if (a.target == winner) expect(a.knockOut, isFalse);
         if (a.knockOut) standing.remove(a.target);
       }
       expect(standing, {winner});
@@ -23,7 +24,7 @@ void main() {
     }
   });
 
-  test('the winner dodges at most maxDodges times', () {
+  test('no more than maxDodges misses', () {
     for (var seed = 0; seed < 100; seed++) {
       final battle = CatBattle(
         cats: [1, 2],
@@ -34,6 +35,39 @@ void main() {
       expect(battle.attacks.where((a) => !a.knockOut).length, lessThan(2));
       expect(battle.attacks.last.knockOut, isTrue);
     }
+  });
+
+  test('nothing gives the winner away before the end', () {
+    // Over many battles of four cats, the cats in a fight are the winner
+    // no more often than a cat watching it.
+    const battles = 4000;
+    var attackers = 0, watchers = 0, misses = 0, dodgers = 0, missers = 0;
+    for (var seed = 0; seed < battles; seed++) {
+      final random = Random(seed);
+      final winner = random.nextInt(4);
+      final battle = CatBattle(
+        cats: [0, 1, 2, 3],
+        winner: winner,
+        random: random,
+      );
+      final first = battle.attacks.first;
+      final watcher = [
+        0,
+        1,
+        2,
+        3,
+      ].firstWhere((c) => c != first.attacker && c != first.target);
+      if (first.attacker == winner) attackers++;
+      if (watcher == winner) watchers++;
+      for (final a in battle.attacks.where((a) => !a.knockOut)) {
+        misses++;
+        if (a.target == winner) dodgers++;
+        if (a.attacker == winner) missers++;
+      }
+    }
+    expect(attackers / battles, closeTo(watchers / battles, 0.03));
+    expect(misses, greaterThan(battles ~/ 2), reason: 'misses still happen');
+    expect(dodgers / misses, closeTo(missers / misses, 0.04));
   });
 
   test('uses every power', () {
