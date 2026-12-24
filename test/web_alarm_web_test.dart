@@ -170,8 +170,15 @@ void main() {
   test('without ring.wav, rings silently', () async {
     answers = [Future.value(missing())];
     final alarm = webAlarm()!;
-    await alarm.ring();
+    alarm.keepAwake(true);
     await settle();
+    await alarm.ring();
+    expect(played, 0);
+  });
+
+  test('never started, it neither loads nor rings', () async {
+    await webAlarm()!.ring();
+    expect(fetched, isEmpty);
     expect(played, 0);
   });
 
@@ -181,7 +188,9 @@ void main() {
     alarm.keepAwake(true);
     await settle();
     await alarm.ring();
+    await settle();
     expect(played, 0);
+    expect(fetched, ['ring.wav'], reason: 'not again when the time is up');
 
     alarm.keepAwake(true);
     await settle();

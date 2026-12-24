@@ -46,24 +46,23 @@ class _BrowserAlarm implements WebAlarm {
 
   /// Rings now, if the sound is ready. Not later: a late ring would sound
   /// in the next player's turn. Missed, the timer still flashes.
+  /// A failed download is tried again at the next start, not here.
   @override
   Future<void> ring() async {
-    final audio = _sound();
-    if (_ring case final ring?) {
-      audio.createBufferSource()
-        ..buffer = ring
-        ..connect(audio.destination)
-        ..start();
-    }
+    final (audio, ring) = (_audio, _ring);
+    if (audio == null || ring == null) return;
+    audio.createBufferSource()
+      ..buffer = ring
+      ..connect(audio.destination)
+      ..start();
   }
 
   /// The sound, woken if the browser put it to sleep, and its ring loaded
   /// ahead: once, unless it failed, so the next start tries again.
-  web.AudioContext _sound() {
+  void _sound() {
     final audio = _audio ??= web.AudioContext();
     if (audio.state == 'suspended') audio.resume();
     if (_ring == null && !_loading) _load(audio);
-    return audio;
   }
 
   /// Next to the page, under the site's base address.
