@@ -3,7 +3,9 @@
 <p align="center"><img src="docs/images/icon.png" alt="App icon: a golden twenty-sided die with cat ears over a rune circle" width="128"></p>
 
 Helpers for our board game nights. An Android app, and a web version for
-iPhones and other phones.
+iPhones and other phones: see the install guide in
+[English](https://jbdoumenjou.github.io/boardgame-companion/guide/en/) or
+[French](https://jbdoumenjou.github.io/boardgame-companion/guide/).
 
 - **First player**: every player puts a finger on the screen; one is picked at
   random. In the cat battle mode (🐾 button), every finger summons a tiny cat
@@ -112,29 +114,12 @@ To ask for help, contact the person who shared this page with you, or
 ## On an iPhone, or any other phone
 
 The app also runs in the web browser, at
-<https://jbdoumenjou.github.io/boardgame-companion/>: install that link, not
-the guide. A step-by-step guide, for the family, is in
-[English](https://jbdoumenjou.github.io/boardgame-companion/guide/en/) and
-[French](https://jbdoumenjou.github.io/boardgame-companion/guide/). To keep the app on
-the home screen:
-
-- **iPhone or iPad:** open the link in **Safari**, tap **Share**, then
-  **Add to Home Screen**, then **Add**.
-- **Android:** open the link in **Chrome**, tap **⋮**, then
-  **Add to Home screen** (the APK above does more, though).
-
-The web version does less than the Android app:
-
-- on an iPhone, Safari must allow the shaking first: on the dice screen,
-  tap **Roll by shaking the phone**, then **Allow**;
-- the sand timer has no music. It rings at the end, but an iPhone on
-  silent may mute the ring. The screen stays on while the sand runs, where
-  the browser allows it; if it turns off anyway, the sand pauses;
-- vibrations depend on the browser: none on an iPhone.
-
-Names and scores stay in the browser; open the app from the home screen
-icon, or Safari may clear them after a few weeks without a visit. It updates by
-itself, a new version comes with each release.
+<https://jbdoumenjou.github.io/boardgame-companion/>. The install guide,
+available in [English](https://jbdoumenjou.github.io/boardgame-companion/guide/en/)
+and [French](https://jbdoumenjou.github.io/boardgame-companion/guide/), shows
+how to add the app to your home screen and explains how the web and Android
+versions differ. Names and scores stay in the browser, and the web
+version updates by itself with each release.
 
 Like any website, GitHub sees the phone's IP address when the page loads.
 So does Google, as the page fetches its fonts from fonts.gstatic.com.
