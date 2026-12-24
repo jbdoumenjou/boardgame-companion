@@ -8,6 +8,6 @@ abstract interface class WebAlarm {
   /// one moment Safari lets it start.
   void keepAwake(bool on);
 
-  /// The same ring as on Android, from web/ring.wav.
+  /// The same ring as on Android, from web/ring.wav, if it is ready.
   Future<void> ring();
 }

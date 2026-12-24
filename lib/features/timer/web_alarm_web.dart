@@ -13,7 +13,8 @@ class _BrowserAlarm implements WebAlarm {
   bool _awake = false;
   web.WakeLockSentinel? _lock;
   web.AudioContext? _audio;
-  Future<web.AudioBuffer?>? _ring;
+  web.AudioBuffer? _ring;
+  bool _loading = false;
 
   @override
   void keepAwake(bool on) {
@@ -43,35 +44,40 @@ class _BrowserAlarm implements WebAlarm {
     }
   }
 
+  /// Rings now, if the sound is ready. Not later: a late ring would sound
+  /// in the next player's turn. Missed, the timer still flashes.
   @override
   Future<void> ring() async {
-    final (audio, ring) = _sound();
-    final buffer = await ring;
-    if (buffer == null) return;
-    audio.createBufferSource()
-      ..buffer = buffer
-      ..connect(audio.destination)
-      ..start();
+    final audio = _sound();
+    if (_ring case final ring?) {
+      audio.createBufferSource()
+        ..buffer = ring
+        ..connect(audio.destination)
+        ..start();
+    }
   }
 
-  /// The sound, made once and loaded ahead, and woken if the browser put
-  /// it to sleep.
-  (web.AudioContext, Future<web.AudioBuffer?>) _sound() {
+  /// The sound, woken if the browser put it to sleep, and its ring loaded
+  /// ahead: once, unless it failed, so the next start tries again.
+  web.AudioContext _sound() {
     final audio = _audio ??= web.AudioContext();
     if (audio.state == 'suspended') audio.resume();
-    return (audio, _ring ??= _load(audio));
+    if (_ring == null && !_loading) _load(audio);
+    return audio;
   }
 
   /// Next to the page, under the site's base address.
-  static Future<web.AudioBuffer?> _load(web.AudioContext audio) async {
+  Future<void> _load(web.AudioContext audio) async {
+    _loading = true;
     try {
       final response = await web.window.fetch('ring.wav'.toJS).toDart;
       final bytes = await response.arrayBuffer().toDart;
-      return await audio.decodeAudioData(bytes).toDart;
+      _ring = await audio.decodeAudioData(bytes).toDart;
     } catch (_) {
-      // Offline, missing (a 404 page is no sound) or unreadable: the
-      // timer still flashes and shows the time is up.
-      return null;
+      // Offline, missing (a 404 page is no sound) or unreadable: no ring
+      // this time.
+    } finally {
+      _loading = false;
     }
   }
 }

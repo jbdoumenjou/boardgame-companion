@@ -62,6 +62,8 @@ void replace(JSObject target, String name, JSAny value) {
 
 void main() {
   late List<String> fetched;
+  // What the site answers for ring.wav, request after request.
+  late List<Future<web.Response>> answers;
   late int played;
   late List<String> locks;
 
@@ -90,6 +92,7 @@ void main() {
 
   setUp(() {
     fetched = [];
+    answers = [];
     played = 0;
     locks = [];
     lockAnswers(() => Future<JSAny?>.value(sentinel()).toJS);
@@ -98,7 +101,10 @@ void main() {
       'fetch',
       ((JSString url) {
         fetched.add(url.toDart);
-        return Future.value(web.Response(wav().toJS)).toJS;
+        return (answers.isEmpty
+                ? Future.value(web.Response(wav().toJS))
+                : answers.removeAt(0))
+            .toJS;
       }).toJS,
     );
     final audio = globalContext
@@ -147,26 +153,57 @@ void main() {
     expect(locks, ['request screen']);
   });
 
+  web.Response missing() => web.Response(null, web.ResponseInit(status: 404));
+
   test('rings ring.wav, loaded once, as soon as the sand starts', () async {
     final alarm = webAlarm()!;
     alarm.keepAwake(true);
     expect(fetched, ['ring.wav'], reason: 'ready by the end');
+    await settle();
     await alarm.ring();
+    alarm.keepAwake(true);
     await alarm.ring();
     expect(fetched, ['ring.wav']);
     expect(played, 2);
   });
 
   test('without ring.wav, rings silently', () async {
-    replace(
-      web.window,
-      'fetch',
-      ((JSString url) => Future.value(
-        web.Response(null, web.ResponseInit(status: 404)),
-      ).toJS).toJS,
-    );
+    answers = [Future.value(missing())];
     final alarm = webAlarm()!;
     await alarm.ring();
+    await settle();
     expect(played, 0);
+  });
+
+  test('a failed download is tried again at the next start', () async {
+    answers = [Future.value(missing())];
+    final alarm = webAlarm()!;
+    alarm.keepAwake(true);
+    await settle();
+    await alarm.ring();
+    expect(played, 0);
+
+    alarm.keepAwake(true);
+    await settle();
+    await alarm.ring();
+    expect(fetched, ['ring.wav', 'ring.wav']);
+    expect(played, 1);
+  });
+
+  test('still loading when the time is up, it never rings late', () async {
+    final slow = Completer<web.Response>();
+    answers = [slow.future];
+    final alarm = webAlarm()!;
+    alarm.keepAwake(true);
+    await alarm.ring();
+    // The next turn starts, then the sound arrives.
+    alarm.keepAwake(true);
+    slow.complete(web.Response(wav().toJS));
+    await settle();
+    expect(played, 0, reason: 'not in the next turn');
+
+    await alarm.ring();
+    expect(played, 1);
+    expect(fetched, ['ring.wav'], reason: 'kept for the next turns');
   });
 }
