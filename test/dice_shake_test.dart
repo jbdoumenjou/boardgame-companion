@@ -565,6 +565,30 @@ void main() {
       expect(sensor.log, ['allow', 'stop']);
     });
 
+    testWidgets('allowed after the dice were left and opened again, the '
+        'new page keeps its own sensor', (tester) async {
+      final grant = Completer<bool>();
+      final sensor = FakeSensor(
+        asks: true,
+        answers: [StateError('not from a tap'), grant.future, true],
+      );
+      Shake.web = sensor;
+      await open(tester);
+      await tester.tap(find.text('Roll by shaking the phone'));
+      await tester.pump();
+      await tester.pumpWidget(const SizedBox());
+      await open(tester);
+      expect(sensor.log, ['allow', 'allow', 'stop', 'allow', 'start']);
+      sensor.read();
+      await tester.pump();
+
+      grant.complete(true);
+      await tester.pump();
+      expect(sensor.log.last, 'start', reason: 'the late grant starts nothing');
+      await webShake(tester, sensor);
+      expect(find.text('Roll 1'), findsOneWidget);
+    });
+
     testWidgets('after a roll, the iPhone can still be asked', (tester) async {
       Shake.web = FakeSensor(asks: true, answers: [false]);
       await open(tester);
