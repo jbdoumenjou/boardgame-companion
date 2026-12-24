@@ -127,9 +127,9 @@ The web version does less than the Android app:
 
 - on an iPhone, Safari must allow the shaking first: on the dice screen,
   tap **Roll by shaking the phone**, then **Allow**;
-- the sand timer has no music and rings silently, and the screen may turn
-  off while the sand runs: touch it now and then, or the sand pauses when
-  the phone locks;
+- the sand timer has no music. It rings at the end, but an iPhone on
+  silent may mute the ring. The screen stays on while the sand runs, where
+  the browser allows it; if it turns off anyway, the sand pauses;
 - vibrations depend on the browser: none on an iPhone.
 
 Names and scores stay in the browser; open the app from the home screen
