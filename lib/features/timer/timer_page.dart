@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,15 +17,19 @@ import 'sand_timer.dart';
 /// button, and it rings when the sand has run out. The screen stays on
 /// meanwhile.
 class TimerPage extends StatefulWidget {
-  const TimerPage({super.key});
+  const TimerPage({super.key, this.music = !kIsWeb});
+
+  /// Whether this phone plays the music: not on the web, where the timer
+  /// stays silent and so offers no music button.
+  final bool music;
 
   /// The last seconds, when the glass turns red and the phone ticks.
   static const warning = 5;
 
-  /// Where the music choice is kept: "off" once turned off.
   /// The smallest glass, in logical pixels, before the screen scrolls.
   static const minGlass = 200.0;
 
+  /// Where the music choice is kept: "off" once turned off.
   static const musicKey = 'timer_music';
 
   @override
@@ -45,7 +50,7 @@ class _TimerPageState extends State<TimerPage> with TickerProviderStateMixin {
   )..addListener(() => setState(() {}));
   int? _lastSecond;
   late final Store _store = StoreScope.of(context);
-  late bool _music = _store.read(TimerPage.musicKey) != 'off';
+  late bool _music = widget.music && _store.read(TimerPage.musicKey) != 'off';
 
   // Hidden (another app, the home screen, the screen locked): the sand
   // waits, as nobody would hear the ring. Back, a tap resumes it. Not on
@@ -164,13 +169,14 @@ class _TimerPageState extends State<TimerPage> with TickerProviderStateMixin {
       appBar: AppBar(
         title: Text(Strings.of(context).sandTimer),
         actions: [
-          IconButton(
-            icon: Icon(_music ? Icons.music_note : Icons.music_off),
-            tooltip: _music
-                ? Strings.of(context).musicOff
-                : Strings.of(context).musicOn,
-            onPressed: _toggleMusic,
-          ),
+          if (widget.music)
+            IconButton(
+              icon: Icon(_music ? Icons.music_note : Icons.music_off),
+              tooltip: _music
+                  ? Strings.of(context).musicOff
+                  : Strings.of(context).musicOn,
+              onPressed: _toggleMusic,
+            ),
         ],
       ),
       body: SafeArea(

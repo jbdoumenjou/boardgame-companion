@@ -2,7 +2,8 @@
 
 <p align="center"><img src="docs/images/icon.png" alt="App icon: a golden twenty-sided die with cat ears over a rune circle" width="128"></p>
 
-Helpers for our board game nights. Android only for now; iOS may come later.
+Helpers for our board game nights. An Android app, and a web version for
+iPhones and other phones.
 
 - **First player**: every player puts a finger on the screen; one is picked at
   random. In the cat battle mode (🐾 button), every finger summons a tiny cat
@@ -107,6 +108,32 @@ with the exact error message.
 
 To ask for help, contact the person who shared this page with you, or
 [open an issue](https://github.com/jbdoumenjou/boardgame-companion/issues).
+
+## On an iPhone, or any other phone
+
+The app also runs in the web browser, at
+<https://jbdoumenjou.github.io/boardgame-companion/>. To keep it on the home
+screen, like an app:
+
+- **iPhone or iPad:** open the link in **Safari**, tap **Share**, then
+  **Add to Home Screen**, then **Add**.
+- **Android:** open the link in **Chrome**, tap **⋮**, then
+  **Add to Home screen** (the APK above does more, though).
+
+The web version does less than the Android app:
+
+- the phone cannot be shaken to roll the dice;
+- the sand timer has no music and rings silently, and the screen may turn
+  off while the sand runs: touch it now and then, or the sand pauses when
+  the phone locks;
+- vibrations depend on the browser: none on an iPhone.
+
+Names and scores stay in the browser; open the app from the home screen
+icon, or Safari may clear them after a few weeks without a visit. It updates by
+itself, a new version comes with each release.
+
+Like any website, GitHub sees the phone's IP address when the page loads.
+So does Google, as the page fetches its fonts from fonts.gstatic.com.
 
 ## Develop
 

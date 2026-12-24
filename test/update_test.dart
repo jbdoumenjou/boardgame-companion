@@ -117,7 +117,8 @@ void main() {
   });
 
   group('elsewhere', () {
-    test('the version is unknown and nothing opens', () async {
+    // A browser running the tests never answers a channel nobody handles.
+    test('the version is unknown and nothing opens', testOn: 'vm', () async {
       expect(await installedVersion(), isNull);
       await Update.open();
     });

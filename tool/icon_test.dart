@@ -1,5 +1,5 @@
 // Draws the app icon with the app's own painters and writes every Android
-// size, plus docs/images/icon.png. Run it with `make icon`; it lives outside
+// size, the web app's icons, plus docs/images/icon.png. Run it with `make icon`; it lives outside
 // test/ so that CI does not run it.
 import 'dart:io';
 import 'dart:math';
@@ -149,6 +149,13 @@ void _paintFull(Canvas canvas) {
   canvas.restore();
 }
 
+/// The icon without the rounded corners: square, for platforms that cut
+/// their own shape (iPhone home screens, maskable web icons).
+void _paintSquare(Canvas canvas) {
+  _paintBackground(canvas);
+  _paintForeground(canvas);
+}
+
 Future<void> _write(
   WidgetTester tester,
   String path,
@@ -215,6 +222,32 @@ void main() {
         span: 72,
       );
     }
+    // The web app: favicon and installable icons, see web/manifest.json.
+    for (final pixels in [192.0, 512.0]) {
+      await _write(
+        tester,
+        'web/icons/Icon-${pixels.round()}.png',
+        pixels,
+        _paintFull,
+        from: 18,
+        span: 72,
+      );
+      await _write(
+        tester,
+        'web/icons/Icon-maskable-${pixels.round()}.png',
+        pixels,
+        _paintSquare,
+      );
+    }
+    await _write(
+      tester,
+      'web/icons/apple-touch-icon.png',
+      180,
+      _paintSquare,
+      from: 18,
+      span: 72,
+    );
+    await _write(tester, 'web/favicon.png', 32, _paintFull, from: 18, span: 72);
     await _write(
       tester,
       'docs/images/icon.png',

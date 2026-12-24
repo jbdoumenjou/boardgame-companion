@@ -56,6 +56,10 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
     duration: const Duration(milliseconds: 1400),
   )..addListener(() => setState(() {}));
 
+  /// Whether this phone can be shaken: not on the web, for one. Without
+  /// it, nothing talks of shaking.
+  bool _canShake = false;
+
   late final Store _store = StoreScope.of(context);
   late bool _sound = _store.read(DicePage.soundKey) != 'off';
 
@@ -81,7 +85,9 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    Shake.listen(onJolt: _jolt, onStill: _still);
+    Shake.listen(onJolt: _jolt, onStill: _still).then((can) {
+      if (can && mounted) setState(() => _canShake = true);
+    });
     _wiggle.forward();
   }
 
@@ -194,13 +200,14 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
       appBar: AppBar(
         title: Text(Strings.of(context).dice),
         actions: [
-          IconButton(
-            icon: Icon(_sound ? Icons.volume_up : Icons.volume_off),
-            tooltip: _sound
-                ? Strings.of(context).soundOff
-                : Strings.of(context).soundOn,
-            onPressed: _toggleSound,
-          ),
+          if (_canShake)
+            IconButton(
+              icon: Icon(_sound ? Icons.volume_up : Icons.volume_off),
+              tooltip: _sound
+                  ? Strings.of(context).soundOff
+                  : Strings.of(context).soundOn,
+              onPressed: _toggleSound,
+            ),
           IconButton(
             icon: const Icon(Icons.help_outline),
             tooltip: Strings.of(context).howItWorks,
@@ -331,7 +338,7 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
               line(DieFace(value: sides, sides: sides, size: 30), s.helpGold),
               line(DieFace(value: 1, sides: sides, size: 30), s.helpRed),
               line(const Icon(Icons.bar_chart), s.helpByValue),
-              line(const Icon(Icons.vibration), s.helpShake),
+              if (_canShake) line(const Icon(Icons.vibration), s.helpShake),
               line(const Icon(Icons.restart_alt), s.helpReset),
               const SizedBox(height: 8),
             ],
@@ -421,10 +428,14 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _wiggling(const Icon(Icons.vibration, size: 56, color: arcaneGold)),
-          const SizedBox(height: 12),
+          if (_canShake) ...[
+            _wiggling(const Icon(Icons.vibration, size: 56, color: arcaneGold)),
+            const SizedBox(height: 12),
+          ],
           Text(
-            Strings.of(context).chooseDice,
+            _canShake
+                ? Strings.of(context).chooseDiceOrShake
+                : Strings.of(context).chooseDice,
             textAlign: TextAlign.center,
             style: const TextStyle(
               color: Colors.white70,
@@ -526,7 +537,7 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
               style: textTheme.bodySmall?.copyWith(color: Colors.white70),
             ),
           ],
-          if (!_rolling && _cup.rollingCount > 0) ...[
+          if (_canShake && !_rolling && _cup.rollingCount > 0) ...[
             const SizedBox(height: 12),
             Row(
               mainAxisSize: MainAxisSize.min,

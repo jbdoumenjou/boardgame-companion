@@ -32,12 +32,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Check that the tag matches pubspec.yaml
-        run: |
-          version=$(sed -n 's/^version: *\([^+]*\)+.*/\1/p' pubspec.yaml)
-          if [ "$TAG" != "v$version" ]; then
-            echo "::error::Tag $TAG does not match version $version in pubspec.yaml"
-            exit 1
-          fi
+        run: tool/check_tag.sh "$TAG"
       - name: Install Flutter
         run: |
           git clone --depth 1 -b "${FLUTTER_VERSION}" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"

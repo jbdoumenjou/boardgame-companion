@@ -7,8 +7,8 @@ class Shake {
   static const channel = MethodChannel('boardgame_companion/shake');
 
   /// Calls [onJolt] at each jolt of a shake and [onStill] when it ends,
-  /// until [stop].
-  static Future<void> listen({
+  /// until [stop]. Completes with whether this phone can be shaken.
+  static Future<bool> listen({
     required void Function() onJolt,
     required void Function() onStill,
   }) {
@@ -32,13 +32,16 @@ class Shake {
   /// shaking hand feels.
   static Future<void> rattle({required bool sound}) => _call('rattle', sound);
 
-  static Future<void> _call(String method, [Object? argument]) async {
+  /// Whether the call reached the phone.
+  static Future<bool> _call(String method, [Object? argument]) async {
     try {
       await channel.invokeMethod<void>(method, argument);
+      return true;
     } on MissingPluginException {
       // No accelerometer channel on this platform: the button still rolls.
     } on PlatformException {
       // The phone refused: the button still rolls.
     }
+    return false;
   }
 }

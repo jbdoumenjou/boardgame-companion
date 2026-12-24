@@ -1,0 +1,64 @@
+name: Web app
+
+# Builds the web version on every pull request, and publishes it to GitHub
+# Pages with each release tag, next to the APK. "Run workflow" publishes
+# the chosen branch or tag by hand.
+on:
+  pull_request:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions: {}
+
+# One group per pull request (refs/pull/N/merge) or pushed ref: pull
+# requests from forks with the same branch name never cancel each other.
+concurrency:
+  group: pages-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build the web app
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      FLUTTER_VERSION: 3.50.3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # A tag that Release refuses (not the version in pubspec.yaml) must not
+      # replace the live site either.
+      - name: Check that the tag matches pubspec.yaml
+        if: github.ref_type == 'tag'
+        env:
+          TAG: ${{ github.ref_name }}
+        run: tool/check_tag.sh "$TAG"
+      - name: Install Flutter
+        run: |
+          git clone --depth 1 -b "${FLUTTER_VERSION}" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      # No cache: what is published is built from scratch, so a poisoned
+      # cache from another run cannot slip into the site.
+      - run: flutter pub get
+      - run: make web
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: build/web
+
+  deploy:
+    name: Publish to GitHub Pages
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

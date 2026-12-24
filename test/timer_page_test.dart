@@ -1,6 +1,7 @@
 import 'package:boardgame_companion/features/timer/alarm.dart';
 import 'package:boardgame_companion/features/timer/hourglass_painter.dart';
 import 'package:boardgame_companion/features/timer/timer_page.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -44,7 +45,10 @@ void main() {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 2.6;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(localized(const TimerPage(), locale: locale));
+    // Music on, as on Android, even when the tests run in a browser.
+    await tester.pumpWidget(
+      localized(const TimerPage(music: true), locale: locale),
+    );
   }
 
   /// Lets [seconds] go by; the sand starts on the frame after a tap.
@@ -160,6 +164,30 @@ void main() {
     await wait(tester, 31);
     expect(find.text('Temps écoulé\u00A0!'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('without music, as on the web, no music button nor music', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.6;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(localized(const TimerPage(music: false)));
+    expect(find.byIcon(Icons.music_note), findsNothing);
+    expect(find.byIcon(Icons.music_off), findsNothing);
+    await tester.tap(find.text('30 s'));
+    await tester.tap(find.text('Start'));
+    await wait(tester, 31);
+    expect(calls.where((c) => c.startsWith('music ')), isEmpty);
+    expect(find.text("Time's up!"), findsOneWidget);
+  });
+
+  testWidgets('by default, music only off the web', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.6;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(localized(const TimerPage()));
+    expect(find.byIcon(Icons.music_note), findsNWidgets(kIsWeb ? 0 : 1));
   });
 
   testWidgets('a refusing phone does not stop the timer', (tester) async {
@@ -325,7 +353,9 @@ void main() {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.6;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(localized(const TimerPage(), store: store));
+    await tester.pumpWidget(
+      localized(const TimerPage(music: true), store: store),
+    );
     await tester.tap(find.text('Start'));
     await wait(tester, 1);
     await tester.tap(find.byTooltip('Turn the music off'));
@@ -346,7 +376,9 @@ void main() {
 
     // Remembered: a new visit starts silent, and the end still rings.
     await tester.pumpWidget(const SizedBox());
-    await tester.pumpWidget(localized(const TimerPage(), store: store));
+    await tester.pumpWidget(
+      localized(const TimerPage(music: true), store: store),
+    );
     calls.clear();
     await tester.tap(find.text('30 s'));
     await tester.tap(find.text('Start'));

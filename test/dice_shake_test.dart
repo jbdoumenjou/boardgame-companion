@@ -38,6 +38,8 @@ void main() {
     await tester.pumpWidget(
       localized(DicePage(random: Random(42)), store: store),
     );
+    // The phone answers "listen": now the page knows it can be shaken.
+    await tester.pump();
   }
 
   /// What MainActivity sends: "jolt" during a shake, "still" after it.
@@ -190,9 +192,20 @@ void main() {
   ) async {
     messenger.setMockMethodCallHandler(Shake.channel, null);
     await open(tester);
+    // Nothing talks of shaking, as on the web.
+    expect(find.byIcon(Icons.vibration), findsNothing);
+    expect(find.text('Choose your dice, then tap Roll'), findsOneWidget);
+    expect(find.byTooltip('Turn the sound off'), findsNothing);
+    await tester.tap(find.byTooltip('How it works'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('shake the phone'), findsNothing);
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+
     await tester.tap(find.byIcon(Icons.casino));
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Roll 1'), findsOneWidget);
+    expect(find.byIcon(Icons.vibration), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
