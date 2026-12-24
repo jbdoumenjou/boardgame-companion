@@ -19,8 +19,8 @@ import 'sand_timer.dart';
 class TimerPage extends StatefulWidget {
   const TimerPage({super.key, this.music = !kIsWeb});
 
-  /// Whether this phone plays the music: not on the web, where the timer
-  /// stays silent and so offers no music button.
+  /// Whether this phone plays the music: not on the web, which only rings,
+  /// and so offers no music button.
   final bool music;
 
   /// The last seconds, when the glass turns red and the phone ticks.

@@ -1,6 +1,7 @@
 import 'package:boardgame_companion/features/timer/alarm.dart';
 import 'package:boardgame_companion/features/timer/hourglass_painter.dart';
 import 'package:boardgame_companion/features/timer/timer_page.dart';
+import 'package:boardgame_companion/features/timer/web_alarm.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,7 +11,20 @@ import 'package:boardgame_companion/shared/store.dart';
 
 import 'helpers.dart';
 
+/// The browser's side, as the web uses it: what it was asked, in order.
+class FakeAlarm implements WebAlarm {
+  final log = <String>[];
+
+  @override
+  void keepAwake(bool on) => log.add('keepAwake $on');
+
+  @override
+  Future<void> ring() async => log.add('ring');
+}
+
 void main() {
+  final browser = Alarm.web;
+
   late List<String> calls;
 
   /// The screen lock calls only.
@@ -20,6 +34,8 @@ void main() {
   ];
 
   setUp(() {
+    // Android's way, by its channel, even when the tests run in a browser.
+    Alarm.web = null;
     calls = [];
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(Alarm.channel, (call) async {
@@ -32,10 +48,11 @@ void main() {
         });
   });
 
-  tearDown(
-    () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(Alarm.channel, null),
-  );
+  tearDown(() {
+    Alarm.web = browser;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(Alarm.channel, null);
+  });
 
   Future<void> open(
     WidgetTester tester, {
@@ -418,5 +435,50 @@ void main() {
     expect(glass().ringing, isNull);
     await tester.tap(find.text('Pause'));
     await tester.pump();
+  });
+
+  group('on the web', () {
+    late FakeAlarm alarm;
+
+    setUp(() => Alarm.web = alarm = FakeAlarm());
+
+    Future<void> openWeb(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.6;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(localized(const TimerPage(music: false)));
+      await tester.tap(find.text('30 s'));
+    }
+
+    testWidgets('the browser keeps the screen on, then rings', (tester) async {
+      await openWeb(tester);
+      await tester.tap(find.text('Start'));
+      await wait(tester, 10);
+      expect(alarm.log, ['keepAwake true']);
+      await tester.tap(find.text('Pause'));
+      await tester.pump();
+      expect(alarm.log.last, 'keepAwake false');
+
+      await tester.tap(find.text('Resume'));
+      await wait(tester, 21);
+      expect(find.text("Time's up!"), findsOneWidget);
+      expect(alarm.log, [
+        'keepAwake true',
+        'keepAwake false',
+        'keepAwake true',
+        'keepAwake false',
+        'ring',
+      ]);
+      expect(awake(), isEmpty, reason: 'nothing through the channel');
+      expect(calls, isNot(contains('ring')));
+    });
+
+    testWidgets('leaving while it runs lets the screen sleep', (tester) async {
+      await openWeb(tester);
+      await tester.tap(find.text('Start'));
+      await wait(tester, 1);
+      await tester.pumpWidget(const SizedBox());
+      expect(alarm.log, ['keepAwake true', 'keepAwake false']);
+    });
   });
 }
