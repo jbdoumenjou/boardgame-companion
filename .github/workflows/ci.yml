@@ -13,7 +13,7 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# Two jobs side by side: the wait is the slower one, not their sum.
+# Jobs side by side: the wait is the slowest one, not their sum.
 jobs:
   flutter:
     name: Flutter (format, analyze, tests)
@@ -39,6 +39,31 @@ jobs:
           restore-keys: ci-${{ runner.os }}-flutter-${{ env.FLUTTER_VERSION }}-pub-
       - run: flutter pub get
       - run: make format analyze test
+
+  # The same tests in Chrome, as the web version runs: what differs there
+  # (no Android side, no dart:io) shows up before it is published.
+  web:
+    name: Web tests (Chrome)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      FLUTTER_VERSION: 3.50.3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Flutter
+        run: |
+          git clone --depth 1 -b "${FLUTTER_VERSION}" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.pub-cache
+          key: ci-${{ runner.os }}-flutter-${{ env.FLUTTER_VERSION }}-pub-${{ hashFiles('pubspec.lock') }}
+          restore-keys: ci-${{ runner.os }}-flutter-${{ env.FLUTTER_VERSION }}-pub-
+      - run: flutter pub get
+      - run: make web-test
 
   signing:
     name: Release signing check

@@ -120,10 +120,16 @@ screen, like an app:
 - **Android:** open the link in **Chrome**, tap **⋮**, then
   **Add to Home screen** (the APK above does more, though).
 
-The web version does less than the Android app: the phone cannot be shaken
-to roll the dice, nothing vibrates, and the sand timer rings silently. Its
-names and scores stay in the browser; open it from the home screen icon, or
-Safari may clear them after a few weeks without a visit. It updates by
+The web version does less than the Android app:
+
+- the phone cannot be shaken to roll the dice;
+- the sand timer has no music and rings silently, and the screen may turn
+  off while the sand runs: touch it now and then, or the sand pauses when
+  the phone locks;
+- vibrations depend on the browser: none on an iPhone.
+
+Names and scores stay in the browser; open the app from the home screen
+icon, or Safari may clear them after a few weeks without a visit. It updates by
 itself, a new version comes with each release.
 
 Like any website, GitHub sees the phone's IP address when the page loads.

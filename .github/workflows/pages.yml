@@ -29,6 +29,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # A tag that Release refuses (not the version in pubspec.yaml) must not
+      # replace the live site either.
+      - name: Check that the tag matches pubspec.yaml
+        if: github.ref_type == 'tag'
+        env:
+          TAG: ${{ github.ref_name }}
+        run: tool/check_tag.sh "$TAG"
       - name: Install Flutter
         run: |
           git clone --depth 1 -b "${FLUTTER_VERSION}" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"

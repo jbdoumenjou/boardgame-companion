@@ -1,5 +1,8 @@
 // Plain tests only: widget tests block real HTTP, and this talks to a
-// small server on this machine.
+// small server on this machine. Not in a browser, which cannot run one.
+@TestOn('vm')
+library;
+
 import 'dart:io';
 
 import 'package:boardgame_companion/shared/update.dart';
