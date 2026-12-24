@@ -66,6 +66,7 @@ abstract class Strings {
   String get moreDice;
   String get chooseDice;
   String get chooseDiceOrShake;
+  String get allowShake;
   String get helpRoll;
   String get helpKeep;
   String get helpGold;
@@ -243,6 +244,8 @@ class EnglishStrings extends Strings {
   @override
   String get chooseDiceOrShake =>
       'Choose your dice, then tap Roll or shake the phone';
+  @override
+  String get allowShake => 'Roll by shaking the phone';
   @override
   String get helpRoll => 'Choose how many dice and their sides, then tap Roll.';
   @override
@@ -501,6 +504,8 @@ class FrenchStrings extends Strings {
   @override
   String get chooseDiceOrShake =>
       'Choisissez vos dés, puis touchez Lancer ou secouez le téléphone';
+  @override
+  String get allowShake => 'Lancer en secouant le téléphone';
   @override
   String get helpRoll =>
       'Choisissez le nombre de dés et leurs faces, puis touchez Lancer.';

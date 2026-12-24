@@ -85,7 +85,10 @@ fun rattleAndTick(sound: Boolean, rattle: () -> Unit, tick: () -> Unit) {
     if (sound) rattle()
 }
 
-/** Three clacks of dice in 90 ms: a knock of noise with a hard ring. */
+/**
+ * Three clacks of dice in 90 ms: a knock of noise with a hard ring. The web
+ * makes the same in Dart (lib/features/dice/clacks.dart): keep them in step.
+ */
 fun clacks(rate: Int, random: Random): ShortArray {
     val pcm = DoubleArray(rate * 90 / 1000)
     for ((start, pitch, loud) in listOf(Triple(0.0, 2400.0, 1.0), Triple(0.028, 3100.0, 0.7), Triple(0.061, 2700.0, 0.5))) {
