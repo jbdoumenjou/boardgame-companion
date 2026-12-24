@@ -4,63 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Installer Boardgame Companion</title>
+<link rel="alternate" hreflang="en" href="https://jbdoumenjou.github.io/boardgame-companion/guide/en/">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
-<style>
-:root{color-scheme:light dark;--night:#120a1e;--plum:#3b2452;--gold:#e0b54a;--sky:#7fd8ff;--bg:light-dark(#fbf7ee,#120a1e);--ink:light-dark(#1d1428,#f4eee2);--card:light-dark(#fff,#21142f);--line:light-dark(#e6dccb,#3b2452);--soft:light-dark(#5d5068,#c9bfd6)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:24px}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Nunito,system-ui,sans-serif;overflow-x:clip}
-.band{padding-block:clamp(28px,5vw,64px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
-.in{max-width:1080px;margin:auto}
-h1,h2,h3{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:1.1;margin:0 0 .5em}
-h1{font-size:clamp(34px,6vw,52px)}
-h2{font-size:clamp(26px,4vw,36px)}
-h3{font-size:21px;margin:0 0 .25em}
-p{margin:0 0 1em;max-width:62ch}
-a{color:inherit}
-header{background:linear-gradient(160deg,var(--plum),var(--night));color:#f4eee2}
-.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(24px,5vw,64px);align-items:center}
-.lead{font-size:clamp(18px,2.4vw,21px);color:#e5dcef}
-.url{display:block;background:var(--gold);color:var(--night);font-weight:700;text-decoration:none;border-radius:16px;padding:14px 18px;margin:20px 0 8px;font-size:18px;overflow-wrap:anywhere;min-height:44px}
-.url:focus-visible,.copy:focus-visible{outline:3px solid var(--sky);outline-offset:3px}
-.share{margin-top:22px;padding-top:18px;border-top:1px solid #4a3163}
-.share p{margin:0 0 10px;color:#e5dcef}
-#guide{color:#f4eee2;font-weight:700;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
-.copy{font:inherit;font-weight:700;font-size:16px;background:transparent;color:#f4eee2;border:2px solid #f4eee2;border-radius:999px;padding:10px 20px;min-height:44px;cursor:pointer}
-.note{font-size:15px;color:#cfc4dd;margin-top:10px}
-svg.phone{width:100%;max-width:320px;height:auto;display:block;margin:auto}
-.tabs{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:28px}
-.tabs a{background:var(--card);border:2px solid var(--line);border-radius:999px;padding:10px 18px;text-decoration:none;font-weight:700;min-height:44px}
-ol.steps{list-style:none;padding:0;margin:0;display:grid;gap:14px;counter-reset:s}
-ol.steps li{counter-increment:s;display:grid;grid-template-columns:56px minmax(0,1fr);gap:16px;align-items:start;background:var(--card);border:2px solid var(--line);border-radius:20px;padding:18px}
-ol.steps li::before{content:counter(s);font:600 26px/56px Fredoka,sans-serif;text-align:center;width:56px;height:56px;border-radius:50%;background:var(--plum);color:var(--gold)}
-ol.steps p{margin:0}
-.btn{font-weight:700;background:light-dark(#efe7f7,#3b2452);border-radius:10px;padding:1px 8px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
-.btn svg{width:18px;height:18px;vertical-align:-3px;margin-right:4px}
-.tip{border-left:6px solid var(--gold);background:var(--card);border-radius:0 16px 16px 0;padding:14px 18px;margin-top:18px}
-.tip p{margin:0}
-.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px}
-.box{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:20px}
-.box ul{margin:0;padding-left:1.2em}
-.box li{margin-bottom:.5em}
-.dark{background:var(--plum);color:#f4eee2}
-.dark .box{background:#21142f;border-color:#4a3163}
-@media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}svg.phone{max-width:240px}}
-</style>
+<link rel="stylesheet" href="guide.css">
 </head>
 <body>
 
 <header class="band">
  <div class="in hero">
   <div>
+   <a class="lang" lang="en" hreflang="en" href="en/">English</a>
    <h1>Les dés, le sablier et les scores, sur votre téléphone</h1>
    <p class="lead">Boardgame Companion s'installe en une minute, sans App Store. Il suffit d'ouvrir ce lien, puis de l'ajouter à l'écran d'accueil&nbsp;: il aura sa propre icône, comme une vraie app.</p>
    <a class="url" href="https://jbdoumenjou.github.io/boardgame-companion/">Ouvrir le jeu&nbsp;: jbdoumenjou.github.io/boardgame-companion</a>
    <div class="share">
     <p>Pour envoyer ce guide à quelqu'un&nbsp;: <a id="guide" href="https://jbdoumenjou.github.io/boardgame-companion/guide/">jbdoumenjou.github.io/boardgame-companion/guide</a></p>
-    <button class="copy" id="copy" type="button" aria-live="polite">Copier le lien du guide</button>
+    <button class="copy" id="copy" type="button" aria-live="polite" data-done="Lien du guide copié" data-failed="Copie impossible : le lien est sélectionné, copiez-le">Copier le lien du guide</button>
    </div>
    <p class="note">C'est gratuit, sans compte et sans publicité.</p>
   </div>
@@ -169,23 +129,6 @@ ol.steps p{margin:0}
 </section>
 </main>
 
-<script>
-{
- const b = document.getElementById('copy');
- b.addEventListener('click', async () => {
-  try {
-   await navigator.clipboard.writeText(document.getElementById('guide').href);
-   b.textContent = 'Lien du guide copié';
-  } catch {
-   // No clipboard: select the link, ready to copy by hand.
-   const range = document.createRange();
-   range.selectNodeContents(document.getElementById('guide'));
-   getSelection().removeAllRanges();
-   getSelection().addRange(range);
-   b.textContent = 'Copie impossible : le lien est sélectionné, copiez-le';
-  }
- });
-}
-</script>
+<script src="guide.js"></script>
 </body>
 </html>

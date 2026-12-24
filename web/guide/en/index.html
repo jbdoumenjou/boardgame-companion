@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install Boardgame Companion</title>
+<link rel="alternate" hreflang="fr" href="https://jbdoumenjou.github.io/boardgame-companion/guide/">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../guide.css">
+</head>
+<body>
+
+<header class="band">
+ <div class="in hero">
+  <div>
+   <a class="lang" lang="fr" hreflang="fr" href="../">Français</a>
+   <h1>Dice, the sand timer and scores, on your phone</h1>
+   <p class="lead">Boardgame Companion installs in a minute, with no App Store. Open this link, then add it to your Home Screen: it gets its own icon, like a real app.</p>
+   <a class="url" href="https://jbdoumenjou.github.io/boardgame-companion/">Open the game: jbdoumenjou.github.io/boardgame-companion</a>
+   <div class="share">
+    <p>To send this guide to someone: <a id="guide" href="https://jbdoumenjou.github.io/boardgame-companion/guide/en/">jbdoumenjou.github.io/boardgame-companion/guide/en</a></p>
+    <button class="copy" id="copy" type="button" aria-live="polite" data-done="Guide link copied" data-failed="Could not copy: the link is selected, copy it">Copy the guide link</button>
+   </div>
+   <p class="note">It is free, with no account and no ads.</p>
+  </div>
+  <svg class="phone" viewBox="0 0 300 560" role="img" aria-label="An iPhone with Safari open: tap the three-dot button, left of the address bar at the bottom, then Share.">
+   <ellipse cx="150" cy="548" rx="110" ry="9" fill="#000" opacity=".25"/>
+   <rect x="20" y="8" width="260" height="530" rx="44" fill="#0b0612"/>
+   <rect x="22" y="10" width="256" height="526" rx="42" fill="none" stroke="#5b4572" stroke-width="2"/>
+   <rect x="32" y="20" width="236" height="506" rx="34" fill="#fbf7ee"/>
+   <rect x="112" y="30" width="76" height="22" rx="11" fill="#0b0612"/>
+   <!-- the app inside Safari -->
+   <rect x="32" y="62" width="236" height="300" fill="#2a1a3d"/>
+   <text x="150" y="104" text-anchor="middle" font-family="Fredoka,sans-serif" font-size="20" fill="#e0b54a">Dice</text>
+   <g transform="translate(78 140)"><rect width="66" height="66" rx="14" fill="#f4eee2"/><circle cx="18" cy="18" r="6" fill="#2a1a3d"/><circle cx="33" cy="33" r="6" fill="#2a1a3d"/><circle cx="48" cy="48" r="6" fill="#2a1a3d"/></g>
+   <g transform="translate(158 158) rotate(12)"><rect width="66" height="66" rx="14" fill="#e0b54a"/><circle cx="18" cy="18" r="6" fill="#2a1a3d"/><circle cx="48" cy="18" r="6" fill="#2a1a3d"/><circle cx="18" cy="48" r="6" fill="#2a1a3d"/><circle cx="48" cy="48" r="6" fill="#2a1a3d"/></g>
+   <rect x="80" y="266" width="140" height="40" rx="20" fill="#e0b54a"/>
+   <text x="150" y="292" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="700" font-size="16" fill="#2a1a3d">Roll</text>
+   <!-- Safari's menu, open -->
+   <rect x="44" y="330" width="170" height="122" rx="16" fill="#fff" stroke="#e6dccb"/>
+   <text x="62" y="360" font-family="Nunito,sans-serif" font-size="15" fill="#1d1428">Add Bookmark</text>
+   <line x1="56" y1="374" x2="202" y2="374" stroke="#eee"/>
+   <rect x="50" y="380" width="158" height="34" rx="10" fill="#fff3d1"/>
+   <text x="62" y="403" font-family="Nunito,sans-serif" font-weight="700" font-size="15" fill="#1d1428">Share</text>
+   <path d="M188 389v13M182 395l6-6 6 6M181 400v7h14v-7" fill="none" stroke="#1d1428" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+   <line x1="56" y1="420" x2="202" y2="420" stroke="#eee"/>
+   <text x="62" y="442" font-family="Nunito,sans-serif" font-size="15" fill="#1d1428">New Tab</text>
+   <!-- Safari's bottom bar -->
+   <rect x="32" y="462" width="236" height="64" fill="#f1ece3"/>
+   <rect x="40" y="474" width="44" height="40" rx="20" fill="#fff"/>
+   <circle cx="52" cy="494" r="2.6" fill="#1d1428"/><circle cx="62" cy="494" r="2.6" fill="#1d1428"/><circle cx="72" cy="494" r="2.6" fill="#1d1428"/>
+   <circle cx="62" cy="494" r="27" fill="none" stroke="#e0b54a" stroke-width="4"/>
+   <rect x="92" y="474" width="168" height="40" rx="20" fill="#fff"/>
+   <text x="176" y="499" text-anchor="middle" font-family="Nunito,sans-serif" font-size="13" fill="#5d5068">jbdoumenjou.github.io</text>
+   <!-- labels -->
+   <circle cx="20" cy="494" r="14" fill="#e0b54a"/><text x="20" y="500" text-anchor="middle" font-family="Fredoka,sans-serif" font-size="16" fill="#120a1e">2</text>
+   <circle cx="236" cy="397" r="14" fill="#e0b54a"/><text x="236" y="403" text-anchor="middle" font-family="Fredoka,sans-serif" font-size="16" fill="#120a1e">3</text>
+  </svg>
+ </div>
+</header>
+
+<main>
+<section class="band" id="iphone">
+ <div class="in">
+  <nav class="tabs" aria-label="Go to">
+   <a href="#iphone">iPhone or iPad</a><a href="#android">Android</a><a href="#dice">Shaking the dice</a><a href="#good-to-know">Good to know</a>
+  </nav>
+  <h2>On an iPhone or an iPad</h2>
+  <ol class="steps">
+   <li><div><h3>Open the game in Safari</h3><p>Safari is the blue compass. Tap the gold link “Open the game”, at the top. Do the next steps from the game, not from this guide: otherwise the icon would open the guide.</p></div></li>
+   <li><div><h3>Tap the three dots</h3><p>At the bottom of the screen, left of the address: <span class="btn">•••</span>. If you see the <span class="btn"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v11M5 7l5-5 5 5M4 11v7h12v-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Share</span> button right away (a square with an arrow pointing up), tap it and go to step&nbsp;4.</p></div></li>
+   <li><div><h3>Tap “Share”</h3><p>In the menu that opens.</p></div></li>
+   <li><div><h3>Tap “Add to Home Screen”</h3><p>You may have to slide the list up to find it.</p></div></li>
+   <li><div><h3>Tap “Add”</h3><p>At the top right. Leave the “Open as Web App” switch on if it appears.</p></div></li>
+   <li><div><h3>Done</h3><p>A Boardgame Companion icon is on the Home Screen. Open the app with it from now on, not with Safari.</p></div></li>
+  </ol>
+  <div class="tip"><p>Safari's menu changes a little with the iPhone's version. If a word is not exactly the same, look for the button that resembles it.</p></div>
+ </div>
+</section>
+
+<section class="band dark" id="android">
+ <div class="in two">
+  <div>
+   <h2>On an Android phone</h2>
+   <p>There is a real Android app that does more (the timer's music, vibrations). Ask the person who sent you this guide for it.</p>
+   <p>Otherwise, the web version works too:</p>
+  </div>
+  <div class="box">
+   <ol style="margin:0;padding-left:1.3em">
+    <li>Open the gold link <b>Open the game</b> in <b>Chrome</b>, and do the next steps from the game.</li>
+    <li>Tap <b>⋮</b>, at the top right.</li>
+    <li>Tap <b>Add to Home screen</b>, then <b>Install</b> or <b>Add</b>.</li>
+   </ol>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="dice">
+ <div class="in two">
+  <div>
+   <h2>Roll the dice by shaking the phone</h2>
+   <p>On an iPhone, Safari asks for permission first, only once:</p>
+  </div>
+  <ol class="steps">
+   <li><div><p>On the dice screen, tap <span class="btn">Roll by shaking the phone</span>.</p></div></li>
+   <li><div><p>Safari asks for access to motion: tap <span class="btn">Allow</span>.</p></div></li>
+   <li><div><p>Shake the phone like a dice cup, then stop: the dice land. The <b>Roll</b> button still works.</p></div></li>
+  </ol>
+ </div>
+</section>
+
+<section class="band dark" id="good-to-know">
+ <div class="in">
+  <h2>Good to know</h2>
+  <div class="two">
+   <div class="box"><h3>What the web version does not do</h3><ul>
+    <li>The sand timer has no music and does not ring at the end: keep an eye on it.</li>
+    <li>The screen may turn off while the sand runs, which pauses it: touch the screen now and then.</li>
+    <li>No vibration on an iPhone.</li>
+   </ul></div>
+   <div class="box"><h3>Your names and scores</h3><ul>
+    <li>They stay on your phone; no one else sees them.</li>
+    <li>Open the app from its icon: otherwise Safari may erase them after a few weeks without a visit.</li>
+    <li>The app updates itself; nothing to do.</li>
+   </ul></div>
+  </div>
+ </div>
+</section>
+</main>
+
+<script src="../guide.js"></script>
+</body>
+</html>

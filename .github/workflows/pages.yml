@@ -44,8 +44,11 @@ jobs:
       # cache from another run cannot slip into the site.
       - run: flutter pub get
       - run: make web
-      # The family's install guide ships with the app.
-      - run: test -s build/web/guide/index.html
+      # The family's install guide ships with the app, in both languages.
+      - run: |
+          for f in index.html en/index.html guide.css guide.js; do
+            test -s "build/web/guide/$f"
+          done
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: build/web
