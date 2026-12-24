@@ -25,6 +25,9 @@ header{background:linear-gradient(160deg,var(--plum),var(--night));color:#f4eee2
 .lead{font-size:clamp(18px,2.4vw,21px);color:#e5dcef}
 .url{display:block;background:var(--gold);color:var(--night);font-weight:700;text-decoration:none;border-radius:16px;padding:14px 18px;margin:20px 0 8px;font-size:18px;overflow-wrap:anywhere;min-height:44px}
 .url:focus-visible,.copy:focus-visible{outline:3px solid var(--sky);outline-offset:3px}
+.share{margin-top:22px;padding-top:18px;border-top:1px solid #4a3163}
+.share p{margin:0 0 10px;color:#e5dcef}
+#guide{color:#f4eee2;font-weight:700;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
 .copy{font:inherit;font-weight:700;font-size:16px;background:transparent;color:#f4eee2;border:2px solid #f4eee2;border-radius:999px;padding:10px 20px;min-height:44px;cursor:pointer}
 .note{font-size:15px;color:#cfc4dd;margin-top:10px}
 svg.phone{width:100%;max-width:320px;height:auto;display:block;margin:auto}
@@ -34,8 +37,8 @@ ol.steps{list-style:none;padding:0;margin:0;display:grid;gap:14px;counter-reset:
 ol.steps li{counter-increment:s;display:grid;grid-template-columns:56px minmax(0,1fr);gap:16px;align-items:start;background:var(--card);border:2px solid var(--line);border-radius:20px;padding:18px}
 ol.steps li::before{content:counter(s);font:600 26px/56px Fredoka,sans-serif;text-align:center;width:56px;height:56px;border-radius:50%;background:var(--plum);color:var(--gold)}
 ol.steps p{margin:0}
-.btn{display:inline-flex;align-items:center;gap:6px;font-weight:700;background:light-dark(#efe7f7,#3b2452);border-radius:10px;padding:1px 10px;white-space:nowrap}
-.btn svg{width:18px;height:18px}
+.btn{font-weight:700;background:light-dark(#efe7f7,#3b2452);border-radius:10px;padding:1px 8px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.btn svg{width:18px;height:18px;vertical-align:-3px;margin-right:4px}
 .tip{border-left:6px solid var(--gold);background:var(--card);border-radius:0 16px 16px 0;padding:14px 18px;margin-top:18px}
 .tip p{margin:0}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px}
@@ -54,8 +57,11 @@ ol.steps p{margin:0}
   <div>
    <h1>Les dés, le sablier et les scores, sur votre téléphone</h1>
    <p class="lead">Boardgame Companion s'installe en une minute, sans App Store. Il suffit d'ouvrir ce lien, puis de l'ajouter à l'écran d'accueil&nbsp;: il aura sa propre icône, comme une vraie app.</p>
-   <a class="url" id="link" href="https://jbdoumenjou.github.io/boardgame-companion/">jbdoumenjou.github.io/boardgame-companion</a>
-   <button class="copy" id="copy" type="button">Copier le lien</button>
+   <a class="url" href="https://jbdoumenjou.github.io/boardgame-companion/">Ouvrir le jeu&nbsp;: jbdoumenjou.github.io/boardgame-companion</a>
+   <div class="share">
+    <p>Pour envoyer ce guide à quelqu'un&nbsp;: <a id="guide" href="https://jbdoumenjou.github.io/boardgame-companion/guide/">jbdoumenjou.github.io/boardgame-companion/guide</a></p>
+    <button class="copy" id="copy" type="button" aria-live="polite">Copier le lien du guide</button>
+   </div>
    <p class="note">C'est gratuit, sans compte et sans publicité.</p>
   </div>
   <svg class="phone" viewBox="0 0 300 560" role="img" aria-label="Un iPhone avec Safari ouvert : on touche le bouton à trois points, à gauche de la barre d'adresse en bas, puis Partager.">
@@ -102,7 +108,7 @@ ol.steps p{margin:0}
   </nav>
   <h2>Sur un iPhone ou un iPad</h2>
   <ol class="steps">
-   <li><div><h3>Ouvrez le lien dans Safari</h3><p>Safari est la boussole bleue. Touchez le lien ci-dessus, ou celui reçu par message.</p></div></li>
+   <li><div><h3>Ouvrez le jeu dans Safari</h3><p>Safari est la boussole bleue. Touchez le lien doré «&nbsp;Ouvrir le jeu&nbsp;», en haut. Faites la suite depuis le jeu, pas depuis ce guide&nbsp;: sinon l'icône ouvrirait le guide.</p></div></li>
    <li><div><h3>Touchez les trois points</h3><p>En bas de l'écran, à gauche de l'adresse&nbsp;: <span class="btn">•••</span>. Si vous voyez directement le bouton <span class="btn"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v11M5 7l5-5 5 5M4 11v7h12v-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Partager</span> (un carré avec une flèche vers le haut), touchez-le et passez à l'étape&nbsp;4.</p></div></li>
    <li><div><h3>Touchez «&nbsp;Partager&nbsp;»</h3><p>Dans le menu qui s'ouvre.</p></div></li>
    <li><div><h3>Touchez «&nbsp;Sur l'écran d'accueil&nbsp;»</h3><p>Il faut parfois faire glisser la liste vers le haut pour le trouver.</p></div></li>
@@ -122,7 +128,7 @@ ol.steps p{margin:0}
   </div>
   <div class="box">
    <ol style="margin:0;padding-left:1.3em">
-    <li>Ouvrez le lien dans <b>Chrome</b>.</li>
+    <li>Ouvrez le lien doré <b>Ouvrir le jeu</b> dans <b>Chrome</b>, et faites la suite depuis le jeu.</li>
     <li>Touchez <b>⋮</b>, en haut à droite.</li>
     <li>Touchez <b>Ajouter à l'écran d'accueil</b>, puis <b>Installer</b> ou <b>Ajouter</b>.</li>
    </ol>
@@ -168,10 +174,15 @@ ol.steps p{margin:0}
  const b = document.getElementById('copy');
  b.addEventListener('click', async () => {
   try {
-   await navigator.clipboard.writeText(document.getElementById('link').href);
-   b.textContent = 'Lien copié';
+   await navigator.clipboard.writeText(document.getElementById('guide').href);
+   b.textContent = 'Lien du guide copié';
   } catch {
-   b.textContent = 'Copie impossible : appuyez longuement sur le lien';
+   // No clipboard: select the link, ready to copy by hand.
+   const range = document.createRange();
+   range.selectNodeContents(document.getElementById('guide'));
+   getSelection().removeAllRanges();
+   getSelection().addRange(range);
+   b.textContent = 'Copie impossible : le lien est sélectionné, copiez-le';
   }
  });
 }

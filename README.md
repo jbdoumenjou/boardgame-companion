@@ -112,10 +112,10 @@ To ask for help, contact the person who shared this page with you, or
 ## On an iPhone, or any other phone
 
 The app also runs in the web browser, at
-<https://jbdoumenjou.github.io/boardgame-companion/>. A step-by-step guide in
-French, for the family, is at
-<https://jbdoumenjou.github.io/boardgame-companion/guide/>. To keep it on the
-home screen, like an app:
+<https://jbdoumenjou.github.io/boardgame-companion/>: install that link, not
+the guide. A step-by-step guide in French, for the family, is at
+<https://jbdoumenjou.github.io/boardgame-companion/guide/>. To keep the app on
+the home screen:
 
 - **iPhone or iPad:** open the link in **Safari**, tap **Share**, then
   **Add to Home Screen**, then **Add**.
