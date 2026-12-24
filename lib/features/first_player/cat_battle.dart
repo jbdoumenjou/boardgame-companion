@@ -11,6 +11,7 @@ class Attack {
     required this.target,
     required this.power,
     required this.knockOut,
+    this.duel = false,
   });
 
   final int attacker;
@@ -19,6 +20,10 @@ class Attack {
 
   /// False when the target dodges.
   final bool knockOut;
+
+  /// Between the last two cats standing: both cast at once, so that
+  /// nobody can tell the attacker, the likely winner, before the outcome.
+  final bool duel;
 }
 
 /// A scripted fight between cats, identified by finger id.
@@ -50,6 +55,7 @@ class CatBattle {
                 if (c != winner) c,
             ];
       final target = targets[random.nextInt(targets.length)];
+      final duel = standing.length == 2;
       final attackers = [
         for (final c in standing)
           if (c != target) c,
@@ -66,6 +72,7 @@ class CatBattle {
           target: target,
           power: CatPower.values[random.nextInt(CatPower.values.length)],
           knockOut: !miss,
+          duel: duel,
         ),
       );
     }

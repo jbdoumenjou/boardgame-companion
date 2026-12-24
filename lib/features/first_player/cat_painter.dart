@@ -136,7 +136,8 @@ class CatPainter extends CustomPainter {
   Offset _bob(_Cat cat) =>
       _up(cat.angle) * 3 * sin(2 * pi * (time * 1.5 + cat.finger.id * 0.37));
 
-  /// The attacker lunges or winds up; a dodging target jumps aside.
+  /// The attacker lunges or winds up, and in a duel the target too; a
+  /// dodging target jumps aside.
   Offset _fightOffset(_Cat cat, Attack a, Map<int, _Cat> cats, double t) {
     final self = cat.finger.id;
     final other = cats[self == a.attacker ? a.target : a.attacker];
@@ -145,18 +146,22 @@ class CatPainter extends CustomPainter {
     if (d.distance == 0) return Offset.zero;
     final u = d / d.distance;
     const hit = CatBattle.impactAt;
-    if (self == a.attacker) {
+    const jump = hit - 0.15;
+    if (self == a.target && !a.knockOut && t > jump) {
+      return Offset(-u.dy, u.dx) * 45 * sin(pi * (t - jump) / (1 - jump));
+    }
+    if (self == a.attacker || a.duel) {
       if (a.power == CatPower.sword) {
         final k = t < hit
             ? Curves.easeIn.transform(t / hit)
             : 1 - Curves.easeOut.transform((t - hit) / (1 - hit));
-        return u * max(0.0, d.distance - 1.5 * _r) * k;
+        // In a duel, both meet halfway.
+        final reach = a.duel
+            ? d.distance / 2 - 0.75 * _r
+            : d.distance - 1.5 * _r;
+        return u * max(0.0, reach) * k;
       }
       return u * (-12 * sin(pi * min(t / 0.4, 1.0)));
-    }
-    const jump = hit - 0.15;
-    if (!a.knockOut && t > jump) {
-      return Offset(-u.dy, u.dx) * 45 * sin(pi * (t - jump) / (1 - jump));
     }
     return Offset.zero;
   }
@@ -165,21 +170,26 @@ class CatPainter extends CustomPainter {
     const launch = 0.25;
     const hit = CatBattle.impactAt;
     if (t < hit) {
-      _paintText(
-        canvas,
-        strings.shout(a.power),
-        from,
-        _r * 2.2,
-        opacity: min(1, t / 0.15),
-      );
-      if (t >= launch) {
-        _paintSpell(
+      // In a duel, by cat rather than by role, which must not show.
+      final casts = [(from, to), if (a.duel) (to, from)]
+        ..sort((x, y) => x.$1.finger.id.compareTo(y.$1.finger.id));
+      for (final (caster, aim) in casts) {
+        _paintText(
           canvas,
-          a.power,
-          from.position,
-          to.position,
-          (t - launch) / (hit - launch),
+          strings.shout(a.power),
+          caster,
+          _r * 2.2,
+          opacity: min(1, t / 0.15),
         );
+        if (t >= launch) {
+          _paintSpell(
+            canvas,
+            a.power,
+            caster.position,
+            aim.position,
+            (t - launch) / (hit - launch),
+          );
+        }
       }
       return;
     }

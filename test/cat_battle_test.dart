@@ -15,6 +15,7 @@ void main() {
       for (final a in battle.attacks) {
         expect(standing, containsAll([a.attacker, a.target]));
         expect(a.attacker, isNot(a.target));
+        expect(a.duel, standing.length == 2, reason: 'the last two only');
         if (a.target == winner) expect(a.knockOut, isFalse);
         if (a.knockOut) standing.remove(a.target);
       }

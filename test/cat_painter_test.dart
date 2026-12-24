@@ -44,6 +44,85 @@ void main() {
     }
   });
 
+  testWidgets('in a duel, nothing shows who attacks before the outcome', (
+    tester,
+  ) async {
+    final fingers = [
+      for (final (i, position) in const [
+        Offset(200, 700),
+        Offset(200, 100),
+      ].indexed)
+        Finger(
+          id: i,
+          position: position,
+          color: fingerPalette[i],
+          effect: FingerEffect.pulse,
+          hero: CatHero.values[i],
+        ),
+    ];
+    final battle = CatBattle(cats: [0, 1], winner: 0, random: Random(0));
+    const step = CatBattle.stepDuration;
+
+    /// The first step at [t] of it, with cat [attacker] attacking.
+    Future<List<int>> frame(
+      int attacker, {
+      required bool knockOut,
+      required double t,
+      bool duel = true,
+      CatPower power = CatPower.sword,
+    }) async {
+      battle.attacks[0] = Attack(
+        attacker: attacker,
+        target: 1 - attacker,
+        power: power,
+        knockOut: knockOut,
+        duel: duel,
+      );
+      final recorder = PictureRecorder();
+      CatPainter(
+        fingers: fingers,
+        battle: battle,
+        time: 1.5,
+        countdownProgress: null,
+        battleTime: step * t,
+        strings: const EnglishStrings(),
+      ).paint(Canvas(recorder), const Size(400, 800));
+      final bytes = await tester.runAsync(() async {
+        final image = await recorder.endRecording().toImage(400, 800);
+        return image.toByteData();
+      });
+      return bytes!.buffer.asUint8List();
+    }
+
+    // Until the impact for a knock-out, and until the target starts to
+    // jump aside for a miss.
+    for (final (knockOut, times) in const [
+      (true, [0.1, 0.3, 0.55]),
+      (false, [0.1, 0.3, 0.44]),
+    ]) {
+      for (final t in times) {
+        expect(
+          await frame(0, knockOut: knockOut, t: t),
+          await frame(1, knockOut: knockOut, t: t),
+          reason: 'knockOut: $knockOut, t: $t',
+        );
+      }
+    }
+    // Spells cross on their way, whoever casts.
+    for (final t in const [0.3, 0.5]) {
+      expect(
+        await frame(0, knockOut: true, t: t, power: CatPower.fireball),
+        await frame(1, knockOut: true, t: t, power: CatPower.fireball),
+        reason: 'fireball, t: $t',
+      );
+    }
+    // Outside a duel, the attacker shows: the check above can tell.
+    expect(
+      await frame(0, knockOut: true, t: 0.3, duel: false),
+      isNot(await frame(1, knockOut: true, t: 0.3, duel: false)),
+    );
+  });
+
   group('placeCats', () {
     const screen = Size(400, 800);
     const middle = Offset(200, 400);
