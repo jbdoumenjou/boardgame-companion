@@ -123,6 +123,70 @@ void main() {
     );
   });
 
+  test('in a sword duel, the cats move smoothly through the outcome', () {
+    final fingers = [
+      for (final (i, position) in const [
+        Offset(200, 700),
+        Offset(200, 100),
+      ].indexed)
+        Finger(
+          id: i,
+          position: position,
+          color: fingerPalette[i],
+          effect: FingerEffect.pulse,
+          hero: CatHero.values[i],
+        ),
+    ];
+    const size = Size(400, 800);
+    const step = CatBattle.stepDuration;
+    const hit = CatBattle.impactAt;
+    const jump = hit - 0.15;
+    Map<int, Offset> at(CatBattle battle, double t) => CatPainter(
+      fingers: fingers,
+      battle: battle,
+      time: 1.5,
+      countdownProgress: null,
+      battleTime: step * t,
+      strings: const EnglishStrings(),
+    ).positions(size);
+
+    for (final knockOut in [true, false]) {
+      // A two-cat battle that opens with this outcome, fought with swords.
+      var seed = 0;
+      var battle = CatBattle(cats: [0, 1], winner: 0, random: Random(seed));
+      while (battle.attacks.first.knockOut != knockOut) {
+        battle = CatBattle(cats: [0, 1], winner: 0, random: Random(++seed));
+      }
+      final first = battle.attacks.first;
+      battle.attacks[0] = Attack(
+        attacker: first.attacker,
+        target: first.target,
+        power: CatPower.sword,
+        knockOut: knockOut,
+        duel: true,
+      );
+      final start = at(battle, 0);
+      for (final t in [jump, hit]) {
+        final before = at(battle, t - 0.001);
+        final after = at(battle, t + 0.001);
+        for (final cat in [0, 1]) {
+          expect(
+            (after[cat]! - before[cat]!).distance,
+            lessThan(2),
+            reason: 'knockOut: $knockOut, cat $cat at $t',
+          );
+        }
+      }
+      // The blow lands where the swords meet, far from where cats stood.
+      final blow = at(battle, hit + 0.001);
+      expect(
+        (blow[first.target]! - start[first.target]!).distance,
+        greaterThan(50),
+      );
+      expect((blow[0]! - blow[1]!).distance, lessThan(80));
+    }
+  });
+
   group('placeCats', () {
     const screen = Size(400, 800);
     const middle = Offset(200, 400);

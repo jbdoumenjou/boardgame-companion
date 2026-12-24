@@ -4,6 +4,7 @@ import '../../l10n/strings.dart';
 import 'dart:math';
 
 import 'package:flutter/animation.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 
 import 'cat_battle.dart';
@@ -52,13 +53,43 @@ class CatPainter extends CustomPainter {
 
   final Duration battleTime;
 
-  @override
-  void paint(Canvas canvas, Size size) {
+  Map<int, _Cat> _cats(Size size) {
     final places = placeCats([for (final f in fingers) f.position], size);
-    final cats = {
+    return {
       for (final (i, f) in fingers.indexed)
         f.id: (finger: f, position: places[i].position, angle: places[i].angle),
     };
+  }
+
+  /// Where each cat is drawn [battleTime] into the battle: by its circle,
+  /// bouncing, and moving with the attack, until the end of the step that
+  /// knocks it out; then lying still at its place.
+  @visibleForTesting
+  Map<int, Offset> positions(Size size) => _positions(_cats(size), battle!);
+
+  Map<int, Offset> _positions(Map<int, _Cat> cats, CatBattle b) {
+    final steps =
+        battleTime.inMicroseconds / CatBattle.stepDuration.inMicroseconds;
+    final index = steps.floor();
+    final t = steps - index;
+    final attack = index < b.attacks.length ? b.attacks[index] : null;
+    return {
+      for (final cat in cats.values)
+        cat.finger.id: switch (b.knockOutStep(cat.finger.id)) {
+          final step? when step < index => cat.position,
+          _ =>
+            cat.position +
+                _bob(cat) +
+                (attack == null
+                    ? Offset.zero
+                    : _fightOffset(cat, attack, cats, t)),
+        },
+    };
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cats = _cats(size);
     final b = battle;
     if (b == null) {
       for (final cat in cats.values) {
@@ -88,6 +119,7 @@ class CatPainter extends CustomPainter {
     }
 
     bool isDown(_Cat c) => (b.knockOutStep(c.finger.id) ?? hits) < hits;
+    final at = _positions(cats, b);
     for (final cat in cats.values) {
       _paintCircle(canvas, cat.finger, dim: isDown(cat));
       _paintLink(canvas, cat, dim: isDown(cat));
@@ -98,17 +130,15 @@ class CatPainter extends CustomPainter {
       ...cats.values.where((c) => !isDown(c)),
     ]) {
       if (isDown(cat)) {
-        _paintCat(canvas, cat, cat.position, tilt: 1.3, knockedOut: true);
+        _paintCat(canvas, cat, at[cat.finger.id]!, tilt: 1.3, knockedOut: true);
         _paintDizzy(canvas, cat);
         continue;
       }
-      var position = cat.position + _bob(cat);
-      if (attack != null) position += _fightOffset(cat, attack, cats, t);
       final crowned = cat == winner && victory > 0;
       _paintCat(
         canvas,
         cat,
-        position,
+        at[cat.finger.id]!,
         scale: crowned ? 1 + 0.5 * Curves.easeOutBack.transform(victory) : 1,
         crowned: crowned,
       );
@@ -117,7 +147,9 @@ class CatPainter extends CustomPainter {
     if (attack != null) {
       final from = cats[attack.attacker];
       final to = cats[attack.target];
-      if (from != null && to != null) _paintAttack(canvas, attack, from, to, t);
+      if (from != null && to != null) {
+        _paintAttack(canvas, attack, from, to, at[attack.target]!, t);
+      }
     }
     if (winner != null && victory > 0) {
       _paintText(
@@ -146,10 +178,7 @@ class CatPainter extends CustomPainter {
     if (d.distance == 0) return Offset.zero;
     final u = d / d.distance;
     const hit = CatBattle.impactAt;
-    const jump = hit - 0.15;
-    if (self == a.target && !a.knockOut && t > jump) {
-      return Offset(-u.dy, u.dx) * 45 * sin(pi * (t - jump) / (1 - jump));
-    }
+    var move = Offset.zero;
     if (self == a.attacker || a.duel) {
       if (a.power == CatPower.sword) {
         final k = t < hit
@@ -159,14 +188,28 @@ class CatPainter extends CustomPainter {
         final reach = a.duel
             ? d.distance / 2 - 0.75 * _r
             : d.distance - 1.5 * _r;
-        return u * max(0.0, reach) * k;
+        move = u * max(0.0, reach) * k;
+      } else {
+        move = u * (-12 * sin(pi * min(t / 0.4, 1.0)));
       }
-      return u * (-12 * sin(pi * min(t / 0.4, 1.0)));
     }
-    return Offset.zero;
+    // A dodge jumps aside from wherever the target's own move took it.
+    const jump = hit - 0.15;
+    if (self == a.target && !a.knockOut && t > jump) {
+      move += Offset(-u.dy, u.dx) * 45 * sin(pi * (t - jump) / (1 - jump));
+    }
+    return move;
   }
 
-  void _paintAttack(Canvas canvas, Attack a, _Cat from, _Cat to, double t) {
+  /// [impact] is where the target is at [t], where the blow lands.
+  void _paintAttack(
+    Canvas canvas,
+    Attack a,
+    _Cat from,
+    _Cat to,
+    Offset impact,
+    double t,
+  ) {
     const launch = 0.25;
     const hit = CatBattle.impactAt;
     if (t < hit) {
@@ -195,8 +238,8 @@ class CatPainter extends CustomPainter {
     }
     final k = (t - hit) / (1 - hit);
     if (a.knockOut) {
-      _paintBurst(canvas, to.position, _powerColor(a.power), k);
-      if (a.power == CatPower.sword) _paintSlash(canvas, to.position, k);
+      _paintBurst(canvas, impact, _powerColor(a.power), k);
+      if (a.power == CatPower.sword) _paintSlash(canvas, impact, k);
     }
     _paintText(
       canvas,
