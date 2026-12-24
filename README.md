@@ -114,11 +114,11 @@ To ask for help, contact the person who shared this page with you, or
 ## On an iPhone, or any other phone
 
 The app also runs in the web browser, at
-<https://jbdoumenjou.github.io/boardgame-companion/>. The install guide, in
-[English](https://jbdoumenjou.github.io/boardgame-companion/guide/en/) and
-[French](https://jbdoumenjou.github.io/boardgame-companion/guide/), shows how
-to add it to the home screen, step by step, and what the web version does
-less than the Android app. Names and scores stay in the browser, and the web
+<https://jbdoumenjou.github.io/boardgame-companion/>. The install guide,
+available in [English](https://jbdoumenjou.github.io/boardgame-companion/guide/en/)
+and [French](https://jbdoumenjou.github.io/boardgame-companion/guide/), shows
+how to add the app to your home screen and explains how the web and Android
+versions differ. Names and scores stay in the browser, and the web
 version updates by itself with each release.
 
 Like any website, GitHub sees the phone's IP address when the page loads.
