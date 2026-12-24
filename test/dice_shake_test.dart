@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:boardgame_companion/features/dice/dice_page.dart';
@@ -23,8 +24,9 @@ class FakeSensor implements MotionSensor {
   @override
   bool asks;
 
-  /// What each [allow] gives in turn: allowed or not, or an error when
-  /// the browser refuses to ask, as Safari does before a tap.
+  /// What each [allow] gives in turn: allowed or not, an answer still to
+  /// come, or an error when the browser refuses to ask, as Safari does
+  /// before a tap.
   final List<Object> _answers;
 
   final log = <String>[];
@@ -41,7 +43,8 @@ class FakeSensor implements MotionSensor {
   @override
   Future<bool> allow() async {
     log.add('allow');
-    final answer = _answers.removeAt(0);
+    var answer = _answers.removeAt(0);
+    if (answer is Future<bool>) answer = await answer;
     if (answer is! bool) throw answer;
     if (answer) asks = false;
     return answer;
@@ -529,6 +532,37 @@ void main() {
       );
       await webShake(tester, sensor);
       expect(find.text('Roll 1'), findsOneWidget);
+    });
+
+    testWidgets('allowed after leaving the dice, the sensor stays off', (
+      tester,
+    ) async {
+      final grant = Completer<bool>();
+      final sensor = FakeSensor(
+        asks: true,
+        answers: [StateError('not from a tap'), grant.future],
+      );
+      Shake.web = sensor;
+      await open(tester);
+      await tester.tap(find.text('Roll by shaking the phone'));
+      await tester.pump();
+      await tester.pumpWidget(const SizedBox());
+      grant.complete(true);
+      await tester.pump();
+      expect(sensor.log, ['allow', 'allow', 'stop']);
+    });
+
+    testWidgets('allowed at once but after leaving, the sensor stays off', (
+      tester,
+    ) async {
+      final grant = Completer<bool>();
+      final sensor = FakeSensor(asks: true, answers: [grant.future]);
+      Shake.web = sensor;
+      await open(tester);
+      await tester.pumpWidget(const SizedBox());
+      grant.complete(true);
+      await tester.pump();
+      expect(sensor.log, ['allow', 'stop']);
     });
 
     testWidgets('after a roll, the iPhone can still be asked', (tester) async {

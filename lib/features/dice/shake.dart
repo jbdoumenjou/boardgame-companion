@@ -18,6 +18,10 @@ class Shake {
   /// The browser's sensor on the web, null elsewhere; tests replace it.
   static MotionSensor? web = motionSensor();
 
+  /// Counts the [stop]s: a browser's answer that comes after one, as the
+  /// player left the dice while it asked, starts nothing.
+  static int _stops = 0;
+
   /// Calls [onJolt] at each jolt of a shake and [onStill] when it ends,
   /// until [stop]. Completes with whether this phone can be shaken; on
   /// the web, only once the sensor gives a reading, as a computer has none.
@@ -27,8 +31,10 @@ class Shake {
   }) async {
     final sensor = web;
     if (sensor != null) {
+      final stops = _stops;
       // Chrome allows at once; Safari on an iPhone only from a tap.
       if (sensor.asks && !await _allowed(sensor)) return CanShake.ask;
+      if (stops != _stops) return CanShake.no;
       return _sense(sensor, onJolt, onStill);
     }
     channel.setMethodCallHandler((call) async {
@@ -48,7 +54,8 @@ class Shake {
     required void Function() onStill,
   }) async {
     final sensor = web!;
-    if (!await _allowed(sensor)) return CanShake.no;
+    final stops = _stops;
+    if (!await _allowed(sensor) || stops != _stops) return CanShake.no;
     return _sense(sensor, onJolt, onStill);
   }
 
@@ -89,6 +96,7 @@ class Shake {
   }
 
   static Future<void> stop() async {
+    _stops++;
     if (web case final sensor?) return sensor.stop();
     channel.setMethodCallHandler(null);
     await _call('stop');
