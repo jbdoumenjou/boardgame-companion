@@ -56,4 +56,25 @@ Human attention required: <decisions and manual checks> or None
 Status: Changes required | Awaiting human decision | Ready to merge
 ```
 
+## Answering a review
+
+The agent that opens a pull request stays with it until no change is
+requested:
+
+1. Watch the pull request for reviews, both formal reviews and comments.
+2. Check each finding first: reproduce it, or explain why it does not hold.
+3. Fix each confirmed finding. A bug fix comes with a regression test that
+   fails before the fix; check that the test catches the bug. Check other
+   changes, such as docs, as suits them.
+4. If anything changed, run `make ci`, then push.
+5. Reply in a new PR comment that links the review. For each finding, give
+   the outcome: fixed in a given commit, with how it was checked, or
+   declined and why.
+6. Go back to step 1.
+
+Keep track of open findings across reviewers: a later review does not close
+an earlier one. Stop when every finding has an answer and a review of the
+current head asks for no change, or when the pull request is merged or
+closed. Leave decisions marked for human attention to the maintainer.
+
 The maintainer decides whether to merge.
