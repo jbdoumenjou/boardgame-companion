@@ -41,3 +41,5 @@ its English twin in `web/guide/en/`. Change both together.
 ## Reviews
 
 Follow the [review guide](docs/review.md). Never merge as part of a review.
+After opening a pull request, answer its reviews until no change is
+requested, as the guide describes.
