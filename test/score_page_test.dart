@@ -776,11 +776,15 @@ void main() {
     testWidgets('a hero joining mid-quest takes their place (${goal.name})', (
       tester,
     ) async {
-      // Tom is behind 0 either way: below it when the highest wins.
-      final game = ScoreGame(
-        players: [Player(name: 'Tom', cat: 0)],
-        goal: goal,
-      )..add(0, goal == Goal.highest ? -1 : 1);
+      // Tom is behind 0 either way when the first round ends.
+      final game =
+          ScoreGame(
+              players: [Player(name: 'Tom', cat: 0)],
+              goal: goal,
+            )
+            ..add(0, goal == Goal.highest ? -1 : 1)
+            ..endRound()
+            ..add(0, goal == Goal.highest ? -1 : 1);
       await open(tester, MemoryStore({ScorePage.gameKey: game.toJson()}));
       await tester.tap(find.byIcon(Icons.more_vert));
       await tester.pumpAndSettle();

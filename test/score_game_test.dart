@@ -143,6 +143,7 @@ void main() {
       );
       expect(old.target, isNull);
       expect(old.players.single.score, 3);
+      expect(old.players.single.joined, 1);
     });
   });
 
@@ -185,6 +186,48 @@ void main() {
       // Undone back into a round: its starting order again.
       g.undo();
       expect(g.roundOrder(), [2, 1, 0]);
+    });
+
+    for (final goal in Goal.values) {
+      test(
+        'a late player stays last until their round ends (${goal.name})',
+        () {
+          // Tom is behind 0 either way when the first round ends.
+          final g =
+              ScoreGame(
+                  players: [Player(name: 'Tom', cat: 0)],
+                  goal: goal,
+                )
+                ..add(0, goal == Goal.highest ? -1 : 1)
+                ..endRound()
+                ..addPlayer('Ann', 1);
+          expect(g.players.last.joined, 2);
+          expect(g.roundOrder(), [0, 1]);
+          // Saved and opened again, she is still new to this round.
+          final back = ScoreGame.fromJson(g.toJson());
+          expect(back.roundOrder(), [0, 1]);
+          // Undone back into the first round, she still comes last.
+          back.undo();
+          expect(back.round, 1);
+          expect(back.roundOrder(), [0, 1]);
+          g
+            ..add(0, goal == Goal.highest ? -1 : 1)
+            ..endRound();
+          expect(g.roundOrder(), [1, 0]);
+          // A rematch starts everyone together.
+          expect(g.rematch().players.map((p) => p.joined), [1, 1]);
+        },
+      );
+    }
+
+    test('late players come last in joining order', () {
+      final g = game([0])
+        ..add(0, 5)
+        ..endRound()
+        ..addPlayer('A', 1)
+        ..addPlayer('B', 2)
+        ..add(2, 9);
+      expect(g.roundOrder(), [0, 1, 2]);
     });
 
     test('the round order puts the lowest first when the lowest wins', () {
