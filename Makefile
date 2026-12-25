@@ -1,7 +1,7 @@
 # Same checks as the CI. Run `make ci` before pushing.
 # Document a target with `## <description>` on its line to list it in `make help`.
 
-.PHONY: help ci format analyze test web-test android-test check-signing web icon timer-gif
+.PHONY: help ci format analyze test web-test android-test check-signing web icon timer-gif scores-gif
 .DEFAULT_GOAL := help
 
 help: ## List the available commands
@@ -38,6 +38,18 @@ icon: ## Draw the app icon into the Android and web resources and docs/images
 	flutter test tool/icon_test.dart
 
 timer-gif: ## Record the sand timer's README GIF (needs ImageMagick)
-	flutter test tool/timer_gif_test.dart
-	cd build/timer_gif && magick $$(awk '{printf "-delay %s %s ", $$1, $$2}' manifest.txt) \
-	  -resize 300x -layers Optimize -colors 128 -loop 0 ../../docs/images/timer.gif
+	$(call gif,timer)
+
+scores-gif: ## Record the score keeper's README GIF (needs ImageMagick)
+	$(call gif,scores)
+
+# Runs tool/$(1)_gif_test.dart, then joins its frames into docs/images/$(1).gif.
+# One palette for every frame, so unchanged pixels stay the same from frame to
+# frame: the optimizer can then skip them without leaving stale ones behind.
+define gif
+	flutter test tool/$(1)_gif_test.dart
+	cd build/$(1)_gif && magick $$(awk '{print $$2}' manifest.txt) -resize 300x -append \
+	  +dither -colors 128 -unique-colors palette.png
+	cd build/$(1)_gif && magick $$(awk '{printf "-delay %s %s ", $$1, $$2}' manifest.txt) \
+	  -resize 300x +dither -remap palette.png -layers Optimize -loop 0 ../../docs/images/$(1).gif
+endef
