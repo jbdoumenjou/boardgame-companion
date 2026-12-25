@@ -54,7 +54,7 @@ iPhones and other phones: see the install guide in
     the app.
 
 <p align="center">
-  <img src="docs/images/scores.gif" alt="Arya, Saori and Olivia are picked from past heroes as their names are typed, and Tom is made with + New hero. In the Hall of Legends, taps on +10, +5 and +1 add points, the rows move to their rank and the leader is crowned. Next round, more points, the score sheet, then Arya triumphs" width="300">
+  <img src="docs/images/scores.gif" alt="Arya, Saori and Olivia are picked from past heroes, and Tom is made with + New hero, for 3 rounds. In the Hall of Legends, points are added round the table while the rows keep their place; Next round slides them to their rank and crowns the leader. A second round, the score sheet, the last round, then Arya triumphs" width="300">
 </p>
 
 - **Sand timer**: a turn timer for Pictionary, Time's Up or Boggle.
