@@ -44,8 +44,12 @@ scores-gif: ## Record the score keeper's README GIF (needs ImageMagick)
 	$(call gif,scores)
 
 # Runs tool/$(1)_gif_test.dart, then joins its frames into docs/images/$(1).gif.
+# One palette for every frame, so unchanged pixels stay the same from frame to
+# frame: the optimizer can then skip them without leaving stale ones behind.
 define gif
 	flutter test tool/$(1)_gif_test.dart
+	cd build/$(1)_gif && magick $$(awk '{print $$2}' manifest.txt) -resize 300x -append \
+	  +dither -colors 128 -unique-colors palette.png
 	cd build/$(1)_gif && magick $$(awk '{printf "-delay %s %s ", $$1, $$2}' manifest.txt) \
-	  -resize 300x -layers Optimize -colors 128 -loop 0 ../../docs/images/$(1).gif
+	  -resize 300x +dither -remap palette.png -layers Optimize -loop 0 ../../docs/images/$(1).gif
 endef
