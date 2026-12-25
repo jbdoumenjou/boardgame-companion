@@ -206,10 +206,17 @@ void main() {
           // Saved and opened again, she is still new to this round.
           final back = ScoreGame.fromJson(g.toJson());
           expect(back.roundOrder(), [0, 1]);
-          // Undone back into the first round, she still comes last.
+          // Undone back into the first round, she still comes last, then
+          // ranks with Tom once it ends.
           back.undo();
           expect(back.round, 1);
+          expect(back.players.last.joined, 1);
           expect(back.roundOrder(), [0, 1]);
+          back
+            ..add(1, goal == Goal.highest ? 5 : -5)
+            ..endRound();
+          expect(back.ranking(), [1, 0]);
+          expect(back.roundOrder(), [1, 0]);
           g
             ..add(0, goal == Goal.highest ? -1 : 1)
             ..endRound();

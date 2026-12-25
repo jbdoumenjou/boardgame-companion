@@ -19,8 +19,9 @@ class Player {
 
   int score;
 
-  /// The round the player joined in.
-  final int joined;
+  /// The round the player joined in. Undoing back past it moves it to the
+  /// reopened round, so they rank with everyone once that round ends.
+  int joined;
 }
 
 /// One change of a score, kept so that it can be undone. The end of a
@@ -83,7 +84,13 @@ class ScoreGame {
   ScoreChange? undo() {
     if (_history.isEmpty) return null;
     final last = _history.removeLast();
-    if (last != roundEnd) players[last.player].score -= last.amount;
+    if (last != roundEnd) {
+      players[last.player].score -= last.amount;
+    } else {
+      for (final p in players) {
+        if (p.joined > round) p.joined = round;
+      }
+    }
     return last;
   }
 
@@ -152,12 +159,12 @@ class ScoreGame {
   /// Player indexes in the order of the scores when the round began, ties
   /// in joining order. The table keeps it while a round is played, so a
   /// row never moves away from under a finger; it changes as a round ends.
-  /// Players who joined in this round, or a later one undone, come last.
+  /// Players who joined in this round come last.
   List<int> roundOrder() => [
     for (final i in _rankBy((i) => players[i].score - roundPoints(i)))
-      if (players[i].joined < round) i,
+      if (players[i].joined != round) i,
     for (var i = 0; i < players.length; i++)
-      if (players[i].joined >= round) i,
+      if (players[i].joined == round) i,
   ];
 
   List<int> _rankBy(int Function(int player) score) {
