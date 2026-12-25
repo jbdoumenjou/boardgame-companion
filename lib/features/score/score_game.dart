@@ -5,7 +5,12 @@ enum Goal { highest, lowest }
 
 /// A player of a game: their name, their cat, their score.
 class Player {
-  Player({required this.name, required this.cat, this.score = 0});
+  Player({
+    required this.name,
+    required this.cat,
+    this.score = 0,
+    this.joined = 1,
+  });
 
   final String name;
 
@@ -13,6 +18,10 @@ class Player {
   final int cat;
 
   int score;
+
+  /// The round the player joined in. Undoing back past it moves it to the
+  /// reopened round, so they rank with everyone once that round ends.
+  int joined;
 }
 
 /// One change of a score, kept so that it can be undone. The end of a
@@ -75,7 +84,13 @@ class ScoreGame {
   ScoreChange? undo() {
     if (_history.isEmpty) return null;
     final last = _history.removeLast();
-    if (last != roundEnd) players[last.player].score -= last.amount;
+    if (last != roundEnd) {
+      players[last.player].score -= last.amount;
+    } else {
+      for (final p in players) {
+        if (p.joined > round) p.joined = round;
+      }
+    }
     return last;
   }
 
@@ -124,7 +139,7 @@ class ScoreGame {
   }
 
   void addPlayer(String name, int cat) =>
-      players.add(Player(name: name, cat: cat));
+      players.add(Player(name: name, cat: cat, joined: round));
 
   /// The place of [player], tied heroes sharing it: scores 10, 10, 5 are
   /// placed 1, 1, 3.
@@ -139,12 +154,25 @@ class ScoreGame {
   }
 
   /// Player indexes from first to last place. Ties keep the joining order.
-  List<int> ranking() {
+  List<int> ranking() => _rankBy((i) => players[i].score);
+
+  /// Player indexes in the order of the scores when the round began, ties
+  /// in joining order. The table keeps it while a round is played, so a
+  /// row never moves away from under a finger; it changes as a round ends.
+  /// Players who joined in this round come last.
+  List<int> roundOrder() => [
+    for (final i in _rankBy((i) => players[i].score - roundPoints(i)))
+      if (players[i].joined != round) i,
+    for (var i = 0; i < players.length; i++)
+      if (players[i].joined == round) i,
+  ];
+
+  List<int> _rankBy(int Function(int player) score) {
     final order = [for (var i = 0; i < players.length; i++) i];
     final sign = goal == Goal.highest ? -1 : 1;
-    // A stable sort: ties stay in joining order.
+    // Ties stay in joining order.
     order.sort((a, b) {
-      final byScore = sign * players[a].score.compareTo(players[b].score);
+      final byScore = sign * score(a).compareTo(score(b));
       return byScore != 0 ? byScore : a.compareTo(b);
     });
     return order;
@@ -176,7 +204,8 @@ class ScoreGame {
     'rounds': rounds,
     'finished': finished,
     'players': [
-      for (final p in players) {'name': p.name, 'cat': p.cat, 'score': p.score},
+      for (final p in players)
+        {'name': p.name, 'cat': p.cat, 'score': p.score, 'joined': p.joined},
     ],
     'history': [
       for (final c in _history) [c.player, c.amount],
@@ -196,6 +225,8 @@ class ScoreGame {
             name: p['name'] as String,
             cat: p['cat'] as int,
             score: p['score'] as int,
+            // Games saved before joining rounds were kept have none.
+            joined: p['joined'] as int? ?? 1,
           ),
       ],
     )..finished = json['finished'] as bool;
