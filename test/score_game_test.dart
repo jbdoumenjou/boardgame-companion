@@ -169,6 +169,32 @@ void main() {
       ]);
     });
 
+    test('the round order ranks the scores the round began with', () {
+      final g = game([0, 0, 0])
+        ..add(2, 4)
+        ..add(1, 2);
+      // Nothing moves in the first round.
+      expect(g.roundOrder(), [0, 1, 2]);
+      g
+        ..endRound()
+        ..add(0, 9)
+        ..add(2, -5);
+      expect(g.roundOrder(), [2, 1, 0]);
+      g.endRound();
+      expect(g.roundOrder(), [0, 1, 2]);
+      // Undone back into a round: its starting order again.
+      g.undo();
+      expect(g.roundOrder(), [2, 1, 0]);
+    });
+
+    test('the round order puts the lowest first when the lowest wins', () {
+      final g = game([0, 0], goal: Goal.lowest)
+        ..add(0, 3)
+        ..endRound()
+        ..add(1, 8);
+      expect(g.roundOrder(), [1, 0]);
+    });
+
     test('points this round count from the last round end', () {
       final g = game([0, 0])
         ..add(0, 5)

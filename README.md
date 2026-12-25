@@ -45,8 +45,9 @@ iPhones and other phones: see the install guide in
   - **Rounds:** each hero shows the points made this round; its ✕ clears
     them. "Next round", at the bottom of the screen, files them; the score sheet shows them round by round, with totals,
     like on paper.
-  - **Ranks:** the leader wears the crown. Rows move to their rank a moment
-    after the last tap, never under a finger. Highest or lowest wins.
+  - **Ranks:** the leader wears the crown. Rows keep their place for the
+    whole round, so you can go round the table, then move to their rank as
+    the round ends. Highest or lowest wins.
   - **End:** optional, a goal or a number of rounds, whichever comes
     first. When the lowest wins, the goal is the limit (Skyjo at 100).
   - **Large text** and **saved** games: a game survives the phone closing

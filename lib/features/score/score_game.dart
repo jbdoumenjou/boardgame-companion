@@ -139,12 +139,19 @@ class ScoreGame {
   }
 
   /// Player indexes from first to last place. Ties keep the joining order.
-  List<int> ranking() {
+  List<int> ranking() => _rankBy((i) => players[i].score);
+
+  /// Player indexes in the order of the scores when the round began, ties
+  /// in joining order. The table keeps it while a round is played, so a
+  /// row never moves away from under a finger; it changes as a round ends.
+  List<int> roundOrder() => _rankBy((i) => players[i].score - roundPoints(i));
+
+  List<int> _rankBy(int Function(int player) score) {
     final order = [for (var i = 0; i < players.length; i++) i];
     final sign = goal == Goal.highest ? -1 : 1;
-    // A stable sort: ties stay in joining order.
+    // Ties stay in joining order.
     order.sort((a, b) {
-      final byScore = sign * players[a].score.compareTo(players[b].score);
+      final byScore = sign * score(a).compareTo(score(b));
       return byScore != 0 ? byScore : a.compareTo(b);
     });
     return order;

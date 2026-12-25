@@ -97,11 +97,10 @@ void main() {
       findsOneWidget,
     );
 
-    // Rows keep their place while tapping, then move to their rank.
-    expect(shownOrder(tester, ['Léa', 'Hugo']), ['Léa', 'Hugo']);
-    await tester.pump(ScorePage.sortDelay);
+    // Rows keep their place for the whole round: see the next test.
+    await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
-    expect(shownOrder(tester, ['Léa', 'Hugo']), ['Hugo', 'Léa']);
+    expect(shownOrder(tester, ['Léa', 'Hugo']), ['Léa', 'Hugo']);
 
     // Undo from the bar, then from the app bar.
     await tester.tap(find.text('Undo'));
@@ -264,14 +263,19 @@ void main() {
   testWidgets('a quest in progress comes back after the app closes', (
     tester,
   ) async {
-    final game = ScoreGame(
-      players: [
-        Player(name: 'Léa', cat: 0),
-        Player(name: 'Hugo', cat: 1),
-      ],
-    )..add(1, 4);
+    final game =
+        ScoreGame(
+            players: [
+              Player(name: 'Léa', cat: 0),
+              Player(name: 'Hugo', cat: 1),
+            ],
+          )
+          ..add(1, 4)
+          ..endRound()
+          ..add(0, 9);
     await open(tester, MemoryStore({ScorePage.gameKey: game.toJson()}));
     expect(find.text('Hall of Legends'), findsOneWidget);
+    // In the order the last round left, Léa's 9 this round not counted.
     expect(shownOrder(tester, ['Léa', 'Hugo']), ['Hugo', 'Léa']);
     expect(find.text('4'), findsOneWidget);
   });
@@ -321,12 +325,42 @@ void main() {
     expect(find.text('Revanche'), findsOneWidget);
   });
 
-  testWidgets('closing mid-tap leaves no timer behind', (tester) async {
-    await open(tester, MemoryStore());
-    await begin(tester, ['Léa']);
+  testWidgets('rows keep the table order in a round, and move as it ends', (
+    tester,
+  ) async {
+    final store = MemoryStore();
+    await open(tester, store);
+    await begin(tester, ['Léa', 'Hugo', 'Zoé']);
+    const names = ['Léa', 'Hugo', 'Zoé'];
+    // Going round the table: nobody moves, however long it takes.
+    await tester.tap(find.byTooltip('One point more for Zoé'));
+    await tester.pump(const Duration(seconds: 5));
+    await tester.tap(find.byTooltip('One point more for Hugo'));
+    await tester.tap(find.byTooltip('One point more for Zoé'));
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(shownOrder(tester, names), names);
+
+    await tester.tap(find.text('Next round'));
+    await tester.pumpAndSettle();
+    expect(shownOrder(tester, names), ['Zoé', 'Hugo', 'Léa']);
+
+    // The next round keeps that order until it ends too.
     await tester.tap(find.byTooltip('One point more for Léa'));
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(ScorePage.sortDelay);
+    await tester.tap(find.byTooltip('One point more for Léa'));
+    await tester.tap(find.byTooltip('One point more for Léa'));
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(shownOrder(tester, names), ['Zoé', 'Hugo', 'Léa']);
+
+    // Undone back into the first round: its order comes back.
+    for (var i = 0; i < 4; i++) {
+      await tester.tap(find.byTooltip('Undo'));
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+    expect(saved(store).round, 1);
+    expect(shownOrder(tester, names), names);
   });
 
   testWidgets('±1, ±5 and ±10 on each hero; a hold repeats as one change', (
@@ -755,7 +789,9 @@ void main() {
       await tester.enterText(find.byType(TextField), 'Ann');
       await tester.tap(find.widgetWithText(FilledButton, 'Add hero'));
       await tester.pumpAndSettle();
-      await tester.pump(ScorePage.sortDelay);
+      // At the end of the table until the round ends.
+      expect(shownOrder(tester, ['Tom', 'Ann']), ['Tom', 'Ann']);
+      await tester.tap(find.text('Next round'));
       await tester.pumpAndSettle();
       expect(shownOrder(tester, ['Tom', 'Ann']), ['Ann', 'Tom']);
     });

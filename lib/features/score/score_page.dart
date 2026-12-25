@@ -24,10 +24,6 @@ class ScorePage extends StatefulWidget {
   /// Amounts every hero's buttons add, and take away.
   static const amounts = [1, 5, 10];
 
-  /// Rows wait this long after the last change before moving to their new
-  /// rank, so a row never jumps away from under a finger.
-  static const sortDelay = Duration(milliseconds: 1500);
-
   @override
   State<ScorePage> createState() => _ScorePageState();
 }
@@ -52,11 +48,9 @@ class _ScorePageState extends State<ScorePage> {
   final _target = TextEditingController();
   final _rounds = TextEditingController();
 
-  // The Hall: rows in their shown order, and the last change of each.
-  late List<int> _order = _game?.ranking() ?? [];
+  // The Hall: the last change of each hero.
   final _pops = <int, ({int amount, int id})>{};
   var _popId = 0;
-  Timer? _sortTimer;
 
   Heroes _readHeroes() {
     final json = _store.read(ScorePage.heroesKey);
@@ -82,7 +76,6 @@ class _ScorePageState extends State<ScorePage> {
 
   @override
   void dispose() {
-    _sortTimer?.cancel();
     _name.dispose();
     _nameFocus.dispose();
     _target.dispose();
@@ -167,12 +160,10 @@ class _ScorePageState extends State<ScorePage> {
   }
 
   void _start(ScoreGame? game) {
-    _sortTimer?.cancel();
     // A bar left from the previous game must not undo in this one.
     _messenger.currentState!.removeCurrentSnackBar();
     setState(() {
       _game = game;
-      _order = game?.ranking() ?? [];
       _pops.clear();
     });
     _save();
@@ -195,7 +186,6 @@ class _ScorePageState extends State<ScorePage> {
       if (!wasReached && game.reached) game.finished = true;
     });
     HapticFeedback.selectionClick();
-    _sortSoon();
     _save();
     if (game.finished) {
       _messenger.currentState!.removeCurrentSnackBar();
@@ -238,15 +228,7 @@ class _ScorePageState extends State<ScorePage> {
       final last = _game!.undo();
       if (last != null) _pops.remove(last.player);
     });
-    _sortSoon();
     _save();
-  }
-
-  void _sortSoon() {
-    _sortTimer?.cancel();
-    _sortTimer = Timer(ScorePage.sortDelay, () {
-      if (mounted) setState(() => _order = _game!.ranking());
-    });
   }
 
   Future<void> _addHeroMidGame() async {
@@ -270,12 +252,7 @@ class _ScorePageState extends State<ScorePage> {
     final cat = _heroes.catFor(trimmed, {for (final p in game.players) p.cat});
     _heroes.remember(trimmed, cat);
     _saveHeroes();
-    setState(() {
-      game.addPlayer(trimmed, cat);
-      _order = [..._order, game.players.length - 1];
-    });
-    // Joining at 0 may put them ahead of someone below 0.
-    _sortSoon();
+    setState(() => game.addPlayer(trimmed, cat));
     _save();
   }
 
@@ -562,6 +539,7 @@ class _ScorePageState extends State<ScorePage> {
     // Name over score take about 66 at 1× text; the buttons stay 48.
     final rowHeight = 82 + 48 + bar + 66 * max(textScale, 1) - 66 + 18;
     final leaders = game.leaders;
+    final order = game.roundOrder();
     return Scaffold(
       appBar: AppBar(
         title: Text(s.hallTitle),
@@ -635,10 +613,10 @@ class _ScorePageState extends State<ScorePage> {
                       ),
                     ),
                   SizedBox(
-                    height: _order.length * rowHeight,
+                    height: order.length * rowHeight,
                     child: Stack(
                       children: [
-                        for (final (position, player) in _order.indexed)
+                        for (final (position, player) in order.indexed)
                           AnimatedPositioned(
                             key: ValueKey(player),
                             duration: const Duration(milliseconds: 450),
