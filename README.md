@@ -2,6 +2,12 @@
 
 <p align="center"><img src="docs/images/icon.png" alt="App icon: a golden twenty-sided die with cat ears over a rune circle" width="128"></p>
 
+<p align="center">
+  <a href="https://github.com/jbdoumenjou/boardgame-companion/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://github.com/jbdoumenjou/boardgame-companion/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
+  <a href="https://github.com/jbdoumenjou/boardgame-companion/releases/latest"><img src="https://img.shields.io/github/v/release/jbdoumenjou/boardgame-companion" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/jbdoumenjou/boardgame-companion" alt="Licence: AGPL-3.0"></a>
+</p>
+
 Helpers for our board game nights. An Android app, and a web version for
 iPhones and other phones: see the install guide in
 [English](https://jbdoumenjou.github.io/boardgame-companion/guide/en/) or
