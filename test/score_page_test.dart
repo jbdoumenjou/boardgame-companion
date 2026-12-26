@@ -1,3 +1,4 @@
+import 'package:boardgame_companion/features/score/known_games.dart';
 import 'package:boardgame_companion/features/score/score_game.dart';
 import 'package:boardgame_companion/features/score/score_page.dart';
 import 'package:boardgame_companion/shared/store.dart';
@@ -470,6 +471,108 @@ void main() {
     await tester.tap(find.byTooltip('One point more for Hugo'));
     await tester.pumpAndSettle();
     expect(find.text('Léa triumphs!'), findsOneWidget);
+  });
+
+  /// Chooses [to] in the list of games, showing [from].
+  Future<void> choose(WidgetTester tester, String from, String to) async {
+    await tester.ensureVisible(find.text(from));
+    await tester.tap(find.text(from));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(to).last);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('Skyjo: at 100 the round is played to its end', (tester) async {
+    final store = MemoryStore();
+    await open(tester, store);
+    await addHero(tester, 'Léa');
+    await addHero(tester, 'Hugo');
+    await choose(tester, 'Any game', 'Skyjo');
+    await begin(tester, []);
+    expect(find.text('Skyjo'), findsOneWidget);
+    expect(saved(store).goal, Goal.lowest);
+    expect(saved(store).target, 100);
+
+    Future<void> score(String name, String points) async {
+      await tester.tap(find.byTooltip('Change the score of $name'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), points);
+      await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+      await tester.pumpAndSettle();
+    }
+
+    // Léa passes 100 first, but Hugo's points are still to come.
+    await score('Léa', '101');
+    expect(saved(store).finished, isFalse);
+    expect(find.text('Last round!'), findsOneWidget);
+    await score('Hugo', '120');
+    expect(saved(store).finished, isFalse);
+    await tester.tap(find.widgetWithText(FilledButton, 'End the quest'));
+    await tester.pumpAndSettle();
+    expect(find.text('Léa triumphs!'), findsOneWidget);
+    expect(saved(store).finished, isTrue);
+    // No round is left to resume.
+    expect(find.text('Resume the quest'), findsNothing);
+
+    // Undo reopens the round.
+    await tester.tap(find.text('Undo the last change'));
+    await tester.pumpAndSettle();
+    expect(find.text('Last round!'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'End the quest'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Rematch'));
+    await tester.pumpAndSettle();
+    expect(find.text('Skyjo'), findsOneWidget);
+    expect(find.text('Round 1'), findsOneWidget);
+  });
+
+  testWidgets('6 qui prend\u00A0! has its French name, and its own limit', (
+    tester,
+  ) async {
+    final game = ScoreGame(
+      players: [Player(name: 'Léa', cat: 0)],
+      known: KnownGame.sixNimmt,
+    );
+    final store = MemoryStore({ScorePage.gameKey: game.toJson()});
+    await open(tester, store, locale: const Locale('fr'));
+    expect(find.text('6 qui prend\u00A0!'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+
+    await open(tester, MemoryStore());
+    await choose(tester, 'Any game', '6 nimmt!');
+    expect(find.text('Lowest wins · Ends at 66'), findsOneWidget);
+  });
+
+  testWidgets('a chosen game can be changed, or left for any game', (
+    tester,
+  ) async {
+    final store = MemoryStore();
+    await open(tester, store);
+    final target = find.widgetWithText(TextField, 'Game ends at (optional)');
+    String shown() => tester.widget<TextField>(target).controller!.text;
+    await choose(tester, 'Any game', 'Skyjo');
+    // A known game shows its settings in one line.
+    expect(find.text('Lowest wins · Ends at 100'), findsOneWidget);
+    expect(target, findsNothing);
+    await tester.tap(find.byTooltip('Change the settings'));
+    await tester.pump();
+    expect(shown(), '100');
+    await choose(tester, 'Skyjo', 'Any game');
+    expect(shown(), isEmpty);
+    expect(
+      tester
+          .widget<SegmentedButton<Goal>>(find.byType(SegmentedButton<Goal>))
+          .selected,
+      {Goal.highest},
+    );
+    await choose(tester, 'Any game', 'Skyjo');
+    await tester.tap(find.byTooltip('Change the settings'));
+    await tester.pump();
+    await tester.enterText(target, '50');
+    await begin(tester, ['Léa']);
+    expect(saved(store).known, KnownGame.skyjo);
+    expect(saved(store).target, 50);
   });
 
   testWidgets('large text: every screen still fits', (tester) async {

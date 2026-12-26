@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../features/first_player/cat_battle.dart';
+import '../features/score/known_games.dart';
 
 /// Every text the app shows, in English and French. Plain Dart: the compiler
 /// refuses a language that misses a text.
@@ -95,6 +96,17 @@ abstract class Strings {
   String get addHero;
   String removeHero(String name);
   String get pastHeroes;
+  String get game;
+  String get anyGame;
+  String get changeRules;
+
+  /// How a known game is scored, in one line.
+  String gameRules({required bool lowestWins, int? target}) => [
+    lowestWins ? this.lowestWins : highestWins,
+    if (target != null) endsAtScore(target),
+  ].join(' · ');
+  String endsAtScore(int target);
+  String gameName(KnownGame game);
   String get highestWins;
   String get lowestWins;
   String get beginQuest;
@@ -308,6 +320,19 @@ class EnglishStrings extends Strings {
   String removeHero(String name) => 'Remove $name';
   @override
   String get pastHeroes => 'Heroes of past quests';
+  @override
+  String get game => 'Game';
+  @override
+  String get anyGame => 'Any game';
+  @override
+  String get changeRules => 'Change the settings';
+  @override
+  String endsAtScore(int target) => 'Ends at $target';
+  @override
+  String gameName(KnownGame game) => switch (game) {
+    KnownGame.sixNimmt => '6 nimmt!',
+    KnownGame.skyjo => 'Skyjo',
+  };
   @override
   String get highestWins => 'Highest wins';
   @override
@@ -572,6 +597,19 @@ class FrenchStrings extends Strings {
   String removeHero(String name) => 'Retirer $name';
   @override
   String get pastHeroes => 'Héros des quêtes passées';
+  @override
+  String get game => 'Jeu';
+  @override
+  String get anyGame => 'N\'importe quel jeu';
+  @override
+  String get changeRules => 'Modifier les réglages';
+  @override
+  String endsAtScore(int target) => 'Fin à $target';
+  @override
+  String gameName(KnownGame game) => switch (game) {
+    KnownGame.sixNimmt => '6 qui prend\u00A0!',
+    KnownGame.skyjo => 'Skyjo',
+  };
   @override
   String get highestWins => 'Le plus haut gagne';
   @override

@@ -1,4 +1,5 @@
 import 'package:boardgame_companion/features/first_player/cat_battle.dart';
+import 'package:boardgame_companion/features/score/known_games.dart';
 import 'package:boardgame_companion/l10n/language_setting.dart';
 import 'package:boardgame_companion/l10n/strings.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -77,6 +78,11 @@ List<String> everyText(Strings s) => [
   s.addHero,
   s.removeHero('Léa'),
   s.pastHeroes,
+  s.game,
+  s.anyGame,
+  s.changeRules,
+  s.gameRules(lowestWins: true, target: 100),
+  for (final game in KnownGame.values) s.gameName(game),
   s.highestWins,
   s.lowestWins,
   s.beginQuest,
@@ -133,7 +139,7 @@ void main() {
         for (var i = 0; i < en.length; i++)
           if (en[i] == fr[i]) en[i],
       },
-      {'TOTAL', 'Total', 'Total 12', 'Scores', 'Pause'},
+      {'TOTAL', 'Total', 'Total 12', 'Scores', 'Pause', 'Skyjo'},
     );
   });
 

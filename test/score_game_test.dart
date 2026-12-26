@@ -1,3 +1,4 @@
+import 'package:boardgame_companion/features/score/known_games.dart';
 import 'package:boardgame_companion/features/score/score_game.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -142,6 +143,13 @@ void main() {
         '"players":[{"name":"A","cat":0,"score":3}],"history":[[0,3]]}',
       );
       expect(old.target, isNull);
+      expect((old.known, old.fullRounds), (null, false));
+      // So does the game of a newer version, as any game.
+      final newer = ScoreGame.fromJson(
+        '{"goal":"lowest","finished":false,"known":"chess",'
+        '"players":[{"name":"A","cat":0,"score":3}],"history":[[0,3]]}',
+      );
+      expect((newer.known, newer.goal), (null, Goal.lowest));
       expect(old.players.single.score, 3);
       expect(old.players.single.joined, 1);
     });
@@ -296,6 +304,30 @@ void main() {
         expect(copy.rounds, 2);
       }
       expect(game([0]).roundsOver, isFalse);
+    });
+
+    test('with full rounds, reaching the goal makes it the last round', () {
+      final g = ScoreGame(
+        players: [Player(name: 'A', cat: 0)],
+        target: 100,
+        known: KnownGame.skyjo,
+      )..add(0, 99);
+      expect(g.lastRound, isFalse);
+      g.add(0, 1);
+      for (final copy in [g, ScoreGame.fromJson(g.toJson())]) {
+        expect(copy.lastRound, isTrue);
+        expect(copy.known, KnownGame.skyjo);
+      }
+      final again = g.rematch();
+      expect(again.known, KnownGame.skyjo);
+      // Over once that round ends, until it is reopened.
+      expect(g.roundsOver, isFalse);
+      g.endRound();
+      expect(g.roundsOver, isTrue);
+      g.undo();
+      expect(g.roundsOver, isFalse);
+      g.undo();
+      expect(g.lastRound, isFalse);
     });
 
     test('rounds survive JSON, and a held change never crosses one', () {
