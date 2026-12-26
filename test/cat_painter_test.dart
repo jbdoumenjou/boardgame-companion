@@ -44,6 +44,105 @@ void main() {
     }
   });
 
+  test('shows the turn order once the battle is over, not before', () {
+    final fingers = [
+      for (final (i, position) in const [
+        Offset(80, 700),
+        Offset(320, 700),
+        Offset(80, 100),
+        Offset(320, 100),
+      ].indexed)
+        Finger(
+          id: i,
+          position: position,
+          color: fingerPalette[i],
+          effect: FingerEffect.pulse,
+          hero: CatHero.values[i],
+        ),
+    ];
+    final battle = CatBattle(cats: [0, 1, 2, 3], winner: 2, random: Random(0));
+    CatPainter at(Duration time, {bool showOrder = true}) => CatPainter(
+      fingers: fingers,
+      battle: battle,
+      time: 1.5,
+      countdownProgress: null,
+      battleTime: time,
+      showOrder: showOrder,
+      strings: const EnglishStrings(),
+    );
+    void Function(Canvas) paint(Duration time) =>
+        (canvas) => at(time).paint(canvas, const Size(400, 800));
+
+    final end = CatBattle.stepDuration * battle.attacks.length;
+    const tick = Duration(milliseconds: 10);
+    for (var t = Duration.zero; t <= end; t += tick) {
+      expect(at(t).places, isEmpty, reason: '$t');
+    }
+    expect(at(battle.duration, showOrder: false).places, isEmpty);
+    for (final t in [end + tick, battle.duration]) {
+      final places = at(t).places;
+      expect(places.values, unorderedEquals([1, 2, 3, 4]));
+      expect(places[2], 1, reason: 'the winner plays first');
+      for (final a in battle.attacks.where((a) => a.knockOut)) {
+        expect(places[a.target], battle.placeOf(a.target));
+      }
+      // "Victory!" and a number for each finger.
+      expect(paint(t), paintsExactlyCountTimes(#drawParagraph, 5));
+    }
+  });
+
+  test('each place faces its player, even with fingers side by side', () {
+    const size = Size(420, 840);
+    final fingers = [
+      for (final (i, position) in const [
+        Offset(35, 780),
+        Offset(105, 780),
+        Offset(175, 780),
+        Offset(245, 780),
+        Offset(315, 780),
+        Offset(385, 780),
+        // The very middle has no side: read from the bottom.
+        Offset(210, 420),
+      ].indexed)
+        Finger(
+          id: i,
+          position: position,
+          color: fingerPalette[i],
+          effect: FingerEffect.pulse,
+          hero: CatHero.values[i % CatHero.values.length],
+        ),
+    ];
+    final battle = CatBattle(
+      cats: [for (final f in fingers) f.id],
+      winner: 2,
+      random: Random(0),
+    );
+    final canvas = TestRecordingCanvas();
+    CatPainter(
+      fingers: fingers,
+      battle: battle,
+      time: 1.5,
+      countdownProgress: null,
+      battleTime: battle.duration,
+      showOrder: true,
+      strings: const EnglishStrings(),
+    ).paint(canvas, size);
+
+    // The numbers come last, each moved to its finger, then turned.
+    final calls = [for (final call in canvas.invocations) call.invocation];
+    final turns = [
+      for (final (i, call) in calls.indexed)
+        if (call.memberName == #drawParagraph)
+          calls[i - 1].positionalArguments.single as double,
+    ];
+    final angles = turns.sublist(turns.length - fingers.length);
+    for (final (i, f) in fingers.indexed) {
+      final fromCenter = f.position - size.center(Offset.zero);
+      final facing = i == 6 ? 0.0 : fromCenter.direction - pi / 2;
+      expect(angles[i], closeTo(facing, 1e-9), reason: 'finger $i');
+    }
+  });
+
   testWidgets('in a duel, nothing shows who attacks before the outcome', (
     tester,
   ) async {

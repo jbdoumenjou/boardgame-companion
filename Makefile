@@ -1,7 +1,7 @@
 # Same checks as the CI. Run `make ci` before pushing.
 # Document a target with `## <description>` on its line to list it in `make help`.
 
-.PHONY: help ci format analyze test web-test android-test check-signing web icon timer-gif scores-gif
+.PHONY: help ci format analyze test web-test android-test check-signing web icon cats-gif timer-gif scores-gif
 .DEFAULT_GOAL := help
 
 help: ## List the available commands
@@ -36,6 +36,9 @@ web: ## Build the web app for GitHub Pages into build/web
 
 icon: ## Draw the app icon into the Android and web resources and docs/images
 	flutter test tool/icon_test.dart
+
+cats-gif: ## Record the cat battle's README GIF (needs ImageMagick)
+	$(call gif,cats)
 
 timer-gif: ## Record the sand timer's README GIF (needs ImageMagick)
 	$(call gif,timer)

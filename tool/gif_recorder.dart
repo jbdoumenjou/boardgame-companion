@@ -28,12 +28,14 @@ class GifRecorder {
   final _manifest = StringBuffer();
   var _n = 0;
 
-  Future<void> start(Widget home, {Store? store}) async {
+  /// Give [heavy] for a screen that writes in the heaviest Roboto.
+  Future<void> start(Widget home, {Store? store, bool heavy = false}) async {
     await tester.runAsync(() async {
       // flutter_tester lives in bin/cache/artifacts/engine/<platform>/.
       final artifacts = File(Platform.resolvedExecutable).parent.parent.parent;
       final material = '${artifacts.path}/material_fonts';
       await _font('Roboto', ['$material/Roboto-Regular.ttf']);
+      if (heavy) await _font('Roboto', ['$material/Roboto-Black.ttf']);
       await _font('MaterialIcons', ['$material/MaterialIcons-Regular.otf']);
       // The phone's serif is Noto Serif; Roboto if this machine lacks it.
       await _font('serif', [

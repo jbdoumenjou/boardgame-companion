@@ -104,6 +104,18 @@ class PickerRound {
     return _winner = candidates[_random.nextInt(candidates.length)];
   }
 
+  /// Draws the turn order once a player is picked: the winner, then the
+  /// others at random.
+  List<Finger> drawOrder() {
+    final first = _winner;
+    if (first == null) throw StateError('pick the first player first');
+    final others = [
+      for (final f in _fingers.values)
+        if (f != first) f,
+    ];
+    return [first, ...others..shuffle(_random)];
+  }
+
   /// Clears the result and keeps only the fingers still on the screen.
   void reset() {
     _winner = null;

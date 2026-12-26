@@ -16,10 +16,12 @@ iPhones and other phones: see the install guide in
 - **First player**: every player puts a finger on the screen; one is picked at
   random. In the cat battle mode (🐾 button), every finger summons a tiny cat
   warrior; the cats fight with random spells until only the first player's
-  cat is left standing. All drawings are made in code: no third-party assets.
+  cat is left standing. The 1-2-3 button, off at first, shows every player's
+  place in the turn order, with or without cats: in a battle, the first cat
+  knocked out plays last. All drawings are made in code: no third-party assets.
 
 <p align="center">
-  <img src="docs/images/cat-battle.gif" alt="Four cats summoned around the screen fight with a fish slap and spells until the green cat is crowned" width="300">
+  <img src="docs/images/cats.gif" alt="Four cats summoned around the screen fight with a fish slap and spells until one cat is crowned, then each finger's circle shows its place in the turn order" width="300">
 </p>
 
 - **Dice**: roll 1 to 20 dice of 3, 4, 6, 8, 10, 12, 20 or 100 sides on a

@@ -24,6 +24,47 @@ void main() {
     }
   });
 
+  test('the turn order is the knock-outs, from the last to the first', () {
+    for (var seed = 0; seed < 200; seed++) {
+      final random = Random(seed);
+      final cats = [for (var i = 0; i < 2 + seed % 9; i++) i * 10];
+      final winner = cats[random.nextInt(cats.length)];
+      final battle = CatBattle(cats: cats, winner: winner, random: random);
+
+      final order = [
+        winner,
+        for (final a in battle.attacks.reversed)
+          if (a.knockOut) a.target,
+      ];
+      expect(order, unorderedEquals(cats));
+      expect(
+        [for (final cat in order) battle.placeOf(cat)],
+        [for (var place = 1; place <= cats.length; place++) place],
+      );
+    }
+  });
+
+  test('every cat gets every place as often', () {
+    const battles = 8000;
+    final counts = {for (var cat = 0; cat < 4; cat++) cat: List.filled(4, 0)};
+    for (var seed = 0; seed < battles; seed++) {
+      final random = Random(seed);
+      final battle = CatBattle(
+        cats: [0, 1, 2, 3],
+        winner: random.nextInt(4),
+        random: random,
+      );
+      for (final MapEntry(key: cat, value: places) in counts.entries) {
+        places[battle.placeOf(cat) - 1]++;
+      }
+    }
+    for (final places in counts.values) {
+      for (final n in places) {
+        expect(n / battles, closeTo(1 / 4, 0.03));
+      }
+    }
+  });
+
   test('no more than maxDodges misses', () {
     for (var seed = 0; seed < 100; seed++) {
       final battle = CatBattle(

@@ -26,7 +26,8 @@ typedef _Cat = ({Finger finger, Offset position, double angle});
 
 /// Draws every finger as a summoning circle, and its cat warrior in the
 /// arena in the middle of the screen: idle while players join, then the
-/// [battle] as it stands [battleTime] after its start, then the victory.
+/// [battle] as it stands [battleTime] after its start, then the victory,
+/// and with [showOrder] each player's place in the turn order.
 class CatPainter extends CustomPainter {
   CatPainter({
     required this.fingers,
@@ -35,12 +36,17 @@ class CatPainter extends CustomPainter {
     required this.countdownProgress,
     required this.battleTime,
     required this.strings,
+    this.showOrder = false,
+    this.fontFamily,
   });
 
   final List<Finger> fingers;
 
   /// The shouts and the victory text, in the app's language.
   final Strings strings;
+
+  /// The app's font: a painter does not inherit it.
+  final String? fontFamily;
 
   /// Null until the first player is picked.
   final CatBattle? battle;
@@ -52,6 +58,10 @@ class CatPainter extends CustomPainter {
   final double? countdownProgress;
 
   final Duration battleTime;
+
+  /// Whether the end of the battle shows every player's place in the turn
+  /// order, and not only the winner.
+  final bool showOrder;
 
   Map<int, _Cat> _cats(Size size) {
     final places = placeCats([for (final f in fingers) f.position], size);
@@ -87,6 +97,23 @@ class CatPainter extends CustomPainter {
     };
   }
 
+  /// 0 until the last cat is knocked out, then up to 1 as the winner is
+  /// crowned.
+  double _victory(CatBattle b) {
+    final sinceEnd = battleTime - CatBattle.stepDuration * b.attacks.length;
+    return (sinceEnd.inMicroseconds / CatBattle.victoryDuration.inMicroseconds)
+        .clamp(0.0, 1.0);
+  }
+
+  /// The turn order shown now, by finger id: empty unless [showOrder], and
+  /// until the battle is over, so that nothing hints at it.
+  @visibleForTesting
+  Map<int, int> get places {
+    final b = battle;
+    if (b == null || !showOrder || _victory(b) == 0) return const {};
+    return {for (final f in fingers) f.id: b.placeOf(f.id)};
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     final cats = _cats(size);
@@ -105,11 +132,7 @@ class CatPainter extends CustomPainter {
     final index = steps.floor();
     final t = steps - index;
     final attack = index < b.attacks.length ? b.attacks[index] : null;
-    final victory =
-        ((steps - b.attacks.length) *
-                CatBattle.stepDuration.inMicroseconds /
-                CatBattle.victoryDuration.inMicroseconds)
-            .clamp(0.0, 1.0);
+    final victory = _victory(b);
     final hits = b.hitsAt(battleTime);
     final winner = cats[b.winner];
 
@@ -118,10 +141,12 @@ class CatPainter extends CustomPainter {
       paintFlood(canvas, size, f.position, f.color, victory);
     }
 
+    final places = this.places;
     bool isDown(_Cat c) => (b.knockOutStep(c.finger.id) ?? hits) < hits;
     final at = _positions(cats, b);
     for (final cat in cats.values) {
-      _paintCircle(canvas, cat.finger, dim: isDown(cat));
+      // Circles that show a place light up again, below.
+      if (places.isEmpty) _paintCircle(canvas, cat.finger, dim: isDown(cat));
       _paintLink(canvas, cat, dim: isDown(cat));
     }
     // Knocked-out cats lie under the ones still fighting.
@@ -161,6 +186,10 @@ class CatPainter extends CustomPainter {
         color: _gold,
         opacity: min(1, victory * 3),
       );
+    }
+    for (final MapEntry(key: id, value: place) in places.entries) {
+      final f = cats[id]!.finger;
+      _paintPlace(canvas, f, facing(f.position, size), place, victory);
     }
   }
 
@@ -271,21 +300,22 @@ class CatPainter extends CustomPainter {
     Finger f, {
     double? charge,
     bool dim = false,
+    double ring = _ring,
   }) {
     final c = f.position;
     final a = dim ? 0.3 : 1.0;
     Color tint(double alpha) => f.color.withValues(alpha: alpha * a);
     canvas
-      ..drawCircle(c, _ring, Paint()..color = tint(0.15))
-      ..drawCircle(c, _ring, _stroke(tint(0.9), 2))
-      ..drawCircle(c, _ring * 0.7, _stroke(tint(0.6), 1.5));
+      ..drawCircle(c, ring, Paint()..color = tint(0.15))
+      ..drawCircle(c, ring, _stroke(tint(0.9), 2))
+      ..drawCircle(c, ring * 0.7, _stroke(tint(0.6), 1.5));
     Offset at(double angle, double radius) =>
         c + Offset(cos(angle), sin(angle)) * radius;
     // A six-pointed star turning one way, runes turning the other.
     final star = Path();
     for (var k = 0; k < 2; k++) {
       for (var j = 0; j < 3; j++) {
-        final p = at(time * 0.5 + (k + 2 * j) * pi / 3, _ring * 0.7);
+        final p = at(time * 0.5 + (k + 2 * j) * pi / 3, ring * 0.7);
         j == 0 ? star.moveTo(p.dx, p.dy) : star.lineTo(p.dx, p.dy);
       }
       star.close();
@@ -293,20 +323,51 @@ class CatPainter extends CustomPainter {
     canvas.drawPath(star, _stroke(tint(0.6), 1.5));
     for (var i = 0; i < 8; i++) {
       canvas.drawCircle(
-        at(-time * 0.8 + i * pi / 4, _ring * 0.85),
+        at(-time * 0.8 + i * pi / 4, ring * 0.85),
         2,
         Paint()..color = tint(0.9),
       );
     }
     if (charge != null) {
       canvas.drawArc(
-        Rect.fromCircle(center: c, radius: _ring),
+        Rect.fromCircle(center: c, radius: ring),
         -pi / 2,
         2 * pi * charge,
         false,
         _stroke(_white.withValues(alpha: 0.9), 4),
       );
     }
+  }
+
+  /// The [place] of [f]'s player in the turn order, at the heart of their
+  /// summoning circle and turned by [angle] to face them. The circle grows
+  /// and lights up again as [victory] starts.
+  void _paintPlace(
+    Canvas canvas,
+    Finger f,
+    double angle,
+    int place,
+    double victory,
+  ) {
+    final pop = Curves.easeOutBack.transform(min(1, victory * 3));
+    final ring = _ring * (1 + 0.3 * pop);
+    _paintCircle(canvas, f, ring: ring);
+    // A shadow over the middle of the star keeps the number readable.
+    final heart = Rect.fromCircle(center: f.position, radius: ring * 0.6);
+    canvas.drawCircle(
+      f.position,
+      heart.width / 2,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            _ink,
+            _ink.withValues(alpha: 0.9),
+            _ink.withValues(alpha: 0),
+          ],
+          stops: const [0, 0.4, 1],
+        ).createShader(heart),
+    );
+    paintPlace(canvas, place, f.position, angle, 38 * pop, fontFamily);
   }
 
   /// The spell on its way, [s] going from 0 at launch to 1 on impact.
@@ -482,30 +543,17 @@ class CatPainter extends CustomPainter {
     Color color = _white,
     double opacity = 1,
   }) {
-    final painter = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: TextStyle(
-          fontSize: size,
-          fontWeight: FontWeight.w900,
-          color: color.withValues(alpha: opacity),
-          shadows: [
-            Shadow(blurRadius: 4, color: _ink.withValues(alpha: opacity)),
-          ],
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    canvas
-      ..save()
-      ..translate(cat.position.dx, cat.position.dy)
-      ..rotate(cat.angle);
-    painter.paint(
+    paintTurned(
       canvas,
-      Offset(-painter.width / 2, -height - painter.height / 2),
+      text,
+      cat.position,
+      cat.angle,
+      height: height,
+      size: size,
+      color: color,
+      opacity: opacity,
+      fontFamily: fontFamily,
     );
-    canvas.restore();
-    painter.dispose();
   }
 
   // The screen repaints every frame while something is animating.
@@ -524,10 +572,7 @@ List<({Offset position, double angle})> placeCats(
 ) {
   final center = size.center(Offset.zero);
   final radius = size.shortestSide * 0.28;
-  final sides = [
-    for (final f in fingers)
-      (f - center).distance < 1 ? pi / 2 : (f - center).direction,
-  ];
+  final sides = [for (final f in fingers) sideOf(f, size)];
   if (sides.length > 1) {
     _spread(sides, min(2 * pi / sides.length * 0.95, _r * 2.6 / radius));
   }

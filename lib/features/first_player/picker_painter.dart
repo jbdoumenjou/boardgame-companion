@@ -8,7 +8,12 @@ import 'picker_round.dart';
 const _fingerRadius = 44.0;
 const _progressRadius = 80.0;
 
-/// Draws every finger with its effect, the countdown, and the winner reveal.
+const _ink = Color(0xFF212121);
+const _white = Color(0xFFFFFFFF);
+const _gold = Color(0xFFFFD54F);
+
+/// Draws every finger with its effect, the countdown, and the winner reveal,
+/// or every player's place in the turn order.
 class PickerPainter extends CustomPainter {
   PickerPainter({
     required this.fingers,
@@ -16,6 +21,8 @@ class PickerPainter extends CustomPainter {
     required this.time,
     required this.countdownProgress,
     required this.reveal,
+    this.places = const {},
+    this.fontFamily,
   });
 
   final List<Finger> fingers;
@@ -30,6 +37,13 @@ class PickerPainter extends CustomPainter {
   /// 0 to 1 while the winner is revealed.
   final double reveal;
 
+  /// Every player's place in the turn order, by finger id. Empty to show
+  /// the winner alone.
+  final Map<int, int> places;
+
+  /// The app's font: a painter does not inherit it.
+  final String? fontFamily;
+
   @override
   void paint(Canvas canvas, Size size) {
     final w = winner;
@@ -42,7 +56,7 @@ class PickerPainter extends CustomPainter {
       if (w != null) {
         if (identical(f, w)) {
           scale = 1 + 0.5 * Curves.easeOutBack.transform(reveal);
-        } else {
+        } else if (places.isEmpty) {
           opacity = 1 - Curves.easeIn.transform(reveal);
         }
       }
@@ -51,6 +65,23 @@ class PickerPainter extends CustomPainter {
       final progress = countdownProgress;
       if (progress != null) {
         _paintCountdown(canvas, f.position, progress);
+      }
+      final place = places[f.id];
+      if (place != null && reveal > 0) {
+        final pop = scale * Curves.easeOutBack.transform(reveal);
+        canvas.drawCircle(
+          f.position,
+          _fingerRadius * 0.75 * pop,
+          Paint()..color = _ink,
+        );
+        paintPlace(
+          canvas,
+          place,
+          f.position,
+          facing(f.position, size),
+          42 * pop,
+          fontFamily,
+        );
       }
     }
   }
@@ -121,6 +152,80 @@ void paintFlood(
     maxRadius * Curves.easeOut.transform(progress),
     Paint()..color = color.withValues(alpha: 0.3),
   );
+}
+
+/// The direction of [finger] from the middle of the screen, in radians; the
+/// bottom for a finger in the very middle.
+double sideOf(Offset finger, Size size) {
+  final d = finger - size.center(Offset.zero);
+  return d.distance < 1 ? pi / 2 : d.direction;
+}
+
+/// How far to turn what is drawn for the player at [finger], so that they
+/// see it upright from their side of the table.
+double facing(Offset finger, Size size) => sideOf(finger, size) - pi / 2;
+
+/// A player's [place] in the turn order, centered on [center] and turned by
+/// [angle].
+void paintPlace(
+  Canvas canvas,
+  int place,
+  Offset center,
+  double angle,
+  double size,
+  String? fontFamily,
+) => paintTurned(
+  canvas,
+  '$place',
+  center,
+  angle,
+  size: size,
+  color: place == 1 ? _gold : _white,
+  // Seen from the other side of the table, a 6 reads as a 9.
+  underline: place == 6 || place == 9,
+  fontFamily: fontFamily,
+);
+
+/// [text] turned by [angle], [height] above [origin].
+void paintTurned(
+  Canvas canvas,
+  String text,
+  Offset origin,
+  double angle, {
+  double height = 0,
+  required double size,
+  required Color color,
+  double opacity = 1,
+  bool underline = false,
+  String? fontFamily,
+}) {
+  final painter = TextPainter(
+    text: TextSpan(
+      text: text,
+      style: TextStyle(
+        fontFamily: fontFamily,
+        fontSize: size,
+        fontWeight: FontWeight.w900,
+        color: color.withValues(alpha: opacity),
+        decoration: underline ? TextDecoration.underline : null,
+        decorationColor: color,
+        shadows: [
+          Shadow(blurRadius: 4, color: _ink.withValues(alpha: opacity)),
+        ],
+      ),
+    ),
+    textDirection: TextDirection.ltr,
+  )..layout();
+  canvas
+    ..save()
+    ..translate(origin.dx, origin.dy)
+    ..rotate(angle);
+  painter.paint(
+    canvas,
+    Offset(-painter.width / 2, -height - painter.height / 2),
+  );
+  canvas.restore();
+  painter.dispose();
 }
 
 /// A ring around a finger that fills up until the pick.

@@ -1,4 +1,5 @@
 import 'package:boardgame_companion/l10n/strings.dart';
+import 'package:boardgame_companion/main.dart';
 import 'package:boardgame_companion/shared/store.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,7 +13,7 @@ Widget localized(
   Locale locale = const Locale('en'),
   Store? store,
 }) => StoreScope(
-  store: store ?? MemoryStore(),
+  store: _PhoneStore(store ?? MemoryStore()),
   child: MaterialApp(
     locale: locale,
     supportedLocales: Strings.supportedLocales,
@@ -44,6 +45,28 @@ List<String> readAloud() => [
           .evaluate())
     node.label,
 ];
+
+/// [_store], refusing like the phone's storage any key that is not in
+/// [storeKeys].
+class _PhoneStore extends Store {
+  _PhoneStore(this._store);
+
+  final Store _store;
+
+  String _known(String key) => storeKeys.contains(key)
+      ? key
+      : throw ArgumentError('$key is missing from storeKeys');
+
+  @override
+  String? read(String key) => _store.read(_known(key));
+
+  @override
+  Future<void> write(String key, String value) =>
+      _store.write(_known(key), value);
+
+  @override
+  Future<void> remove(String key) => _store.remove(_known(key));
+}
 
 /// A storage that reads [values] but fails every write, like a full disk.
 class FullStore extends MemoryStore {
