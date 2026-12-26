@@ -20,7 +20,8 @@ class ScorePage extends StatefulWidget {
 
   static const gameKey = 'score_game';
   static const heroesKey = 'score_heroes';
-  static const keys = {gameKey, heroesKey};
+  static const partiesKey = 'score_parties';
+  static const keys = {gameKey, heroesKey, partiesKey};
 
   /// Amounts every hero's buttons add, and take away.
   static const amounts = [1, 5, 10];
@@ -38,8 +39,16 @@ class _ScorePageState extends State<ScorePage> {
   /// The page's own messenger: its undo bars leave with it, so none can
   /// act on a page that is gone.
   final _messenger = GlobalKey<ScaffoldMessengerState>();
-  late final Heroes _heroes = _readHeroes();
-  late ScoreGame? _game = _readGame();
+  late final Heroes _heroes =
+      _read(ScorePage.heroesKey, Heroes.fromJson, 'Past heroes') ?? Heroes();
+  late final LastParties _lastParties =
+      _read(ScorePage.partiesKey, LastParties.fromJson, 'Last parties') ??
+      LastParties();
+  late ScoreGame? _game = _read(
+    ScorePage.gameKey,
+    ScoreGame.fromJson,
+    'Saved game',
+  );
 
   // Gathering the party.
   final _party = <Player>[];
@@ -57,24 +66,14 @@ class _ScorePageState extends State<ScorePage> {
   final _pops = <int, ({int amount, int id})>{};
   var _popId = 0;
 
-  Heroes _readHeroes() {
-    final json = _store.read(ScorePage.heroesKey);
-    if (json == null) return Heroes();
-    try {
-      return Heroes.fromJson(json);
-    } on Object catch (error) {
-      debugPrint('Past heroes unreadable, starting over: $error');
-      return Heroes();
-    }
-  }
-
-  ScoreGame? _readGame() {
-    final json = _store.read(ScorePage.gameKey);
+  /// What was saved under [key]; null if nothing, or unreadable.
+  T? _read<T>(String key, T Function(String json) parse, String what) {
+    final json = _store.read(key);
     if (json == null) return null;
     try {
-      return ScoreGame.fromJson(json);
+      return parse(json);
     } on Object catch (error) {
-      debugPrint('Saved game unreadable, starting over: $error');
+      debugPrint('$what unreadable, starting over: $error');
       return null;
     }
   }
@@ -116,8 +115,10 @@ class _ScorePageState extends State<ScorePage> {
   void _forget(String name) {
     final forgotten = _heroes.forget(name);
     if (forgotten == null) return;
+    final parties = _lastParties.forget(name);
     setState(() {});
     _saveHeroes();
+    _saveParties();
     final s = Strings.of(context);
     _messenger.currentState!
       ..removeCurrentSnackBar()
@@ -132,8 +133,12 @@ class _ScorePageState extends State<ScorePage> {
             label: s.undo,
             textColor: arcaneGold,
             onPressed: () {
-              setState(() => _heroes.restore(name, forgotten));
+              setState(() {
+                _heroes.restore(name, forgotten);
+                _lastParties.restore(parties);
+              });
               _saveHeroes();
+              _saveParties();
             },
           ),
         ),
@@ -142,6 +147,9 @@ class _ScorePageState extends State<ScorePage> {
 
   void _saveHeroes() =>
       unawaited(_store.tryWrite(ScorePage.heroesKey, _heroes.toJson()));
+
+  void _saveParties() =>
+      unawaited(_store.tryWrite(ScorePage.partiesKey, _lastParties.toJson()));
 
   /// Fills in the settings of [game], or clears them for any game.
   void _choose(KnownGame? game) => setState(() {
@@ -162,15 +170,16 @@ class _ScorePageState extends State<ScorePage> {
       return n == null || n <= 0 ? null : n;
     }
 
-    _start(
-      ScoreGame(
-        players: List.of(_party),
-        goal: _goal,
-        target: positive(_target),
-        rounds: positive(_rounds),
-        known: _known,
-      ),
+    final game = ScoreGame(
+      players: List.of(_party),
+      goal: _goal,
+      target: positive(_target),
+      rounds: positive(_rounds),
+      known: _known,
     );
+    _lastParties.remember(game);
+    _saveParties();
+    _start(game);
     _party.clear();
   }
 
@@ -271,6 +280,8 @@ class _ScorePageState extends State<ScorePage> {
     _heroes.remember(trimmed, cat);
     _saveHeroes();
     setState(() => game.addPlayer(trimmed, cat));
+    _lastParties.remember(game);
+    _saveParties();
     _save();
   }
 
@@ -419,6 +430,7 @@ class _ScorePageState extends State<ScorePage> {
       for (final name in _heroes.names)
         if (!_party.any((p) => p.name == name)) name,
     ];
+    final lastParty = _lastParties.of(_known);
     return Scaffold(
       appBar: AppBar(title: Text(s.scores)),
       body: SafeArea(
@@ -474,6 +486,18 @@ class _ScorePageState extends State<ScorePage> {
               ),
             ],
             const SizedBox(height: 16),
+            if (_party.isEmpty && lastParty.isNotEmpty)
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.all(12),
+                ),
+                icon: const Icon(Icons.groups),
+                label: Text(
+                  '${s.sameParty}\n${lastParty.join(', ')}',
+                  textAlign: TextAlign.center,
+                ),
+                onPressed: () => lastParty.forEach(_addToParty),
+              ),
             for (final p in _party)
               ListTile(
                 leading: CatAvatar(look: CatLook.forIndex(p.cat), size: 48),

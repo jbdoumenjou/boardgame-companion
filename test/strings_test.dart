@@ -78,6 +78,7 @@ List<String> everyText(Strings s) => [
   s.addHero,
   s.removeHero('Léa'),
   s.pastHeroes,
+  s.sameParty,
   s.game,
   s.anyGame,
   s.changeRules,

@@ -38,7 +38,8 @@ iPhones and other phones: see the install guide in
   - **Party:** type each name; every hero gets a cat warrior, among 660.
     One field finds or makes a hero: past heroes are suggested as you
     type ("lea" finds Léa, with the same cat), then "+ New hero". The ✕
-    on a past hero's chip forgets them.
+    on a past hero's chip forgets them. "Same party as last time" brings
+    back everyone from the last quest of the chosen game.
   - **Score:** −10 −5 −1 +1 +5 +10 under each hero; hold one to repeat.
     Tap a score for any amount.
   - **Undo:** the bar under the screen, or the ↶ button, takes it back.
