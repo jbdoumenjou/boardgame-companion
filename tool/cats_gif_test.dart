@@ -3,8 +3,11 @@
 // with ImageMagick. It lives outside test/ so that CI does not run it.
 import 'dart:math';
 
+import 'package:boardgame_companion/features/first_player/cat_battle.dart';
+import 'package:boardgame_companion/features/first_player/cat_painter.dart';
 import 'package:boardgame_companion/features/first_player/first_player_page.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'gif_recorder.dart';
 
@@ -33,9 +36,22 @@ void main() {
     for (final finger in fingers) {
       await finger.up();
     }
-    while (find.text('Touch the screen for a new round').evaluate().isEmpty) {
+    bool ordered() => tester
+        .widgetList<CustomPaint>(find.byType(CustomPaint))
+        .any(
+          (w) => switch (w.painter) {
+            // This recorder is a test too, only outside test/.
+            // ignore: invalid_use_of_visible_for_testing_member
+            CatPainter(:final places) => places.isNotEmpty,
+            _ => false,
+          },
+        );
+    while (!ordered()) {
       await gif.film(const Duration(milliseconds: 100));
     }
+    // Ends on the turn order, before the hint for a new round covers it.
+    await gif.film(CatBattle.victoryDuration);
+    expect(find.text('Touch the screen for a new round'), findsNothing);
     await gif.shot(250);
     await gif.finish();
   });

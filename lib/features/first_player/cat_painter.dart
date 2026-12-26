@@ -181,7 +181,8 @@ class CatPainter extends CustomPainter {
       );
     }
     for (final MapEntry(key: id, value: place) in places.entries) {
-      _paintPlace(canvas, cats[id]!, place, victory);
+      final f = cats[id]!.finger;
+      _paintPlace(canvas, f, _facing(f.position, size), place, victory);
     }
   }
 
@@ -330,10 +331,15 @@ class CatPainter extends CustomPainter {
     }
   }
 
-  /// [cat]'s [place] in the turn order, in its player's circle and facing
-  /// them. It pops up as [victory] starts.
-  void _paintPlace(Canvas canvas, _Cat cat, int place, double victory) {
-    final f = cat.finger;
+  /// The [place] of [f]'s player in the turn order, in their circle and
+  /// turned by [angle] to face them. It pops up as [victory] starts.
+  void _paintPlace(
+    Canvas canvas,
+    Finger f,
+    double angle,
+    int place,
+    double victory,
+  ) {
     final pop = Curves.easeOutBack.transform(min(1, victory * 3));
     canvas
       ..drawCircle(f.position, _ring * pop, Paint()..color = _ink)
@@ -341,7 +347,7 @@ class CatPainter extends CustomPainter {
     _paintText(
       canvas,
       '$place',
-      (finger: f, position: f.position, angle: cat.angle),
+      (finger: f, position: f.position, angle: angle),
       0,
       size: 42 * pop,
       color: place == 1 ? _gold : _white,
@@ -558,6 +564,17 @@ class CatPainter extends CustomPainter {
   bool shouldRepaint(CatPainter oldDelegate) => true;
 }
 
+/// The direction of [finger] from the middle of the screen, in radians; the
+/// bottom for a finger in the very middle.
+double _side(Offset finger, Size size) {
+  final d = finger - size.center(Offset.zero);
+  return d.distance < 1 ? pi / 2 : d.direction;
+}
+
+/// How far to turn what is drawn for the player at [finger], so that they
+/// see it upright from their side of the table.
+double _facing(Offset finger, Size size) => _side(finger, size) - pi / 2;
+
 /// Where the cats summoned by fingers at [fingers] stand, in the same order:
 /// on a ring in the middle of the screen, each on its finger's side, spread
 /// out so that they do not overlap. Heads point to the middle, so players
@@ -569,10 +586,7 @@ List<({Offset position, double angle})> placeCats(
 ) {
   final center = size.center(Offset.zero);
   final radius = size.shortestSide * 0.28;
-  final sides = [
-    for (final f in fingers)
-      (f - center).distance < 1 ? pi / 2 : (f - center).direction,
-  ];
+  final sides = [for (final f in fingers) _side(f, size)];
   if (sides.length > 1) {
     _spread(sides, min(2 * pi / sides.length * 0.95, _r * 2.6 / radius));
   }

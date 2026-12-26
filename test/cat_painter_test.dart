@@ -89,6 +89,57 @@ void main() {
     }
   });
 
+  test('each place faces its player, even with fingers side by side', () {
+    const size = Size(420, 840);
+    final fingers = [
+      for (final (i, position) in const [
+        Offset(35, 780),
+        Offset(105, 780),
+        Offset(175, 780),
+        Offset(245, 780),
+        Offset(315, 780),
+        Offset(385, 780),
+        // The very middle has no side: read from the bottom.
+        Offset(210, 420),
+      ].indexed)
+        Finger(
+          id: i,
+          position: position,
+          color: fingerPalette[i],
+          effect: FingerEffect.pulse,
+          hero: CatHero.values[i % CatHero.values.length],
+        ),
+    ];
+    final battle = CatBattle(
+      cats: [for (final f in fingers) f.id],
+      winner: 2,
+      random: Random(0),
+    );
+    final canvas = TestRecordingCanvas();
+    CatPainter(
+      fingers: fingers,
+      battle: battle,
+      time: 1.5,
+      countdownProgress: null,
+      battleTime: battle.duration,
+      strings: const EnglishStrings(),
+    ).paint(canvas, size);
+
+    // The numbers come last, each moved to its finger, then turned.
+    final calls = [for (final call in canvas.invocations) call.invocation];
+    final turns = [
+      for (final (i, call) in calls.indexed)
+        if (call.memberName == #drawParagraph)
+          calls[i - 1].positionalArguments.single as double,
+    ];
+    final angles = turns.sublist(turns.length - fingers.length);
+    for (final (i, f) in fingers.indexed) {
+      final fromCenter = f.position - size.center(Offset.zero);
+      final facing = i == 6 ? 0.0 : fromCenter.direction - pi / 2;
+      expect(angles[i], closeTo(facing, 1e-9), reason: 'finger $i');
+    }
+  });
+
   testWidgets('in a duel, nothing shows who attacks before the outcome', (
     tester,
   ) async {
