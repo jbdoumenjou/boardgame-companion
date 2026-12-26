@@ -136,6 +136,29 @@ void main() {
     expect(find.text('Summon the party'), findsOneWidget);
   });
 
+  testWidgets('has readable text, and buttons easy to tap', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 2.6;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      app(null, const VersionStatus('0.4.0', checked: true)),
+    );
+    await tester.pump();
+    await expectAccessible(tester, 'up to date');
+    await tester.tap(find.byTooltip('Language'));
+    await tester.pumpAndSettle();
+    await expectAccessible(tester, 'languages');
+    await tester.tap(
+      find.widgetWithText(CheckedPopupMenuItem<String>, 'English'),
+    );
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(
+      app(null, const VersionStatus('0.4.0', newer: '0.5.0')),
+    );
+    await tester.pumpAndSettle();
+    await expectAccessible(tester, 'a new version');
+  });
+
   testWidgets('opens the sand timer', (tester) async {
     await tester.pumpWidget(app());
     await tester.ensureVisible(find.text('Sand timer'));

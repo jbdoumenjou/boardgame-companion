@@ -248,6 +248,28 @@ void main() {
     expect(find.text('Red: a 1, a critical fail.'), findsNothing);
   });
 
+  testWidgets('has readable text, and buttons easy to tap', (tester) async {
+    await openDice(tester);
+    await expectAccessible(tester, 'before a roll');
+    await tester.tap(find.text('d4'));
+    for (var i = 0; i < 4; i++) {
+      await tester.tap(find.byTooltip('More dice'));
+      await tester.pump();
+    }
+    await roll(tester);
+    await tester.pumpAndSettle();
+    // Everything a roll can show, down to the count per face.
+    expect(find.text('Critical success'), findsOneWidget);
+    expect(find.text('Critical fail'), findsOneWidget);
+    await expectAccessible(tester, 'rolled');
+    await tester.ensureVisible(find.text('BY VALUE'));
+    await tester.pumpAndSettle();
+    await expectAccessible(tester, 'count per face');
+    await tester.tap(find.byTooltip('How it works'));
+    await tester.pumpAndSettle();
+    await expectAccessible(tester, 'help');
+  });
+
   testWidgets('counts rolls and resets for a new turn', (tester) async {
     await openDice(tester);
     IconButton reset() => tester.widget<IconButton>(
