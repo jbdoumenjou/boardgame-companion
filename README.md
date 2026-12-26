@@ -39,7 +39,8 @@ iPhones and other phones: see the install guide in
     One field finds or makes a hero: past heroes are suggested as you
     type ("lea" finds Léa, with the same cat), then "+ New hero". The ✕
     on a past hero's chip forgets them. "Same party as last time" brings
-    back everyone from the last quest of the chosen game.
+    back everyone from the last quest of the chosen game. Drag the
+    handle in front of a hero to put the party in table order.
   - **Score:** −10 −5 −1 +1 +5 +10 under each hero; hold one to repeat.
     Tap a score for any amount.
   - **Undo:** the bar under the screen, or the ↶ button, takes it back.
@@ -58,7 +59,7 @@ iPhones and other phones: see the install guide in
     the app.
 
 <p align="center">
-  <img src="docs/images/scores.gif" alt="Arya, Saori and Olivia are picked from past heroes, and Tom is made with + New hero, for 3 rounds. In the Hall of Legends, points are added round the table: the crown follows the leader while the rows keep their place, and Next round slides them to their rank. A second round, the score sheet, the last round, then Arya triumphs" width="300">
+  <img src="docs/images/scores.gif" alt="Arya, Saori and Olivia are picked from past heroes, and Tom is made with + New hero, then dragged to second place at the table, for 3 rounds. In the Hall of Legends, points are added round the table: the crown follows the leader while the rows keep their place, and Next round slides them to their rank. A second round, the score sheet, the last round, then Arya triumphs" width="300">
 </p>
 
 - **Sand timer**: a turn timer for Pictionary, Time's Up or Boggle.

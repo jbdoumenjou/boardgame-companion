@@ -3,6 +3,7 @@ import 'package:boardgame_companion/features/score/score_game.dart';
 import 'package:boardgame_companion/features/score/score_page.dart';
 import 'package:boardgame_companion/shared/store.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -72,6 +73,56 @@ void main() {
     await tester.tap(find.byTooltip('Remove Hugo'));
     await tester.pump();
     expect(find.text('Hugo'), findsNothing);
+  });
+
+  testWidgets('heroes are dragged into table order', (tester) async {
+    final store = MemoryStore();
+    await open(tester, store);
+    final names = ['Arya', 'Léa', 'Tom'];
+    for (final name in names) {
+      await addHero(tester, name);
+    }
+    await tester.pumpAndSettle();
+    final handles = find.byIcon(Icons.drag_handle);
+    final up = tester.getCenter(handles.first) - tester.getCenter(handles.last);
+    await tester.timedDrag(handles.last, up, const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(shownOrder(tester, names), ['Tom', 'Arya', 'Léa']);
+
+    // The Hall and the score sheet follow the table.
+    await begin(tester, []);
+    expect(shownOrder(tester, names), ['Tom', 'Arya', 'Léa']);
+    await tester.tap(find.byTooltip('Score sheet'));
+    await tester.pumpAndSettle();
+    final columns = tester.widget<DataTable>(find.byType(DataTable)).columns;
+    expect(
+      [
+        for (final column in columns.skip(1))
+          ((column.label as Column).children.last as Text).data,
+      ],
+      ['Tom', 'Arya', 'Léa'],
+    );
+
+    // So does the saved quest, and its rematch.
+    for (final game in [saved(store), saved(store).rematch()]) {
+      expect([for (final p in game.players) p.name], ['Tom', 'Arya', 'Léa']);
+    }
+  });
+
+  testWidgets('a screen reader can move a hero, in French too', (tester) async {
+    await open(tester, MemoryStore(), locale: const Locale('fr'));
+    for (final name in ['Arya', 'Tom']) {
+      await tester.enterText(find.byType(TextField).first, name);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+    tester.semantics.customAction(
+      find.semantics.byLabel('Tom'),
+      const CustomSemanticsAction(label: 'Déplacer vers le haut'),
+    );
+    await tester.pumpAndSettle();
+    expect(shownOrder(tester, ['Arya', 'Tom']), ['Tom', 'Arya']);
   });
 
   testWidgets('a quest: score, undo, rank, end, rematch', (tester) async {

@@ -37,6 +37,20 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     await gif.shot(80);
+
+    // Tom sits between Arya and Saori.
+    final handles = find.byIcon(Icons.drag_handle);
+    final up =
+        tester.getCenter(handles.at(1)) - tester.getCenter(handles.at(3));
+    final drag = await tester.startGesture(tester.getCenter(handles.at(3)));
+    for (var i = 0; i < 8; i++) {
+      await drag.moveBy(up / 8);
+      await gif.film(const Duration(milliseconds: 100));
+    }
+    await drag.up();
+    await tester.pumpAndSettle();
+    await gif.shot(100);
+
     await tester.enterText(
       find.widgetWithText(TextField, 'Number of rounds (optional)'),
       '3',
@@ -70,10 +84,10 @@ void main() {
 
     // Round 1, round the table: nobody moves until it ends.
     await tap('Arya', 1);
+    await tap('Tom', 5);
     await tap('Saori', 10);
     await tap('Saori', 5);
     await tap('Olivia', 1);
-    await tap('Tom', 5);
     await gif.shot(100);
     await nextRound();
 
