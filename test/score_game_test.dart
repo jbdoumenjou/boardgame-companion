@@ -281,10 +281,7 @@ void main() {
       final filed = ScoreGame(
         players: [for (final n in 'ABC'.split('')) Player(name: n, cat: 0)],
       );
-      // B already has points this round: 7 is their total.
-      filed
-        ..add(1, 3)
-        ..fileRound([12, 7, -2]);
+      filed.fileRound([12, 7, -2]);
       expect([for (final p in filed.players) p.score], [12, 7, -2]);
       expect(filed.round, 2);
       expect(filed.roundStarted, isFalse);
@@ -301,8 +298,7 @@ void main() {
       expect([for (final p in game.players) p.score], [12, 7, -2]);
       game.undo();
       expect(game.round, 1);
-      expect([for (final p in game.players) p.score], [0, 3, 0]);
-      game.undo();
+      expect([for (final p in game.players) p.score], [0, 0, 0]);
       expect(game.history, isEmpty);
     });
 

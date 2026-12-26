@@ -52,9 +52,10 @@ iPhones and other phones: see the install guide in
     the round ends. Highest or lowest wins.
   - **Game:** choose Skyjo or 6 nimmt! and its scoring is set, or any
     game to set it yourself. In these two, "Enter the points" takes
-    everyone's points as a round ends, in table order; an empty field
-    counts 0. Undo takes the whole round back, and keeps what you typed
-    so you can correct it.
+    everyone's points for the round at once, in table order; an empty
+    field counts 0. Undo takes the whole round back, and keeps what you
+    typed so you can correct it. Or use the buttons under each hero, then
+    "Next round", as in any game.
   - **End:** optional, a goal or a number of rounds, whichever comes
     first. When the lowest wins, the goal is the limit. Skyjo and
     6 nimmt! end with the round in which a hero reaches it.

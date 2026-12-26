@@ -207,7 +207,7 @@ class _ScorePageState extends State<ScorePage> {
     final wasReached = game.reached;
     setState(() {
       game.add(player, amount, merge: merge);
-      _typed.remove(player);
+      _typed.clear();
       final total = merge && game.history.isNotEmpty
           ? game.history.last.amount
           : amount;
@@ -262,9 +262,9 @@ class _ScorePageState extends State<ScorePage> {
       final reopened = game.roundStarted ? null : game.sheet.lastOrNull;
       final last = game.undo();
       if (last != null) _pops.remove(last.player);
-      if (reopened == null) {
-        _typed.remove(last?.player);
-      } else {
+      _typed.clear();
+      // Typed at once, the round is typed again to correct it.
+      if (reopened != null && !game.roundStarted) {
         _typed.addAll({for (final (i, n) in reopened.indexed) i: '$n'});
       }
     });
@@ -325,10 +325,6 @@ class _ScorePageState extends State<ScorePage> {
   /// Asks everyone's points for the round, then files it.
   Future<void> _enterRound() async {
     final game = _game!;
-    for (var i = 0; i < game.players.length; i++) {
-      final points = game.roundPoints(i);
-      if (points != 0) _typed.putIfAbsent(i, () => '$points');
-    }
     final filed = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -687,6 +683,8 @@ class _ScorePageState extends State<ScorePage> {
     final rowHeight = 82 + 48 + bar + 66 * max(textScale, 1) - 66 + 18;
     final leaders = game.leaders;
     final order = game.roundOrder();
+    // Until points are given with the buttons.
+    final typeRound = game.fullRounds && !game.roundStarted;
     return Scaffold(
       appBar: AppBar(
         title: Text(switch (game.known) {
@@ -720,14 +718,14 @@ class _ScorePageState extends State<ScorePage> {
             constraints: const BoxConstraints(minHeight: 56),
             child: FilledButton.icon(
               icon: Icon(
-                game.fullRounds
+                typeRound
                     ? Icons.edit_note
                     : game.lastRound
                     ? Icons.flag
                     : Icons.skip_next,
               ),
               label: Text(
-                game.fullRounds
+                typeRound
                     ? s.enterPoints
                     : game.lastRound
                     ? s.endQuest
@@ -738,7 +736,7 @@ class _ScorePageState extends State<ScorePage> {
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              onPressed: game.fullRounds
+              onPressed: typeRound
                   ? _enterRound
                   : game.roundStarted
                   ? _endRound
@@ -758,7 +756,7 @@ class _ScorePageState extends State<ScorePage> {
                 children: [
                   _roundBar(context, game),
                   const SizedBox(height: 12),
-                  if (game.history.isEmpty && !game.fullRounds)
+                  if (game.history.isEmpty)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 12),
                       child: Row(

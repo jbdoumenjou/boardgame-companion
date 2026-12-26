@@ -139,12 +139,12 @@ class ScoreGame {
     if (roundStarted) _history.add(roundEnd);
   }
 
-  /// Files the current round with the [points] each player made in it,
-  /// those already counted included. It is undone as a whole.
+  /// Files a round with the [points] each player made in it. It is undone
+  /// as a whole.
   void fileRound(List<int> points) {
     final before = _history.length;
-    for (final (player, total) in points.indexed) {
-      add(player, total - roundPoints(player));
+    for (final (player, amount) in points.indexed) {
+      add(player, amount);
     }
     _history.add((player: roundEnd.player, amount: _history.length - before));
   }
