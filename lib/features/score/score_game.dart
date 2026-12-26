@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'known_games.dart';
+
 /// Who wins: the highest score, or the lowest (Skyjo, golf…).
 enum Goal { highest, lowest }
 
@@ -38,6 +40,7 @@ class ScoreGame {
     this.goal = Goal.highest,
     this.target,
     this.rounds,
+    this.known,
   }) : assert(target == null || target > 0),
        assert(rounds == null || rounds > 0);
 
@@ -50,6 +53,9 @@ class ScoreGame {
 
   /// Number of rounds after which the game ends; null for no limit.
   final int? rounds;
+
+  /// The game being played; null for any game.
+  final KnownGame? known;
   final List<ScoreChange> _history = [];
   bool finished = false;
 
@@ -100,8 +106,12 @@ class ScoreGame {
   /// Whether the last round allowed has been played.
   bool get roundsOver => rounds != null && round > rounds!;
 
-  /// Whether the round being played is the last one allowed.
-  bool get lastRound => rounds != null && round == rounds;
+  /// See [KnownGame.fullRounds].
+  bool get fullRounds => known?.fullRounds ?? false;
+
+  /// Whether the game ends with the round being played.
+  bool get lastRound =>
+      (rounds != null && round == rounds) || (fullRounds && reached);
 
   /// Whether a score changed since the round began.
   bool get roundStarted => _history.isNotEmpty && _history.last != roundEnd;
@@ -190,18 +200,20 @@ class ScoreGame {
     };
   }
 
-  /// The same players and cats, back to zero.
+  /// The same game, players and cats, back to zero.
   ScoreGame rematch() => ScoreGame(
     players: [for (final p in players) Player(name: p.name, cat: p.cat)],
     goal: goal,
     target: target,
     rounds: rounds,
+    known: known,
   );
 
   String toJson() => jsonEncode({
     'goal': goal.name,
     'target': target,
     'rounds': rounds,
+    'known': known?.name,
     'finished': finished,
     'players': [
       for (final p in players)
@@ -219,6 +231,8 @@ class ScoreGame {
       // Games saved before goals existed have none.
       target: json['target'] as int?,
       rounds: json['rounds'] as int?,
+      // Null too for a game this version does not know.
+      known: KnownGame.values.asNameMap()[json['known']],
       players: [
         for (final p in json['players'] as List)
           Player(

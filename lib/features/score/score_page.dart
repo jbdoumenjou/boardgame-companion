@@ -9,6 +9,7 @@ import '../../shared/arcane_theme.dart';
 import '../../shared/arcane_tray.dart';
 import '../../shared/cat_art.dart';
 import '../../shared/store.dart';
+import 'known_games.dart';
 import 'score_game.dart';
 
 /// Keeps the score of any game: gather a party of cat heroes, then add and
@@ -42,6 +43,10 @@ class _ScorePageState extends State<ScorePage> {
 
   // Gathering the party.
   final _party = <Player>[];
+  KnownGame? _known;
+
+  /// Whether the settings of the [_known] game are being changed.
+  var _editing = false;
   var _goal = Goal.highest;
   final _name = TextEditingController();
   final _nameFocus = FocusNode();
@@ -138,6 +143,15 @@ class _ScorePageState extends State<ScorePage> {
   void _saveHeroes() =>
       unawaited(_store.tryWrite(ScorePage.heroesKey, _heroes.toJson()));
 
+  /// Fills in the settings of [game], or clears them for any game.
+  void _choose(KnownGame? game) => setState(() {
+    _known = game;
+    _editing = false;
+    _goal = game?.goal ?? Goal.highest;
+    _target.text = '${game?.target ?? ''}';
+    _rounds.clear();
+  });
+
   void _begin() {
     for (final p in _party) {
       _heroes.remember(p.name, p.cat);
@@ -154,6 +168,7 @@ class _ScorePageState extends State<ScorePage> {
         goal: _goal,
         target: positive(_target),
         rounds: positive(_rounds),
+        known: _known,
       ),
     );
     _party.clear();
@@ -182,8 +197,11 @@ class _ScorePageState extends State<ScorePage> {
           ? game.history.last.amount
           : amount;
       _pops[player] = (amount: total, id: _popId++);
-      // Reaching the goal ends the quest; the victory screen can undo it.
-      if (!wasReached && game.reached) game.finished = true;
+      // Reaching the goal ends the quest, unless the round is played to its
+      // end; the victory screen can undo it.
+      if (!wasReached && game.reached && !game.fullRounds) {
+        game.finished = true;
+      }
     });
     HapticFeedback.selectionClick();
     _save();
@@ -284,9 +302,9 @@ class _ScorePageState extends State<ScorePage> {
     final game = _game!;
     final ended = game.round;
     setState(() {
-      game.endRound();
       // The last round played ends the quest; the victory screen can undo.
-      if (game.roundsOver) game.finished = true;
+      game.finished = game.lastRound;
+      game.endRound();
     });
     _save();
     HapticFeedback.mediumImpact();
@@ -467,46 +485,80 @@ class _ScorePageState extends State<ScorePage> {
                 ),
               ),
             const SizedBox(height: 16),
-            SegmentedButton<Goal>(
-              segments: [
-                ButtonSegment(
-                  value: Goal.highest,
-                  icon: const Icon(Icons.arrow_upward),
-                  label: Text(s.highestWins),
-                ),
-                ButtonSegment(
-                  value: Goal.lowest,
-                  icon: const Icon(Icons.arrow_downward),
-                  label: Text(s.lowestWins),
-                ),
+            DropdownButtonFormField<KnownGame?>(
+              initialValue: _known,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: s.game,
+                prefixIcon: const Icon(Icons.casino_outlined),
+                border: const OutlineInputBorder(),
+              ),
+              items: [
+                DropdownMenuItem(child: Text(s.anyGame)),
+                for (final game in KnownGame.values)
+                  DropdownMenuItem(value: game, child: Text(s.gameName(game))),
               ],
-              selected: {_goal},
-              onSelectionChanged: (goal) => setState(() => _goal = goal.single),
+              onChanged: _choose,
             ),
             const SizedBox(height: 20),
-            TextField(
-              controller: _target,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: InputDecoration(
-                labelText: s.endsAt,
-                hintText: s.noLimit,
-                prefixIcon: const Icon(Icons.flag),
-                border: const OutlineInputBorder(),
+            // A known game needs no settings, only a reminder of them.
+            if (_known case final game? when !_editing)
+              ListTile(
+                title: Text(
+                  s.gameRules(
+                    lowestWins: game.goal == Goal.lowest,
+                    target: game.target,
+                  ),
+                ),
+                trailing: IconButton(
+                  icon: const Icon(Icons.edit),
+                  tooltip: s.changeRules,
+                  onPressed: () => setState(() => _editing = true),
+                ),
+              )
+            else ...[
+              SegmentedButton<Goal>(
+                segments: [
+                  ButtonSegment(
+                    value: Goal.highest,
+                    icon: const Icon(Icons.arrow_upward),
+                    label: Text(s.highestWins),
+                  ),
+                  ButtonSegment(
+                    value: Goal.lowest,
+                    icon: const Icon(Icons.arrow_downward),
+                    label: Text(s.lowestWins),
+                  ),
+                ],
+                selected: {_goal},
+                onSelectionChanged: (goal) =>
+                    setState(() => _goal = goal.single),
               ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _rounds,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: InputDecoration(
-                labelText: s.roundsLimit,
-                hintText: s.noLimit,
-                prefixIcon: const Icon(Icons.repeat),
-                border: const OutlineInputBorder(),
+              const SizedBox(height: 20),
+              TextField(
+                controller: _target,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: InputDecoration(
+                  labelText: s.endsAt,
+                  hintText: s.noLimit,
+                  prefixIcon: const Icon(Icons.flag),
+                  border: const OutlineInputBorder(),
+                ),
               ),
-            ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _rounds,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: InputDecoration(
+                  labelText: s.roundsLimit,
+                  hintText: s.noLimit,
+                  prefixIcon: const Icon(Icons.repeat),
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+            ],
             const SizedBox(height: 24),
             ConstrainedBox(
               // Grows with large text instead of cutting it.
@@ -542,7 +594,10 @@ class _ScorePageState extends State<ScorePage> {
     final order = game.roundOrder();
     return Scaffold(
       appBar: AppBar(
-        title: Text(s.hallTitle),
+        title: Text(switch (game.known) {
+          null => s.hallTitle,
+          final known => s.gameName(known),
+        }),
         actions: [
           IconButton(
             icon: const Icon(Icons.undo),
