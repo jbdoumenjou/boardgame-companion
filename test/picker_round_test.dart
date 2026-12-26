@@ -81,6 +81,27 @@ void main() {
     expect(loser.position, Offset.zero);
   });
 
+  test('draws the turn order from the winner on, each order as often', () {
+    final counts = <String, int>{};
+    const rounds = 6000;
+    for (var seed = 0; seed < rounds; seed++) {
+      final round = PickerRound(random: Random(seed));
+      for (var id = 1; id <= 3; id++) {
+        round.add(id, Offset.zero);
+      }
+      expect(round.drawOrder, throwsStateError);
+      final winner = round.pick();
+      final order = round.drawOrder();
+      expect(order.first, winner);
+      final ids = order.map((f) => f.id).join();
+      counts[ids] = (counts[ids] ?? 0) + 1;
+    }
+    expect(counts, hasLength(6));
+    for (final n in counts.values) {
+      expect(n / rounds, closeTo(1 / 6, 0.03));
+    }
+  });
+
   test('gives fingers every hat', () {
     final round = PickerRound(random: Random(0));
     for (var i = 0; i < 20; i++) {

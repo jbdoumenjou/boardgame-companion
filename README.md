@@ -16,8 +16,9 @@ iPhones and other phones: see the install guide in
 - **First player**: every player puts a finger on the screen; one is picked at
   random. In the cat battle mode (🐾 button), every finger summons a tiny cat
   warrior; the cats fight with random spells until only the first player's
-  cat is left standing. Every finger then shows its place in the turn order:
-  the first cat knocked out plays last. All drawings are made in code: no third-party assets.
+  cat is left standing. The 1-2-3 button, off at first, shows every player's
+  place in the turn order, with or without cats: in a battle, the first cat
+  knocked out plays last. All drawings are made in code: no third-party assets.
 
 <p align="center">
   <img src="docs/images/cats.gif" alt="Four cats summoned around the screen fight with a fish slap and spells until one cat is crowned, then each finger's circle shows its place in the turn order" width="300">

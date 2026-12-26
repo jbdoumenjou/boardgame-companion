@@ -42,12 +42,14 @@ abstract class Strings {
   // First player
   String get back;
   String get catBattle;
+  String get turnOrder;
   String get newRoundHint;
   String get fingerHint;
   String get catHint;
   String get waitingHint;
   String get battleInProgress;
   String get firstPlayerPicked;
+  String get turnOrderPicked;
   String players(int n);
   String playersPickingSoon(int n);
   String get victory;
@@ -211,6 +213,8 @@ class EnglishStrings extends Strings {
   @override
   String get catBattle => 'Cat battle';
   @override
+  String get turnOrder => 'Turn order';
+  @override
   String get newRoundHint => 'Touch the screen for a new round';
   @override
   String get fingerHint => 'Every player puts a finger on the screen';
@@ -223,6 +227,8 @@ class EnglishStrings extends Strings {
   String get battleInProgress => 'Cat battle in progress';
   @override
   String get firstPlayerPicked => 'First player picked';
+  @override
+  String get turnOrderPicked => 'Turn order picked';
   @override
   String players(int n) => n == 1 ? '1 player' : '$n players';
   @override
@@ -500,6 +506,8 @@ class FrenchStrings extends Strings {
   @override
   String get catBattle => 'Combat de chats';
   @override
+  String get turnOrder => 'Ordre de jeu';
+  @override
   String get newRoundHint => 'Touchez l’écran pour une nouvelle manche';
   @override
   String get fingerHint => 'Chaque joueur pose un doigt sur l’écran';
@@ -512,6 +520,8 @@ class FrenchStrings extends Strings {
   String get battleInProgress => 'Combat de chats en cours';
   @override
   String get firstPlayerPicked => 'Premier joueur choisi';
+  @override
+  String get turnOrderPicked => 'Ordre de jeu choisi';
   @override
   String players(int n) => n == 1 ? '1 joueur' : '$n joueurs';
   @override

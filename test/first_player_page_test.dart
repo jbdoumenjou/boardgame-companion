@@ -3,14 +3,29 @@ import 'dart:math';
 import 'package:boardgame_companion/features/first_player/cat_battle.dart';
 import 'package:boardgame_companion/features/first_player/first_player_page.dart';
 import 'package:boardgame_companion/features/first_player/cat_painter.dart';
+import 'package:boardgame_companion/features/first_player/picker_painter.dart';
+import 'package:boardgame_companion/shared/store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'helpers.dart';
 
 void main() {
-  Future<void> openPicker(WidgetTester tester) =>
-      tester.pumpWidget(localized(FirstPlayerPage(random: Random(42))));
+  Future<void> openPicker(WidgetTester tester, {Store? store}) => tester
+      .pumpWidget(localized(FirstPlayerPage(random: Random(42)), store: store));
+
+  /// The turn order on the screen, by finger; empty when it does not show.
+  Map<int, int> places(WidgetTester tester) => tester
+      .widgetList<CustomPaint>(find.byType(CustomPaint))
+      .map(
+        (w) => switch (w.painter) {
+          final CatPainter p => p.places,
+          final PickerPainter p => p.places,
+          _ => null,
+        },
+      )
+      .nonNulls
+      .single;
 
   testWidgets('picks a first player 2 seconds after the last change', (
     tester,
@@ -91,6 +106,59 @@ void main() {
     await b.up();
   });
 
+  testWidgets('shows the turn order when asked, and remembers it', (
+    tester,
+  ) async {
+    final store = MemoryStore();
+    await openPicker(tester, store: store);
+    Future<void> pickThree() async {
+      final gestures = [
+        for (var i = 1; i <= 3; i++)
+          await tester.startGesture(Offset(100.0 * i, 300), pointer: i),
+      ];
+      await tester.pump(const Duration(milliseconds: 2100));
+      for (final g in gestures) {
+        await g.up();
+      }
+      await tester.pump(const Duration(milliseconds: 800));
+    }
+
+    // Off at first: the first player alone, and a new round right away.
+    await pickThree();
+    expect(places(tester), isEmpty);
+    expect(readAloud(), ['First player picked']);
+    expect(find.text('Touch the screen for a new round'), findsOneWidget);
+
+    // Turned on, the same round shows its order.
+    await tester.tap(find.byTooltip('Turn order'));
+    await tester.pump();
+    expect(places(tester).keys, unorderedEquals([1, 2, 3]));
+    expect(places(tester).values, unorderedEquals([1, 2, 3]));
+    expect(readAloud(), ['Turn order picked']);
+
+    // The choice is kept for the next time the screen opens.
+    await tester.pumpWidget(const SizedBox());
+    await openPicker(tester, store: store);
+    await pickThree();
+    final order = places(tester);
+    expect(order.values, unorderedEquals([1, 2, 3]));
+
+    // It stays long enough to read, whatever touches the screen.
+    expect(find.text('Touch the screen for a new round'), findsNothing);
+    final early = await tester.startGesture(const Offset(200, 500));
+    await early.up();
+    await tester.pump(_frame);
+    expect(places(tester), order);
+    await tester.pump(CatBattle.orderDuration);
+    expect(find.text('Touch the screen for a new round'), findsOneWidget);
+
+    // Turned off, the first player shows alone again.
+    await tester.tap(find.byTooltip('Turn order'));
+    await tester.pump();
+    expect(places(tester), isEmpty);
+    expect(store.read(FirstPlayerPage.orderKey), 'off');
+  });
+
   group('cat battle', () {
     Future<void> openCatBattle(WidgetTester tester) async {
       await openPicker(tester);
@@ -123,16 +191,19 @@ void main() {
       expect(find.bySemanticsLabel('Cat battle in progress'), findsOneWidget);
 
       // Two cats: at most two dodges and one knock-out, then the victory.
-      final longest =
-          CatBattle.stepDuration * 3 +
-          CatBattle.victoryDuration +
-          CatBattle.orderDuration;
+      final longest = CatBattle.stepDuration * 3 + CatBattle.victoryDuration;
       for (var t = Duration.zero; t < longest; t += _frame) {
         await tester.pump(_frame);
       }
       expect(find.bySemanticsLabel('First player picked'), findsOneWidget);
       expect(readAloud(), ['First player picked']);
       expect(find.text('Touch the screen for a new round'), findsOneWidget);
+      expect(places(tester), isEmpty);
+
+      // Who is second? The button shows the order of this very battle.
+      await tester.tap(find.byTooltip('Turn order'));
+      await tester.pump();
+      expect(places(tester).values, unorderedEquals([1, 2]));
 
       // The next touch starts a new round with cats.
       final d = await tester.startGesture(const Offset(150, 150), pointer: 4);
@@ -145,12 +216,8 @@ void main() {
       tester,
     ) async {
       await openCatBattle(tester);
-      Map<int, int> places() => tester
-          .widgetList<CustomPaint>(find.byType(CustomPaint))
-          .map((w) => w.painter)
-          .whereType<CatPainter>()
-          .single
-          .places;
+      await tester.tap(find.byTooltip('Turn order'));
+      await tester.pump();
       final gestures = [
         for (var i = 1; i <= 4; i++)
           await tester.startGesture(Offset(100, 100.0 * i), pointer: i),
@@ -159,16 +226,16 @@ void main() {
       for (final g in gestures) {
         await g.up();
       }
-      expect(places(), isEmpty);
+      expect(places(tester), isEmpty);
       // Four cats: at most two dodges and three knock-outs.
       for (
         var t = Duration.zero;
-        places().isEmpty && t < CatBattle.stepDuration * 6;
+        places(tester).isEmpty && t < CatBattle.stepDuration * 6;
         t += _frame
       ) {
         await tester.pump(_frame);
       }
-      final order = places();
+      final order = places(tester);
       expect(order.keys, unorderedEquals([1, 2, 3, 4]));
       expect(order.values, unorderedEquals([1, 2, 3, 4]));
 
@@ -177,14 +244,14 @@ void main() {
       final early = await tester.startGesture(const Offset(200, 300));
       await early.up();
       await tester.pump(_frame);
-      expect(places(), order);
+      expect(places(tester), order);
 
       await tester.pump(CatBattle.orderDuration);
       expect(find.text('Touch the screen for a new round'), findsOneWidget);
-      expect(places(), order);
+      expect(places(tester), order);
       final next = await tester.startGesture(const Offset(200, 300));
       await tester.pump(_frame);
-      expect(places(), isEmpty);
+      expect(places(tester), isEmpty);
       await next.up();
     });
 

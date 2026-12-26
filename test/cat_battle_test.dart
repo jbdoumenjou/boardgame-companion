@@ -143,10 +143,7 @@ void main() {
     );
     const step = CatBattle.stepDuration;
     expect(battle.attacks, hasLength(2));
-    expect(
-      battle.duration,
-      step * 2 + CatBattle.victoryDuration + CatBattle.orderDuration,
-    );
+    expect(battle.duration, step * 2 + CatBattle.victoryDuration);
     expect(battle.hitsAt(Duration.zero), 0);
     expect(battle.hitsAt(step * 0.55), 0);
     expect(battle.hitsAt(step * 0.65), 1);

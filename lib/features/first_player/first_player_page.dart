@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/strings.dart';
+import '../../shared/store.dart';
 import 'cat_battle.dart';
 import 'cat_painter.dart';
 import 'picker_painter.dart';
@@ -16,12 +17,18 @@ import 'picker_round.dart';
 ///
 /// In the cat battle mode every finger is a cat warrior, and the cats fight
 /// until only the first player's cat is left standing.
+///
+/// The turn order button, off at first, shows every player's place instead
+/// of the first player alone.
 class FirstPlayerPage extends StatefulWidget {
   const FirstPlayerPage({
     super.key,
     this.random,
     this.countdown = const Duration(seconds: 2),
   });
+
+  /// Where the store keeps whether the turn order shows.
+  static const orderKey = 'firstPlayer.order';
 
   /// Defaults to a cryptographically secure generator; tests pass a seed.
   final Random? random;
@@ -34,6 +41,9 @@ class FirstPlayerPage extends StatefulWidget {
 class _FirstPlayerPageState extends State<FirstPlayerPage>
     with TickerProviderStateMixin {
   static const _revealDuration = Duration(milliseconds: 700);
+
+  late final Store _store = StoreScope.of(context);
+  late bool _order = _store.read(FirstPlayerPage.orderKey) == 'on';
 
   late final Random _random = widget.random ?? Random.secure();
   late final PickerRound _round = PickerRound(random: _random);
@@ -48,6 +58,13 @@ class _FirstPlayerPageState extends State<FirstPlayerPage>
   /// The fight being shown, in the cat battle mode once a player is picked.
   CatBattle? _battle;
   int _hits = 0;
+
+  /// The turn order by finger id, drawn with every pick: turning it on
+  /// afterwards shows it at once.
+  Map<int, int> _places = const {};
+
+  /// How long the picked player, or the battle, takes to show.
+  Duration _showTime = _revealDuration;
 
   Duration _time = Duration.zero;
   Duration? _countdownStart;
@@ -97,20 +114,32 @@ class _FirstPlayerPageState extends State<FirstPlayerPage>
               random: _random,
             )
           : null;
+      _places = switch (_battle) {
+        final b? => {for (final f in _round.fingers) f.id: b.placeOf(f.id)},
+        null => {for (final (i, f) in _round.drawOrder().indexed) f.id: i + 1},
+      };
       _hits = 0;
       _countdownStart = null;
     });
     HapticFeedback.heavyImpact();
-    _reveal.duration = _battle?.duration ?? _revealDuration;
+    _showTime = _battle?.duration ?? _revealDuration;
+    _reveal.duration =
+        _showTime + (_order ? CatBattle.orderDuration : Duration.zero);
     _reveal.forward(from: 0);
   }
 
-  Duration get _battleTime => _reveal.duration! * _reveal.value;
+  /// Time since the pick.
+  Duration get _elapsed => _reveal.duration! * _reveal.value;
 
-  bool get _battleRunning => _battle != null && !_reveal.isCompleted;
+  /// Whether the result still has to show in full: the end of the battle,
+  /// and the time to read the turn order.
+  bool get _showing =>
+      _round.isPicked && (_battle != null || _order) && !_reveal.isCompleted;
+
+  bool get _battleRunning => _battle != null && _elapsed < _showTime;
 
   void _onReveal() {
-    final hits = _battle?.hitsAt(_battleTime) ?? 0;
+    final hits = _battle?.hitsAt(_elapsed) ?? 0;
     if (hits > _hits) HapticFeedback.mediumImpact();
     setState(() => _hits = hits);
   }
@@ -124,9 +153,14 @@ class _FirstPlayerPageState extends State<FirstPlayerPage>
     });
   }
 
+  void _toggleOrder() {
+    setState(() => _order = !_order);
+    _store.tryWrite(FirstPlayerPage.orderKey, _order ? 'on' : 'off');
+  }
+
   void _onPointerDown(PointerDownEvent e) {
-    // Let the battle play out: a new round waits for the winner.
-    if (_battleRunning) return;
+    // Let the result play out: a new round waits for it.
+    if (_showing) return;
     final wasPicked = _round.isPicked;
     if (!_round.add(e.pointer, e.localPosition)) return;
     if (wasPicked) {
@@ -158,7 +192,7 @@ class _FirstPlayerPageState extends State<FirstPlayerPage>
   String get _hint {
     final s = Strings.of(context);
     if (_round.isPicked) {
-      return _round.touchCount == 0 && !_battleRunning ? s.newRoundHint : '';
+      return _round.touchCount == 0 && !_showing ? s.newRoundHint : '';
     }
     return switch (_round.fingers.length) {
       0 when _cats => s.catHint,
@@ -171,7 +205,8 @@ class _FirstPlayerPageState extends State<FirstPlayerPage>
   String get _semanticsLabel {
     final s = Strings.of(context);
     if (_round.isPicked) {
-      return _battleRunning ? s.battleInProgress : s.firstPlayerPicked;
+      if (_battleRunning) return s.battleInProgress;
+      return _order ? s.turnOrderPicked : s.firstPlayerPicked;
     }
     final n = _round.fingers.length;
     return _round.canPick ? s.playersPickingSoon(n) : s.players(n);
@@ -180,15 +215,17 @@ class _FirstPlayerPageState extends State<FirstPlayerPage>
   CustomPainter get _painter {
     final time = _time.inMicroseconds / Duration.microsecondsPerSecond;
     final fingers = _round.fingers.toList();
+    final fontFamily = Theme.of(context).textTheme.bodyMedium?.fontFamily;
     if (_cats) {
       return CatPainter(
         fingers: fingers,
         battle: _battle,
         time: time,
         countdownProgress: _countdownProgress,
-        battleTime: _battleTime,
+        battleTime: _elapsed,
         strings: Strings.of(context),
-        fontFamily: Theme.of(context).textTheme.bodyMedium?.fontFamily,
+        showOrder: _order,
+        fontFamily: fontFamily,
       );
     }
     return PickerPainter(
@@ -196,9 +233,24 @@ class _FirstPlayerPageState extends State<FirstPlayerPage>
       winner: _round.winner,
       time: time,
       countdownProgress: _countdownProgress,
-      reveal: _reveal.value,
+      reveal: min(1, _elapsed.inMicroseconds / _revealDuration.inMicroseconds),
+      places: _order ? _places : const {},
+      fontFamily: fontFamily,
     );
   }
+
+  Widget _modeButton(
+    IconData icon,
+    String tooltip, {
+    required bool on,
+    required VoidCallback onPressed,
+  }) => IconButton(
+    isSelected: on,
+    icon: Icon(icon, color: Colors.white38),
+    selectedIcon: Icon(icon, color: Colors.amber),
+    tooltip: tooltip,
+    onPressed: onPressed,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -251,16 +303,22 @@ class _FirstPlayerPageState extends State<FirstPlayerPage>
                       tooltip: Strings.of(context).back,
                       onPressed: () => Navigator.of(context).maybePop(),
                     ),
-                    if (!_battleRunning)
-                      IconButton(
-                        isSelected: _cats,
-                        icon: const Icon(Icons.pets, color: Colors.white38),
-                        selectedIcon: const Icon(
-                          Icons.pets,
-                          color: Colors.amber,
-                        ),
-                        tooltip: Strings.of(context).catBattle,
-                        onPressed: _toggleCats,
+                    if (!_showing)
+                      Row(
+                        children: [
+                          _modeButton(
+                            Icons.format_list_numbered,
+                            Strings.of(context).turnOrder,
+                            on: _order,
+                            onPressed: _toggleOrder,
+                          ),
+                          _modeButton(
+                            Icons.pets,
+                            Strings.of(context).catBattle,
+                            on: _cats,
+                            onPressed: _toggleCats,
+                          ),
+                        ],
                       ),
                   ],
                 ),

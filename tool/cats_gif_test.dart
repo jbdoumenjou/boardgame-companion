@@ -19,7 +19,10 @@ void main() {
     await tester.pump();
     await tester.tap(find.byTooltip('Cat battle'));
     await tester.pump();
-    await gif.shot(120);
+    await gif.shot(80);
+    await tester.tap(find.byTooltip('Turn order'));
+    await tester.pump();
+    await gif.shot(100);
     // Four players put a finger down, one after the other.
     final fingers = <TestGesture>[];
     for (final (i, position) in const [

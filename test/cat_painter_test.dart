@@ -61,12 +61,13 @@ void main() {
         ),
     ];
     final battle = CatBattle(cats: [0, 1, 2, 3], winner: 2, random: Random(0));
-    CatPainter at(Duration time) => CatPainter(
+    CatPainter at(Duration time, {bool showOrder = true}) => CatPainter(
       fingers: fingers,
       battle: battle,
       time: 1.5,
       countdownProgress: null,
       battleTime: time,
+      showOrder: showOrder,
       strings: const EnglishStrings(),
     );
     void Function(Canvas) paint(Duration time) =>
@@ -77,6 +78,7 @@ void main() {
     for (var t = Duration.zero; t <= end; t += tick) {
       expect(at(t).places, isEmpty, reason: '$t');
     }
+    expect(at(battle.duration, showOrder: false).places, isEmpty);
     for (final t in [end + tick, battle.duration]) {
       final places = at(t).places;
       expect(places.values, unorderedEquals([1, 2, 3, 4]));
@@ -122,6 +124,7 @@ void main() {
       time: 1.5,
       countdownProgress: null,
       battleTime: battle.duration,
+      showOrder: true,
       strings: const EnglishStrings(),
     ).paint(canvas, size);
 

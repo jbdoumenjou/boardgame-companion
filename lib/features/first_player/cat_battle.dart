@@ -86,8 +86,8 @@ class CatBattle {
   static const stepDuration = Duration(milliseconds: 900);
   static const victoryDuration = Duration(milliseconds: 1500);
 
-  /// How long the turn order stays, after the victory, before a touch can
-  /// start a new round.
+  /// How much longer the result stays before a touch can start a new round,
+  /// when it shows the whole turn order: there is more to read.
   static const orderDuration = Duration(milliseconds: 1500);
 
   /// Fraction of a step at which its attack lands.
@@ -98,8 +98,7 @@ class CatBattle {
   final _knockOutSteps = <int, int>{};
   final _places = <int, int>{};
 
-  Duration get duration =>
-      stepDuration * attacks.length + victoryDuration + orderDuration;
+  Duration get duration => stepDuration * attacks.length + victoryDuration;
 
   /// The index of the attack that knocks [cat] out; null for the winner.
   int? knockOutStep(int cat) => _knockOutSteps[cat];
