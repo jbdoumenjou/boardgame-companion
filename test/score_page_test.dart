@@ -110,6 +110,26 @@ void main() {
     expect(shownOrder(tester, names), ['Tom', 'Arya', 'Léa']);
   });
 
+  testWidgets('the move menu fits large text', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await open(tester, MemoryStore());
+    final names = ['Tom', 'Jan'];
+    for (final name in names) {
+      await addHero(tester, name);
+    }
+    await tester.pumpAndSettle();
+    final handle = find.byIcon(Icons.drag_handle).first;
+    await tester.ensureVisible(handle);
+    await tester.pumpAndSettle();
+    await tester.tap(handle);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Move down'));
+    await tester.pumpAndSettle();
+    expect(shownOrder(tester, names), ['Jan', 'Tom']);
+  });
+
   testWidgets('a handle held for a moment still drags', (tester) async {
     await open(tester, MemoryStore());
     final names = ['Arya', 'Léa', 'Tom'];

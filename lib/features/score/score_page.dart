@@ -468,7 +468,11 @@ class _ScorePageState extends State<ScorePage> {
           value: to,
           enabled: to >= 0 && to < _party.length,
           child: Row(
-            children: [Icon(icon), const SizedBox(width: 12), Text(label)],
+            children: [
+              Icon(icon),
+              const SizedBox(width: 12),
+              Flexible(child: Text(label)),
+            ],
           ),
         );
     return Semantics(
