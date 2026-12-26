@@ -142,6 +142,29 @@ void main() {
     await tester.pump();
   });
 
+  testWidgets('has readable text, and buttons easy to tap', (tester) async {
+    await open(tester);
+    await tester.tap(find.text('30 s'));
+    await tester.pumpAndSettle();
+    await expectAccessible(tester, 'ready');
+    await tester.tap(find.text('Start'));
+    await wait(tester, 10);
+    await expectAccessible(tester, 'running');
+    await wait(tester, 17);
+    await expectAccessible(tester, 'last seconds');
+    await wait(tester, 10);
+    expect(find.text("Time's up!"), findsOneWidget);
+    // The test font draws solid blocks: "Time's up!" would pass for the
+    // background of the clock above it, whose colour was checked running.
+    for (final guideline in [
+      CustomMinimumContrastGuideline(finder: find.text("Time's up!")),
+      androidTapTargetGuideline,
+      labeledTapTargetGuideline,
+    ]) {
+      await expectLater(tester, meetsGuideline(guideline), reason: 'done');
+    }
+  });
+
   testWidgets('leaving while it runs lets the screen sleep', (tester) async {
     await open(tester);
     await tester.tap(find.text('Start'));
