@@ -12,7 +12,8 @@ enum KnownGame {
   final Goal goal;
   final int? target;
 
-  /// Whether the round in which a player reaches the target is played to
-  /// its end, rather than the game ending at once.
+  /// Whether points are counted for everyone as a round ends. The round in
+  /// which a player reaches the target is then played to its end, rather
+  /// than the game ending at once.
   final bool fullRounds;
 }

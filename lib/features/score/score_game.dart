@@ -30,8 +30,11 @@ class Player {
 /// round is kept among them as [roundEnd].
 typedef ScoreChange = ({int player, int amount});
 
-/// Marks the end of a round in the history.
+/// Marks the end of a round in the history. Its amount is the number of
+/// changes before it that were filed with the round, and are undone with it.
 const ScoreChange roundEnd = (player: -1, amount: 0);
+
+bool _endsRound(ScoreChange change) => change.player == roundEnd.player;
 
 /// A game being scored, independent of any UI.
 class ScoreGame {
@@ -85,23 +88,26 @@ class ScoreGame {
       ? 0
       : (players[player].score / target!).clamp(0, 1).toDouble();
 
-  /// Takes back the last change, or reopens the last round; null when
-  /// there is nothing to take back.
+  /// Takes back the last change, or reopens the last round, without the
+  /// points filed by [fileRound]; null when there is nothing to take back.
   ScoreChange? undo() {
     if (_history.isEmpty) return null;
     final last = _history.removeLast();
-    if (last != roundEnd) {
+    if (!_endsRound(last)) {
       players[last.player].score -= last.amount;
     } else {
       for (final p in players) {
         if (p.joined > round) p.joined = round;
+      }
+      for (var i = 0; i < last.amount; i++) {
+        undo();
       }
     }
     return last;
   }
 
   /// The round being played, from 1.
-  int get round => 1 + _history.where((c) => c == roundEnd).length;
+  int get round => 1 + _history.where(_endsRound).length;
 
   /// Whether the last round has been played.
   bool get roundsOver =>
@@ -116,13 +122,13 @@ class ScoreGame {
       (rounds != null && round == rounds) || (fullRounds && reached);
 
   /// Whether a score changed since the round began.
-  bool get roundStarted => _history.isNotEmpty && _history.last != roundEnd;
+  bool get roundStarted => _history.isNotEmpty && !_endsRound(_history.last);
 
   /// Points [player] made in the round being played.
   int roundPoints(int player) {
     var points = 0;
     for (final change in _history.reversed) {
-      if (change == roundEnd) break;
+      if (_endsRound(change)) break;
       if (change.player == player) points += change.amount;
     }
     return points;
@@ -133,13 +139,23 @@ class ScoreGame {
     if (roundStarted) _history.add(roundEnd);
   }
 
+  /// Files the current round with the [points] each player made in it,
+  /// those already counted included. It is undone as a whole.
+  void fileRound(List<int> points) {
+    final before = _history.length;
+    for (final (player, total) in points.indexed) {
+      add(player, total - roundPoints(player));
+    }
+    _history.add((player: roundEnd.player, amount: _history.length - before));
+  }
+
   /// Points each player made in each round, the current one last while it
   /// has changes. A player who joined late made 0 in earlier rounds.
   List<List<int>> get sheet {
     final rounds = <List<int>>[];
     var current = List.filled(players.length, 0);
     for (final change in _history) {
-      if (change == roundEnd) {
+      if (_endsRound(change)) {
         rounds.add(current);
         current = List.filled(players.length, 0);
       } else {
