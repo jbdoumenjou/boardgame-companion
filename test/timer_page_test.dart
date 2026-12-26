@@ -296,6 +296,25 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('screen readers read the end of the timer', (tester) async {
+    await open(tester);
+    await tester.tap(find.text('30 s'));
+    await tester.pump();
+    await tester.tap(find.text('Start'));
+    await wait(tester, 29);
+    expect(readAloud(), isEmpty);
+    final before = tester.getSemantics(find.textContaining('Tap the'));
+    await wait(tester, 2);
+    expect(readAloud(), ["Time's up!"]);
+    // The same text on the same node would stay silent in a browser.
+    final end = tester.getSemantics(find.text("Time's up!"));
+    expect(end.id, isNot(before.id));
+
+    await tester.tap(find.text('Again'));
+    await tester.pump();
+    expect(readAloud(), isEmpty);
+  });
+
   testWidgets('hiding the app pauses the sand; coming back waits for a tap', (
     tester,
   ) async {

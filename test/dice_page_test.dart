@@ -186,6 +186,31 @@ void main() {
     expect(find.text('?'), findsNothing);
   });
 
+  testWidgets('screen readers read the result as the dice land', (
+    tester,
+  ) async {
+    await openDice(tester);
+    expect(readAloud(), isEmpty);
+    await tester.tap(find.byIcon(Icons.casino));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(readAloud(), ['Rolling']);
+    await tester.pump(const Duration(seconds: 1));
+    final total = dieLabels(tester).map(valueOf).reduce((a, b) => a + b);
+    expect(readAloud(), ['Total $total']);
+
+    // A single die has no total.
+    await tester.tap(find.byTooltip('Fewer dice'));
+    await tester.pump();
+    expect(readAloud(), isEmpty);
+    await tester.tap(find.byIcon(Icons.casino));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(readAloud(), ['Die 1: rolling']);
+    await tester.pump(const Duration(seconds: 1));
+    expect(readAloud(), [dieLabels(tester).single]);
+  });
+
   testWidgets('explains gold and red when a critical is rolled', (
     tester,
   ) async {

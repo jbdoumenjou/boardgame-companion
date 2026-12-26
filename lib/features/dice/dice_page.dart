@@ -490,6 +490,10 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
           const SizedBox(height: 8),
           if (many)
             Semantics(
+              // Screen readers read it aloud. "Rolling" too: a browser
+              // stays silent when a text comes back unchanged, like the
+              // same total twice.
+              liveRegion: true,
               label: _rolling ? s.rolling : s.totalOf(_cup.total),
               excludeSemantics: true,
               child: Column(
@@ -673,6 +677,8 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
     // readers too, as excludeSemantics hides the GestureDetector's own.
     final onTap = _cup.count > 1 ? () => _toggleHold(index) : null;
     return Semantics(
+      // A single die has no total: it is read aloud itself.
+      liveRegion: _cup.count == 1,
       // A tumbling die keeps its value secret, as on screen.
       label: tumbling
           ? strings.dieRolling(index + 1)

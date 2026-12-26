@@ -36,6 +36,15 @@ Future<void> expectAccessible(WidgetTester tester, String screen) async {
   }
 }
 
+/// What the screen asks screen readers to read aloud by themselves.
+List<String> readAloud() => [
+  for (final node
+      in find.semantics
+          .byPredicate((node) => node.flagsCollection.isLiveRegion)
+          .evaluate())
+    node.label,
+];
+
 /// A storage that reads [values] but fails every write, like a full disk.
 class FullStore extends MemoryStore {
   FullStore([super.values]);
