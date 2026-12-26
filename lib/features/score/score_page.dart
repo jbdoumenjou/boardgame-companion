@@ -458,6 +458,40 @@ class _ScorePageState extends State<ScorePage> {
     );
   }
 
+  void _move(int from, int to) =>
+      setState(() => _party.insert(to, _party.removeAt(from)));
+
+  /// The handle of a hero: drag it, or tap it to move without dragging.
+  Widget _moveMenu(Strings s, int i) {
+    PopupMenuItem<int> step(int to, IconData icon, String label) =>
+        PopupMenuItem(
+          value: to,
+          enabled: to >= 0 && to < _party.length,
+          child: Row(
+            children: [Icon(icon), const SizedBox(width: 12), Text(label)],
+          ),
+        );
+    return Semantics(
+      label: s.moveHero(_party[i].name),
+      child: PopupMenuButton<int>(
+        // A tooltip would take a long press, and the drag it often starts.
+        tooltip: '',
+        // Below the hero, whose name stays in sight.
+        position: PopupMenuPosition.under,
+        color: const Color(0xFF221533),
+        onSelected: (to) => _move(i, to),
+        itemBuilder: (_) => [
+          step(i - 1, Icons.arrow_upward, s.moveUp),
+          step(i + 1, Icons.arrow_downward, s.moveDown),
+        ],
+        child: const Padding(
+          padding: EdgeInsets.all(12),
+          child: Icon(Icons.drag_handle),
+        ),
+      ),
+    );
+  }
+
   Widget _partyView(BuildContext context) {
     final s = Strings.of(context);
     final textTheme = Theme.of(context).textTheme;
@@ -473,8 +507,7 @@ class _ScorePageState extends State<ScorePage> {
         child: ReorderableListView(
           padding: const EdgeInsets.all(16),
           buildDefaultDragHandles: false,
-          onReorderItem: (from, to) =>
-              setState(() => _party.insert(to, _party.removeAt(from))),
+          onReorderItem: _move,
           header: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -652,10 +685,7 @@ class _ScorePageState extends State<ScorePage> {
                     // On the far side from the button that removes the hero.
                     ReorderableDragStartListener(
                       index: i,
-                      child: const Padding(
-                        padding: EdgeInsets.all(12),
-                        child: Icon(Icons.drag_handle),
-                      ),
+                      child: _moveMenu(s, i),
                     ),
                     CatAvatar(look: CatLook.forIndex(p.cat), size: 48),
                   ],

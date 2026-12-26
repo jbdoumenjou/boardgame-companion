@@ -95,6 +95,9 @@ abstract class Strings {
   String get heroName;
   String get addHero;
   String removeHero(String name);
+  String moveHero(String name);
+  String get moveUp;
+  String get moveDown;
   String get pastHeroes;
   String get sameParty;
   String get game;
@@ -321,6 +324,12 @@ class EnglishStrings extends Strings {
   String get addHero => 'Add hero';
   @override
   String removeHero(String name) => 'Remove $name';
+  @override
+  String moveHero(String name) => 'Move $name';
+  @override
+  String get moveUp => 'Move up';
+  @override
+  String get moveDown => 'Move down';
   @override
   String get pastHeroes => 'Heroes of past quests';
   @override
@@ -604,6 +613,12 @@ class FrenchStrings extends Strings {
   String get addHero => 'Ajouter un héros';
   @override
   String removeHero(String name) => 'Retirer $name';
+  @override
+  String moveHero(String name) => 'Déplacer $name';
+  @override
+  String get moveUp => 'Monter';
+  @override
+  String get moveDown => 'Descendre';
   @override
   String get pastHeroes => 'Héros des quêtes passées';
   @override
