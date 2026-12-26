@@ -577,6 +577,7 @@ void main() {
     await tester.tap(find.byTooltip('Forget Hugo'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Léa, Tom, Ann'), findsOneWidget);
+    expect(store.read(ScorePage.partiesKey), isNot(contains('Hugo')));
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
 
@@ -589,6 +590,29 @@ void main() {
       ['Léa', 'Hugo', 'Tom', 'Ann'],
     );
     expect([for (final p in saved(store).players) p.cat], cats);
+  });
+
+  testWidgets('a new hero with a forgotten name joins no old party', (
+    tester,
+  ) async {
+    final store = MemoryStore();
+    await open(tester, store);
+    await choose(tester, 'Any game', 'Skyjo');
+    await begin(tester, ['Léa', 'Hugo']);
+    await tester.pumpWidget(const SizedBox());
+    await store.remove(ScorePage.gameKey);
+    await open(tester, store);
+    await tester.tap(find.byTooltip('Forget Hugo'));
+    await tester.pumpAndSettle();
+
+    // Another Hugo plays any game.
+    await begin(tester, ['Hugo']);
+    await tester.pumpWidget(const SizedBox());
+    await store.remove(ScorePage.gameKey);
+    await open(tester, store);
+    expect(find.text('Same party as last time\nHugo'), findsOneWidget);
+    await choose(tester, 'Any game', 'Skyjo');
+    expect(find.text('Same party as last time\nLéa'), findsOneWidget);
   });
 
   testWidgets('unreadable last parties are left out', (tester) async {

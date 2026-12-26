@@ -268,6 +268,24 @@ class LastParties {
   void remember(ScoreGame game) =>
       _names[game.known?.name ?? _any] = [for (final p in game.players) p.name];
 
+  /// Takes the hero [name] out of every party. Returns those parties as
+  /// they were, for [restore].
+  Map<String, List<String>> forget(String name) {
+    final before = {
+      for (final MapEntry(:key, :value) in _names.entries)
+        if (value.contains(name)) key: value,
+    };
+    for (final MapEntry(:key, :value) in before.entries) {
+      _names[key] = [
+        for (final other in value)
+          if (other != name) other,
+      ];
+    }
+    return before;
+  }
+
+  void restore(Map<String, List<String>> before) => _names.addAll(before);
+
   String toJson() => jsonEncode(_names);
 
   static LastParties fromJson(String source) => LastParties({

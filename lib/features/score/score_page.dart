@@ -115,8 +115,10 @@ class _ScorePageState extends State<ScorePage> {
   void _forget(String name) {
     final forgotten = _heroes.forget(name);
     if (forgotten == null) return;
+    final parties = _lastParties.forget(name);
     setState(() {});
     _saveHeroes();
+    _saveParties();
     final s = Strings.of(context);
     _messenger.currentState!
       ..removeCurrentSnackBar()
@@ -131,8 +133,12 @@ class _ScorePageState extends State<ScorePage> {
             label: s.undo,
             textColor: arcaneGold,
             onPressed: () {
-              setState(() => _heroes.restore(name, forgotten));
+              setState(() {
+                _heroes.restore(name, forgotten);
+                _lastParties.restore(parties);
+              });
               _saveHeroes();
+              _saveParties();
             },
           ),
         ),
@@ -142,10 +148,8 @@ class _ScorePageState extends State<ScorePage> {
   void _saveHeroes() =>
       unawaited(_store.tryWrite(ScorePage.heroesKey, _heroes.toJson()));
 
-  void _saveParty(ScoreGame game) {
-    _lastParties.remember(game);
-    unawaited(_store.tryWrite(ScorePage.partiesKey, _lastParties.toJson()));
-  }
+  void _saveParties() =>
+      unawaited(_store.tryWrite(ScorePage.partiesKey, _lastParties.toJson()));
 
   /// Fills in the settings of [game], or clears them for any game.
   void _choose(KnownGame? game) => setState(() {
@@ -173,7 +177,8 @@ class _ScorePageState extends State<ScorePage> {
       rounds: positive(_rounds),
       known: _known,
     );
-    _saveParty(game);
+    _lastParties.remember(game);
+    _saveParties();
     _start(game);
     _party.clear();
   }
@@ -275,7 +280,8 @@ class _ScorePageState extends State<ScorePage> {
     _heroes.remember(trimmed, cat);
     _saveHeroes();
     setState(() => game.addPlayer(trimmed, cat));
-    _saveParty(game);
+    _lastParties.remember(game);
+    _saveParties();
     _save();
   }
 
@@ -424,11 +430,7 @@ class _ScorePageState extends State<ScorePage> {
       for (final name in _heroes.names)
         if (!_party.any((p) => p.name == name)) name,
     ];
-    final lastParty = [
-      for (final name in _lastParties.of(_known))
-        // Not those forgotten since.
-        if (_heroes.catOf(name) != null) name,
-    ];
+    final lastParty = _lastParties.of(_known);
     return Scaffold(
       appBar: AppBar(title: Text(s.scores)),
       body: SafeArea(
