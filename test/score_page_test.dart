@@ -75,6 +75,82 @@ void main() {
     expect(find.text('Hugo'), findsNothing);
   });
 
+  testWidgets('heroes move up and down without dragging', (tester) async {
+    await open(tester, MemoryStore());
+    final names = ['Arya', 'Léa', 'Tom'];
+    for (final name in names) {
+      await addHero(tester, name);
+    }
+    await tester.pumpAndSettle();
+    Future<void> menu(String name) async {
+      // The name a screen reader says, on the very button it taps.
+      final handle = find.semantics.byLabel('Move $name');
+      expect(handle, isSemantics(isButton: true, hasTapAction: true));
+      tester.semantics.tap(handle);
+      await tester.pumpAndSettle();
+    }
+
+    bool enabled(String step) => tester
+        .widget<PopupMenuItem<int>>(
+          find.widgetWithText(PopupMenuItem<int>, step),
+        )
+        .enabled;
+
+    await menu('Tom');
+    expect(enabled('Move down'), isFalse, reason: 'already last');
+    await expectAccessible(tester, 'move menu');
+    await tester.tap(find.text('Move up'));
+    await tester.pumpAndSettle();
+    expect(shownOrder(tester, names), ['Arya', 'Tom', 'Léa']);
+
+    await menu('Arya');
+    expect(enabled('Move up'), isFalse, reason: 'already first');
+    await tester.tap(find.text('Move down'));
+    await tester.pumpAndSettle();
+    expect(shownOrder(tester, names), ['Tom', 'Arya', 'Léa']);
+  });
+
+  testWidgets('the move menu fits large text', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await open(tester, MemoryStore());
+    final names = ['Tom', 'Jan'];
+    for (final name in names) {
+      await addHero(tester, name);
+    }
+    await tester.pumpAndSettle();
+    final handle = find.byIcon(Icons.drag_handle).first;
+    await tester.ensureVisible(handle);
+    await tester.pumpAndSettle();
+    await tester.tap(handle);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Move down'));
+    await tester.pumpAndSettle();
+    expect(shownOrder(tester, names), ['Jan', 'Tom']);
+  });
+
+  testWidgets('a handle held for a moment still drags', (tester) async {
+    await open(tester, MemoryStore());
+    final names = ['Arya', 'Léa', 'Tom'];
+    for (final name in names) {
+      await addHero(tester, name);
+    }
+    await tester.pumpAndSettle();
+    final handles = find.byIcon(Icons.drag_handle);
+    final up = tester.getCenter(handles.first) - tester.getCenter(handles.last);
+    final finger = await tester.startGesture(tester.getCenter(handles.last));
+    await tester.pump(const Duration(seconds: 1));
+    for (var i = 0; i < 10; i++) {
+      await finger.moveBy(up / 10);
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(shownOrder(tester, names), ['Tom', 'Arya', 'Léa']);
+    expect(find.text('Move up'), findsNothing);
+  });
+
   testWidgets('heroes are dragged into table order', (tester) async {
     final store = MemoryStore();
     await open(tester, store);
