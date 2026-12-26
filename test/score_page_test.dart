@@ -908,6 +908,38 @@ void main() {
     expect(saved(store).target, 50);
   });
 
+  testWidgets('every screen has readable text, and buttons easy to tap', (
+    tester,
+  ) async {
+    Future<void> check(String screen) async {
+      for (final guideline in [
+        textContrastGuideline,
+        androidTapTargetGuideline,
+        labeledTapTargetGuideline,
+      ]) {
+        await expectLater(tester, meetsGuideline(guideline), reason: screen);
+      }
+    }
+
+    await open(tester, MemoryStore());
+    await choose(tester, 'Any game', 'Skyjo');
+    for (final name in ['Léa', 'Hugo']) {
+      await addHero(tester, name);
+    }
+    await tester.pumpAndSettle();
+    await check('party');
+    await begin(tester, []);
+    await check('Hall');
+    await tester.tap(find.text('Enter the points'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Léa'), '100');
+    await tester.pumpAndSettle();
+    await check('round sheet');
+    await tester.tap(find.text('End the round'));
+    await tester.pumpAndSettle();
+    await check('victory');
+  });
+
   testWidgets('large text: every screen still fits', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.6;

@@ -1172,7 +1172,11 @@ class _AmountButtonState extends State<_AmountButton> {
       amount > 0 ? '+$amount' : '−${-amount}',
       // Short and bold: capped so that it stays inside its circle.
       textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2),
-      style: const TextStyle(fontWeight: FontWeight.w900),
+      style: TextStyle(
+        fontWeight: FontWeight.w900,
+        // Dark on gold: an icon button only colours icons.
+        color: amount > 0 ? Theme.of(context).colorScheme.onPrimary : null,
+      ),
     );
     final style = IconButton.styleFrom(
       minimumSize: const Size.square(48),
