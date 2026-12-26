@@ -634,7 +634,7 @@ class FrenchStrings extends Strings {
   @override
   String get endQuest => 'Terminer la quête';
   @override
-  String get newParty => 'Nouvelle troupe';
+  String get newParty => 'Nouvelle partie';
   @override
   String get leaveQuest =>
       'Quitter cette quête\u00A0? Ses scores seront perdus.';

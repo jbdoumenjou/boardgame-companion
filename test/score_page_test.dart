@@ -375,6 +375,7 @@ void main() {
     expect(find.text('1. Léa'), findsOneWidget);
     expect(find.text('1. Hugo'), findsOneWidget);
     expect(find.text('Revanche'), findsOneWidget);
+    expect(find.text('Nouvelle partie'), findsOneWidget);
   });
 
   testWidgets('rows keep the table order in a round, and move as it ends', (
