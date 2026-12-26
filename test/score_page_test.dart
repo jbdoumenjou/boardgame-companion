@@ -544,31 +544,29 @@ void main() {
     expect(saved(store).goal, Goal.lowest);
     expect(saved(store).target, 100);
 
-    Future<void> score(String name, String points) async {
-      await tester.tap(find.byTooltip('Change the score of $name'));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), points);
-      await tester.tap(find.widgetWithText(FilledButton, 'Add'));
-      await tester.pumpAndSettle();
-    }
-
-    // Léa passes 100 first, but Hugo's points are still to come.
-    await score('Léa', '101');
+    // Léa passes 100 with the buttons, but Hugo's points are still to come.
+    await tester.tap(find.byTooltip('Change the score of Léa'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '101');
+    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await tester.pumpAndSettle();
     expect(saved(store).finished, isFalse);
     expect(find.text('Last round!'), findsOneWidget);
-    await score('Hugo', '120');
-    expect(saved(store).finished, isFalse);
+
+    await tester.tap(find.byTooltip('10 points more for Hugo'));
+    await tester.pump();
     await tester.tap(find.widgetWithText(FilledButton, 'End the quest'));
     await tester.pumpAndSettle();
-    expect(find.text('Léa triumphs!'), findsOneWidget);
+    expect(find.text('Hugo triumphs!'), findsOneWidget);
     expect(saved(store).finished, isTrue);
     // No round is left to resume.
     expect(find.text('Resume the quest'), findsNothing);
 
-    // Undo reopens the round.
+    // Undo reopens the round, with its points.
     await tester.tap(find.text('Undo the last change'));
     await tester.pumpAndSettle();
     expect(find.text('Last round!'), findsOneWidget);
+    expect([for (final p in saved(store).players) p.score], [101, 10]);
     await tester.tap(find.widgetWithText(FilledButton, 'End the quest'));
     await tester.pumpAndSettle();
 
@@ -576,6 +574,211 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Skyjo'), findsOneWidget);
     expect(find.text('Round 1'), findsOneWidget);
+  });
+
+  testWidgets('a whole round is typed in one sheet, and undone at once', (
+    tester,
+  ) async {
+    final store = MemoryStore();
+    await open(tester, store);
+    await choose(tester, 'Any game', 'Skyjo');
+    await begin(tester, ['Léa', 'Hugo', 'Tom']);
+    List<int> scores() => [for (final p in saved(store).players) p.score];
+    Finder field(String name) => find.widgetWithText(TextField, name);
+    final end = find.widgetWithText(FilledButton, 'End the round');
+    Future<void> openSheet() async {
+      await tester.tap(find.text('Enter the points'));
+      await tester.pumpAndSettle();
+    }
+
+    await openSheet();
+    // In table order, and nothing to file yet.
+    expect(
+      [
+        for (final f in tester.widgetList<TextField>(find.byType(TextField)))
+          f.decoration!.labelText,
+      ],
+      ['Léa', 'Hugo', 'Tom'],
+    );
+    expect(tester.widget<FilledButton>(end).onPressed, isNull);
+    await tester.showKeyboard(field('Tom'));
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(end, findsOneWidget);
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+    await openSheet();
+
+    // The first hero is ready to type, then the keyboard goes from hero to
+    // hero. Points can be negative, and nothing but a number.
+    tester.testTextInput.enterText('12');
+    await tester.testTextInput.receiveAction(TextInputAction.next);
+    await tester.pump();
+    tester.testTextInput.enterText('-2x');
+    await tester.pump();
+
+    // Closed by mistake, the sheet keeps what was typed.
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+    expect(end, findsNothing);
+    expect(scores(), [0, 0, 0]);
+    await openSheet();
+    expect(field('12'), findsOneWidget);
+    expect(field('-2'), findsOneWidget);
+
+    // Done on the last hero ends the round; left empty, they score 0.
+    await tester.showKeyboard(field('Tom'));
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.text('Round 2'), findsOneWidget);
+    expect(scores(), [12, -2, 0]);
+
+    // The next round starts empty.
+    await openSheet();
+    expect(field('12'), findsNothing);
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+
+    // One undo takes the round back, ready to be corrected.
+    await tester.tap(find.byTooltip('Undo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Round 1'), findsOneWidget);
+    expect(scores(), [0, 0, 0]);
+    await openSheet();
+    await tester.enterText(field('12'), '21');
+    await tester.pump();
+    await tester.tap(end);
+    await tester.pumpAndSettle();
+    expect(scores(), [21, -2, 0]);
+  });
+
+  testWidgets('a round waits for a negative score to be finished', (
+    tester,
+  ) async {
+    final store = MemoryStore();
+    await open(tester, store);
+    await choose(tester, 'Any game', 'Skyjo');
+    await begin(tester, ['Tom', 'Ann']);
+    await tester.tap(find.text('Enter the points'));
+    await tester.pumpAndSettle();
+    final ann = find.widgetWithText(TextField, 'Ann');
+    await tester.enterText(find.widgetWithText(TextField, 'Tom'), '100');
+    await tester.enterText(ann, '-');
+    await tester.pump();
+    final end = find.widgetWithText(FilledButton, 'End the round');
+    expect(tester.widget<FilledButton>(end).onPressed, isNull);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(saved(store).finished, isFalse);
+
+    await tester.enterText(ann, '-2');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.text('Ann triumphs!'), findsOneWidget);
+    expect([for (final p in saved(store).players) p.score], [100, -2]);
+  });
+
+  testWidgets('points given with the buttons need no sheet', (tester) async {
+    final store = MemoryStore();
+    await open(tester, store);
+    await choose(tester, 'Any game', 'Skyjo');
+    await begin(tester, ['Léa', 'Hugo']);
+    final enter = find.text('Enter the points');
+    final next = find.text('Next round');
+    await tester.tap(enter);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Hugo'), '30');
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+
+    // The buttons take over from what was typed: the Hall shows it all.
+    await tester.tap(find.byTooltip('5 points more for Léa'));
+    await tester.pumpAndSettle();
+    expect(enter, findsNothing);
+    await tester.tap(next);
+    await tester.pumpAndSettle();
+    expect(find.text('Round 2'), findsOneWidget);
+    expect([for (final p in saved(store).players) p.score], [5, 0]);
+
+    // Undone, that round goes on with the buttons.
+    expect(next, findsNothing);
+    await tester.tap(find.byTooltip('Undo'));
+    await tester.pumpAndSettle();
+    expect(next, findsOneWidget);
+    await tester.tap(find.byTooltip('Undo'));
+    await tester.pumpAndSettle();
+    await tester.tap(enter);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, '30'), findsNothing);
+    expect(find.widgetWithText(TextField, '5'), findsNothing);
+  });
+
+  testWidgets('undoing past a typed round leaves its points behind', (
+    tester,
+  ) async {
+    final game =
+        ScoreGame(
+            players: [
+              Player(name: 'Léa', cat: 0),
+              Player(name: 'Hugo', cat: 1),
+            ],
+            known: KnownGame.skyjo,
+          )
+          ..add(0, 5)
+          ..endRound()
+          ..fileRound([30, 40]);
+    await open(tester, MemoryStore({ScorePage.gameKey: game.toJson()}));
+    // The typed round, the end of the first one, then its only change.
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.byTooltip('Undo'));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.text('Enter the points'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, '30'), findsNothing);
+  });
+
+  testWidgets('typed points that reach 100 end the quest', (tester) async {
+    final store = MemoryStore();
+    await open(tester, store);
+    await choose(tester, 'Any game', 'Skyjo');
+    await begin(tester, ['Léa', 'Hugo']);
+    await tester.tap(find.text('Enter the points'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Léa'), '100');
+    await tester.pump();
+    await tester.tap(find.text('End the round'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hugo triumphs!'), findsOneWidget);
+    await tester.tap(find.text('Undo the last change'));
+    await tester.pumpAndSettle();
+    expect(find.text('Round 1'), findsOneWidget);
+    expect([for (final p in saved(store).players) p.score], [0, 0]);
+  });
+
+  testWidgets('the round sheet fits a big party, large text and a keyboard', (
+    tester,
+  ) async {
+    final game = ScoreGame(
+      players: [for (var i = 0; i < 10; i++) Player(name: 'Hero $i', cat: i)],
+      known: KnownGame.sixNimmt,
+    );
+    final store = MemoryStore({ScorePage.gameKey: game.toJson()});
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await open(tester, store);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 900);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Enter the points'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Hero 0'), '7');
+    await tester.pump();
+    await tester.ensureVisible(find.text('End the round'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('End the round'));
+    await tester.pumpAndSettle();
+    expect(saved(store).players.first.score, 7);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('6 qui prend\u00A0! has its French name, and its own limit', (

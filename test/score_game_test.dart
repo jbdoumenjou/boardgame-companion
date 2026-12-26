@@ -277,6 +277,31 @@ void main() {
       ]);
     });
 
+    test('a round filed at once is undone as a whole, after JSON too', () {
+      final filed = ScoreGame(
+        players: [for (final n in 'ABC'.split('')) Player(name: n, cat: 0)],
+      );
+      filed.fileRound([12, 7, -2]);
+      expect([for (final p in filed.players) p.score], [12, 7, -2]);
+      expect(filed.round, 2);
+      expect(filed.roundStarted, isFalse);
+      expect(filed.sheet, [
+        [12, 7, -2],
+      ]);
+
+      final game = ScoreGame.fromJson(filed.toJson())
+        // Nobody scores: still a round.
+        ..fileRound([0, 0, 0]);
+      expect(game.round, 3);
+      game.undo();
+      expect(game.round, 2);
+      expect([for (final p in game.players) p.score], [12, 7, -2]);
+      game.undo();
+      expect(game.round, 1);
+      expect([for (final p in game.players) p.score], [0, 0, 0]);
+      expect(game.history, isEmpty);
+    });
+
     test('a late player made 0 in earlier rounds', () {
       final g = game([0])
         ..add(0, 7)

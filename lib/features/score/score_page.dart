@@ -66,6 +66,10 @@ class _ScorePageState extends State<ScorePage> {
   final _pops = <int, ({int amount, int id})>{};
   var _popId = 0;
 
+  /// Points typed for the round, by hero: kept when the sheet is closed by
+  /// mistake, or the round undone to correct it.
+  final _typed = <int, String>{};
+
   /// What was saved under [key]; null if nothing, or unreadable.
   T? _read<T>(String key, T Function(String json) parse, String what) {
     final json = _store.read(key);
@@ -189,6 +193,7 @@ class _ScorePageState extends State<ScorePage> {
     setState(() {
       _game = game;
       _pops.clear();
+      _typed.clear();
     });
     _save();
   }
@@ -202,6 +207,7 @@ class _ScorePageState extends State<ScorePage> {
     final wasReached = game.reached;
     setState(() {
       game.add(player, amount, merge: merge);
+      _typed.clear();
       final total = merge && game.history.isNotEmpty
           ? game.history.last.amount
           : amount;
@@ -251,9 +257,16 @@ class _ScorePageState extends State<ScorePage> {
   void _undo() {
     // The bar told of the change just undone: its Undo would take another.
     _messenger.currentState!.removeCurrentSnackBar();
+    final game = _game!;
     setState(() {
-      final last = _game!.undo();
+      final reopened = game.roundStarted ? null : game.sheet.lastOrNull;
+      final last = game.undo();
       if (last != null) _pops.remove(last.player);
+      _typed.clear();
+      // Typed at once, the round is typed again to correct it.
+      if (reopened != null && !game.roundStarted) {
+        _typed.addAll({for (final (i, n) in reopened.indexed) i: '$n'});
+      }
     });
     _save();
   }
@@ -309,13 +322,35 @@ class _ScorePageState extends State<ScorePage> {
     if (leave ?? false) _start(null);
   }
 
-  void _endRound() {
+  /// Asks everyone's points for the round, then files it.
+  Future<void> _enterRound() async {
+    final game = _game!;
+    final filed = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      backgroundColor: const Color(0xFF221533),
+      builder: (context) =>
+          _themed(context, _RoundEntry(game: game, typed: _typed)),
+    );
+    if (filed ?? false) {
+      _endRound([
+        for (var i = 0; i < game.players.length; i++)
+          int.tryParse(_typed[i] ?? '') ?? 0,
+      ]);
+    }
+  }
+
+  /// Files the round, with everyone's [points] if they were typed at once.
+  void _endRound([List<int>? points]) {
     final game = _game!;
     final ended = game.round;
     setState(() {
+      points == null ? game.endRound() : game.fileRound(points);
+      _typed.clear();
       // The last round played ends the quest; the victory screen can undo.
-      game.finished = game.lastRound;
-      game.endRound();
+      game.finished = game.roundsOver;
     });
     _save();
     HapticFeedback.mediumImpact();
@@ -648,6 +683,8 @@ class _ScorePageState extends State<ScorePage> {
     final rowHeight = 82 + 48 + bar + 66 * max(textScale, 1) - 66 + 18;
     final leaders = game.leaders;
     final order = game.roundOrder();
+    // Until points are given with the buttons.
+    final typeRound = game.fullRounds && !game.roundStarted;
     return Scaffold(
       appBar: AppBar(
         title: Text(switch (game.known) {
@@ -680,16 +717,30 @@ class _ScorePageState extends State<ScorePage> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 56),
             child: FilledButton.icon(
-              icon: Icon(game.lastRound ? Icons.flag : Icons.skip_next),
+              icon: Icon(
+                typeRound
+                    ? Icons.edit_note
+                    : game.lastRound
+                    ? Icons.flag
+                    : Icons.skip_next,
+              ),
               label: Text(
-                game.lastRound ? s.endQuest : s.nextRound,
+                typeRound
+                    ? s.enterPoints
+                    : game.lastRound
+                    ? s.endQuest
+                    : s.nextRound,
                 style: const TextStyle(
                   fontFamily: 'serif',
                   fontSize: 20,
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              onPressed: game.roundStarted ? _endRound : null,
+              onPressed: typeRound
+                  ? _enterRound
+                  : game.roundStarted
+                  ? _endRound
+                  : null,
             ),
           ),
         ),
@@ -1284,6 +1335,96 @@ class _ScorePadState extends State<_ScorePad> {
                   ),
                 ),
               ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Everyone's points for the round, in table order, kept in [typed]. Pops
+/// true to file them.
+class _RoundEntry extends StatefulWidget {
+  const _RoundEntry({required this.game, required this.typed});
+
+  final ScoreGame game;
+  final Map<int, String> typed;
+
+  @override
+  State<_RoundEntry> createState() => _RoundEntryState();
+}
+
+class _RoundEntryState extends State<_RoundEntry> {
+  /// Heroes left empty score 0, but not all of them. A lone minus sign is
+  /// a number still being typed.
+  bool get _ready {
+    final typed = widget.typed.values.where((text) => text.isNotEmpty);
+    return typed.isNotEmpty && typed.every((t) => int.tryParse(t) != null);
+  }
+
+  void _file() {
+    if (_ready) Navigator.pop(context, true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Strings.of(context);
+    final players = widget.game.players;
+    // Scrolls above the keyboard, like the score pad.
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              s.round(widget.game.round),
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            for (final (i, p) in players.indexed)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Row(
+                  children: [
+                    CatAvatar(look: CatLook.forIndex(p.cat), size: 44),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: TextFormField(
+                        initialValue: widget.typed[i],
+                        autofocus: i == 0,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          signed: true,
+                        ),
+                        inputFormatters: [
+                          FilteringTextInputFormatter.allow(
+                            RegExp(r'^-?\d{0,6}'),
+                          ),
+                        ],
+                        textInputAction: i == players.length - 1
+                            ? TextInputAction.done
+                            : TextInputAction.next,
+                        decoration: InputDecoration(
+                          labelText: p.name,
+                          border: const OutlineInputBorder(),
+                        ),
+                        onChanged: (text) =>
+                            setState(() => widget.typed[i] = text),
+                        onFieldSubmitted: (_) {
+                          if (i == players.length - 1) _file();
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              icon: const Icon(Icons.check),
+              label: Text(s.endRound),
+              onPressed: _ready ? _file : null,
             ),
           ],
         ),
