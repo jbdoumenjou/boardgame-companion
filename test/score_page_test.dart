@@ -511,6 +511,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Léa triumphs!'), findsOneWidget);
     expect(saved(store).finished, isTrue);
+    // No round is left to resume.
+    expect(find.text('Resume the quest'), findsNothing);
 
     // Undo reopens the round.
     await tester.tap(find.text('Undo the last change'));

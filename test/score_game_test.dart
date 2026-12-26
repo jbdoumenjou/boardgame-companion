@@ -320,6 +320,12 @@ void main() {
       }
       final again = g.rematch();
       expect(again.known, KnownGame.skyjo);
+      // Over once that round ends, until it is reopened.
+      expect(g.roundsOver, isFalse);
+      g.endRound();
+      expect(g.roundsOver, isTrue);
+      g.undo();
+      expect(g.roundsOver, isFalse);
       g.undo();
       expect(g.lastRound, isFalse);
     });

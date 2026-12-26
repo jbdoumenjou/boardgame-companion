@@ -103,8 +103,10 @@ class ScoreGame {
   /// The round being played, from 1.
   int get round => 1 + _history.where((c) => c == roundEnd).length;
 
-  /// Whether the last round allowed has been played.
-  bool get roundsOver => rounds != null && round > rounds!;
+  /// Whether the last round has been played.
+  bool get roundsOver =>
+      (rounds != null && round > rounds!) ||
+      (fullRounds && reached && !roundStarted);
 
   /// See [KnownGame.fullRounds].
   bool get fullRounds => known?.fullRounds ?? false;
