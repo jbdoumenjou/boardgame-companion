@@ -98,6 +98,10 @@ abstract class Strings {
   String moveHero(String name);
   String get moveUp;
   String get moveDown;
+
+  /// Its "≡" is drawn as the handle's icon.
+  String get orderHint;
+  String get dragHandle;
   String get pastHeroes;
   String get sameParty;
   String get game;
@@ -330,6 +334,10 @@ class EnglishStrings extends Strings {
   String get moveUp => 'Move up';
   @override
   String get moveDown => 'Move down';
+  @override
+  String get orderHint => 'Table order: drag ≡ to change it';
+  @override
+  String get dragHandle => 'the handle';
   @override
   String get pastHeroes => 'Heroes of past quests';
   @override
@@ -619,6 +627,11 @@ class FrenchStrings extends Strings {
   String get moveUp => 'Monter';
   @override
   String get moveDown => 'Descendre';
+  @override
+  String get orderHint =>
+      'Ordre autour de la table : glissez ≡ pour le changer';
+  @override
+  String get dragHandle => 'la poignée';
   @override
   String get pastHeroes => 'Héros des quêtes passées';
   @override

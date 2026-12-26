@@ -11,6 +11,12 @@ import 'helpers.dart';
 
 final heroField = find.widgetWithText(TextField, 'Hero name');
 
+/// The handles of the party's cards, not the one drawn in the hint.
+final handles = find.descendant(
+  of: find.byType(PopupMenuButton<int>),
+  matching: find.byIcon(Icons.drag_handle),
+);
+
 Future<void> addHero(WidgetTester tester, String name) async {
   await tester.enterText(heroField, name);
   await tester.testTextInput.receiveAction(TextInputAction.done);
@@ -119,7 +125,7 @@ void main() {
       await addHero(tester, name);
     }
     await tester.pumpAndSettle();
-    final handle = find.byIcon(Icons.drag_handle).first;
+    final handle = handles.first;
     await tester.ensureVisible(handle);
     await tester.pumpAndSettle();
     await tester.tap(handle);
@@ -137,7 +143,6 @@ void main() {
       await addHero(tester, name);
     }
     await tester.pumpAndSettle();
-    final handles = find.byIcon(Icons.drag_handle);
     final up = tester.getCenter(handles.first) - tester.getCenter(handles.last);
     final finger = await tester.startGesture(tester.getCenter(handles.last));
     await tester.pump(const Duration(seconds: 1));
@@ -151,6 +156,53 @@ void main() {
     expect(find.text('Move up'), findsNothing);
   });
 
+  testWidgets('a card held anywhere drags, a plain drag does not', (
+    tester,
+  ) async {
+    await open(tester, MemoryStore());
+    final names = ['Arya', 'Léa', 'Tom'];
+    for (final name in names) {
+      await addHero(tester, name);
+    }
+    await tester.pumpAndSettle();
+    final up =
+        tester.getCenter(find.text('Arya')) -
+        tester.getCenter(find.text('Tom'));
+    await tester.timedDrag(find.text('Tom'), up, const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(shownOrder(tester, names), names, reason: 'that scrolls');
+
+    final finger = await tester.startGesture(
+      tester.getCenter(find.text('Tom')),
+    );
+    await tester.pump(kLongPressTimeout + kPressTimeout);
+    for (var i = 0; i < 10; i++) {
+      await finger.moveBy(up / 10);
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(shownOrder(tester, names), ['Tom', 'Arya', 'Léa']);
+  });
+
+  testWidgets('the order is explained from two heroes on', (tester) async {
+    await open(tester, MemoryStore());
+    final hint = find.textContaining('Table order: drag');
+    await addHero(tester, 'Arya');
+    expect(hint, findsNothing);
+    expect(handles, findsNothing, reason: 'nowhere to move');
+
+    await addHero(tester, 'Tom');
+    expect(hint, findsOneWidget);
+    expect(handles, findsNWidgets(2));
+    expect(
+      find.bySemanticsLabel(
+        RegExp(r'^Table order: drag\s+the handle\s+to change it$'),
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('heroes are dragged into table order', (tester) async {
     final store = MemoryStore();
     await open(tester, store);
@@ -159,7 +211,6 @@ void main() {
       await addHero(tester, name);
     }
     await tester.pumpAndSettle();
-    final handles = find.byIcon(Icons.drag_handle);
     final up = tester.getCenter(handles.first) - tester.getCenter(handles.last);
     await tester.timedDrag(handles.last, up, const Duration(seconds: 1));
     await tester.pumpAndSettle();

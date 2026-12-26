@@ -39,7 +39,10 @@ void main() {
     await gif.shot(80);
 
     // Tom sits between Arya and Saori.
-    final handles = find.byIcon(Icons.drag_handle);
+    final handles = find.descendant(
+      of: find.byType(PopupMenuButton<int>),
+      matching: find.byIcon(Icons.drag_handle),
+    );
     final up =
         tester.getCenter(handles.at(1)) - tester.getCenter(handles.at(3));
     final drag = await tester.startGesture(tester.getCenter(handles.at(3)));

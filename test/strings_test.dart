@@ -80,6 +80,8 @@ List<String> everyText(Strings s) => [
   s.moveHero('Léa'),
   s.moveUp,
   s.moveDown,
+  s.orderHint,
+  s.dragHandle,
   s.pastHeroes,
   s.sameParty,
   s.game,

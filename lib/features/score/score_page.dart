@@ -496,6 +496,88 @@ class _ScorePageState extends State<ScorePage> {
     );
   }
 
+  /// Says what the order is for and how to change it.
+  Widget _orderHint(Strings s, TextTheme textTheme) {
+    final [before, after] = s.orderHint.split('≡');
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(text: before),
+            WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              child: Icon(
+                Icons.drag_handle,
+                size: 20,
+                semanticLabel: s.dragHandle,
+              ),
+            ),
+            TextSpan(text: after),
+          ],
+        ),
+        style: textTheme.bodyMedium,
+      ),
+    );
+  }
+
+  static const _cardGap = EdgeInsets.symmetric(vertical: 4);
+  static const _cardRadius = BorderRadius.all(Radius.circular(14));
+
+  /// A hero of the party, on a card that looks like it can be moved.
+  Widget _heroCard(BuildContext context, Strings s, int i) {
+    final p = _party[i];
+    return Padding(
+      padding: _cardGap,
+      child: Material(
+        color: const Color(0xFF2A1B3D),
+        borderRadius: _cardRadius,
+        child: ListTile(
+          contentPadding: const EdgeInsets.only(right: 4),
+          leading: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // On the far side from the button that removes the hero.
+              if (_party.length > 1)
+                ReorderableDragStartListener(index: i, child: _moveMenu(s, i))
+              else
+                const SizedBox(width: 12),
+              CatAvatar(look: CatLook.forIndex(p.cat), size: 48),
+            ],
+          ),
+          title: Text(p.name, style: Theme.of(context).textTheme.titleMedium),
+          trailing: IconButton(
+            icon: const Icon(Icons.close),
+            tooltip: s.removeHero(p.name),
+            onPressed: () => setState(() => _party.remove(p)),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The [card] under the finger, lighter and edged with gold.
+  Widget _heldCard(Widget card) => Material(
+    type: MaterialType.transparency,
+    child: Stack(
+      children: [
+        card,
+        Positioned.fill(
+          child: Padding(
+            padding: _cardGap,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: const Color(0x22B07CFF),
+                border: Border.all(color: arcaneGold, width: 1.5),
+                borderRadius: _cardRadius,
+              ),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+
   Widget _partyView(BuildContext context) {
     final s = Strings.of(context);
     final textTheme = Theme.of(context).textTheme;
@@ -512,6 +594,7 @@ class _ScorePageState extends State<ScorePage> {
           padding: const EdgeInsets.all(16),
           buildDefaultDragHandles: false,
           onReorderItem: _move,
+          proxyDecorator: (card, _, _) => _heldCard(card),
           header: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -576,6 +659,7 @@ class _ScorePageState extends State<ScorePage> {
                   ),
                   onPressed: () => lastParty.forEach(_addToParty),
                 ),
+              if (_party.length > 1) _orderHint(s, textTheme),
             ],
           ),
           footer: Column(
@@ -680,26 +764,12 @@ class _ScorePageState extends State<ScorePage> {
           ),
           children: [
             for (final (i, p) in _party.indexed)
-              ListTile(
+              // Hold a card anywhere to drag it: a plain drag scrolls.
+              ReorderableDelayedDragStartListener(
                 key: ObjectKey(p),
-                contentPadding: EdgeInsets.zero,
-                leading: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // On the far side from the button that removes the hero.
-                    ReorderableDragStartListener(
-                      index: i,
-                      child: _moveMenu(s, i),
-                    ),
-                    CatAvatar(look: CatLook.forIndex(p.cat), size: 48),
-                  ],
-                ),
-                title: Text(p.name, style: textTheme.titleMedium),
-                trailing: IconButton(
-                  icon: const Icon(Icons.close),
-                  tooltip: s.removeHero(p.name),
-                  onPressed: () => setState(() => _party.remove(p)),
-                ),
+                index: i,
+                enabled: _party.length > 1,
+                child: _heroCard(context, s, i),
               ),
           ],
         ),

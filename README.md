@@ -46,8 +46,9 @@ iPhones and other phones: see the install guide in
     type ("lea" finds Léa, with the same cat), then "+ New hero". The ✕
     on a past hero's chip forgets them. "Same party as last time" brings
     back everyone from the last quest of the chosen game. Drag the
-    handle in front of a hero to put the party in table order, or tap it
-    to move them up or down.
+    handle in front of a hero, or hold their card anywhere and drag it,
+    to put the party in table order. Tap the handle to move them up or
+    down.
   - **Score:** −10 −5 −1 +1 +5 +10 under each hero; hold one to repeat.
     Tap a score for any amount.
   - **Undo:** the bar under the screen, or the ↶ button, takes it back.
