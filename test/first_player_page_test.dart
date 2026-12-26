@@ -123,7 +123,10 @@ void main() {
       expect(find.bySemanticsLabel('Cat battle in progress'), findsOneWidget);
 
       // Two cats: at most two dodges and one knock-out, then the victory.
-      final longest = CatBattle.stepDuration * 3 + CatBattle.victoryDuration;
+      final longest =
+          CatBattle.stepDuration * 3 +
+          CatBattle.victoryDuration +
+          CatBattle.orderDuration;
       for (var t = Duration.zero; t < longest; t += _frame) {
         await tester.pump(_frame);
       }
@@ -136,6 +139,53 @@ void main() {
       await tester.pump();
       expect(find.bySemanticsLabel('1 player'), findsOneWidget);
       await d.up();
+    });
+
+    testWidgets('the turn order stays a while, then until a new round', (
+      tester,
+    ) async {
+      await openCatBattle(tester);
+      Map<int, int> places() => tester
+          .widgetList<CustomPaint>(find.byType(CustomPaint))
+          .map((w) => w.painter)
+          .whereType<CatPainter>()
+          .single
+          .places;
+      final gestures = [
+        for (var i = 1; i <= 4; i++)
+          await tester.startGesture(Offset(100, 100.0 * i), pointer: i),
+      ];
+      await tester.pump(const Duration(milliseconds: 2100));
+      for (final g in gestures) {
+        await g.up();
+      }
+      expect(places(), isEmpty);
+      // Four cats: at most two dodges and three knock-outs.
+      for (
+        var t = Duration.zero;
+        places().isEmpty && t < CatBattle.stepDuration * 6;
+        t += _frame
+      ) {
+        await tester.pump(_frame);
+      }
+      final order = places();
+      expect(order.keys, unorderedEquals([1, 2, 3, 4]));
+      expect(order.values, unorderedEquals([1, 2, 3, 4]));
+
+      // A touch right after the victory does not clear it.
+      await tester.pump(CatBattle.victoryDuration);
+      final early = await tester.startGesture(const Offset(200, 300));
+      await early.up();
+      await tester.pump(_frame);
+      expect(places(), order);
+
+      await tester.pump(CatBattle.orderDuration);
+      expect(find.text('Touch the screen for a new round'), findsOneWidget);
+      expect(places(), order);
+      final next = await tester.startGesture(const Offset(200, 300));
+      await tester.pump(_frame);
+      expect(places(), isEmpty);
+      await next.up();
     });
 
     testWidgets('fights on the whole screen once fingers are lifted', (

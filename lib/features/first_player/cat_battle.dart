@@ -32,6 +32,9 @@ class Attack {
 /// odds. It keeps the secret until the end: any standing cat may attack,
 /// and any may dodge, at most [maxDodges] times in all; only the winner is
 /// never knocked out.
+///
+/// The battle also gives the turn order: the last cat standing plays first,
+/// the first one knocked out plays last. See [placeOf].
 class CatBattle {
   CatBattle({
     required List<int> cats,
@@ -43,6 +46,7 @@ class CatBattle {
       throw ArgumentError('needs the winner and at least one other cat');
     }
     final standing = [...cats];
+    _places[winner] = 1;
     var dodges = 0;
     while (standing.length > 1) {
       // A miss now and then, on any standing cat: a miss on the winner
@@ -63,6 +67,7 @@ class CatBattle {
       if (miss) {
         dodges++;
       } else {
+        _places[target] = standing.length;
         standing.remove(target);
         _knockOutSteps[target] = attacks.length;
       }
@@ -81,17 +86,26 @@ class CatBattle {
   static const stepDuration = Duration(milliseconds: 900);
   static const victoryDuration = Duration(milliseconds: 1500);
 
+  /// How long the turn order stays, after the victory, before a touch can
+  /// start a new round.
+  static const orderDuration = Duration(milliseconds: 1500);
+
   /// Fraction of a step at which its attack lands.
   static const impactAt = 0.6;
 
   final int winner;
   final attacks = <Attack>[];
   final _knockOutSteps = <int, int>{};
+  final _places = <int, int>{};
 
-  Duration get duration => stepDuration * attacks.length + victoryDuration;
+  Duration get duration =>
+      stepDuration * attacks.length + victoryDuration + orderDuration;
 
   /// The index of the attack that knocks [cat] out; null for the winner.
   int? knockOutStep(int cat) => _knockOutSteps[cat];
+
+  /// When [cat]'s player plays, from 1 for the winner.
+  int placeOf(int cat) => _places[cat]!;
 
   /// Number of attacks that have landed [elapsed] after the start.
   int hitsAt(Duration elapsed) {

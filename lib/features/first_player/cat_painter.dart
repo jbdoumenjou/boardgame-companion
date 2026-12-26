@@ -26,7 +26,8 @@ typedef _Cat = ({Finger finger, Offset position, double angle});
 
 /// Draws every finger as a summoning circle, and its cat warrior in the
 /// arena in the middle of the screen: idle while players join, then the
-/// [battle] as it stands [battleTime] after its start, then the victory.
+/// [battle] as it stands [battleTime] after its start, then the victory,
+/// with each player's place in the turn order in their circle.
 class CatPainter extends CustomPainter {
   CatPainter({
     required this.fingers,
@@ -35,12 +36,16 @@ class CatPainter extends CustomPainter {
     required this.countdownProgress,
     required this.battleTime,
     required this.strings,
+    this.fontFamily,
   });
 
   final List<Finger> fingers;
 
   /// The shouts and the victory text, in the app's language.
   final Strings strings;
+
+  /// The app's font: a painter does not inherit it.
+  final String? fontFamily;
 
   /// Null until the first player is picked.
   final CatBattle? battle;
@@ -87,6 +92,23 @@ class CatPainter extends CustomPainter {
     };
   }
 
+  /// 0 until the last cat is knocked out, then up to 1 as the winner is
+  /// crowned.
+  double _victory(CatBattle b) {
+    final sinceEnd = battleTime - CatBattle.stepDuration * b.attacks.length;
+    return (sinceEnd.inMicroseconds / CatBattle.victoryDuration.inMicroseconds)
+        .clamp(0.0, 1.0);
+  }
+
+  /// The turn order shown now, by finger id: empty until the battle is over,
+  /// so that nothing hints at it.
+  @visibleForTesting
+  Map<int, int> get places {
+    final b = battle;
+    if (b == null || _victory(b) == 0) return const {};
+    return {for (final f in fingers) f.id: b.placeOf(f.id)};
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     final cats = _cats(size);
@@ -105,11 +127,7 @@ class CatPainter extends CustomPainter {
     final index = steps.floor();
     final t = steps - index;
     final attack = index < b.attacks.length ? b.attacks[index] : null;
-    final victory =
-        ((steps - b.attacks.length) *
-                CatBattle.stepDuration.inMicroseconds /
-                CatBattle.victoryDuration.inMicroseconds)
-            .clamp(0.0, 1.0);
+    final victory = _victory(b);
     final hits = b.hitsAt(battleTime);
     final winner = cats[b.winner];
 
@@ -161,6 +179,9 @@ class CatPainter extends CustomPainter {
         color: _gold,
         opacity: min(1, victory * 3),
       );
+    }
+    for (final MapEntry(key: id, value: place) in places.entries) {
+      _paintPlace(canvas, cats[id]!, place, victory);
     }
   }
 
@@ -307,6 +328,26 @@ class CatPainter extends CustomPainter {
         _stroke(_white.withValues(alpha: 0.9), 4),
       );
     }
+  }
+
+  /// [cat]'s [place] in the turn order, in its player's circle and facing
+  /// them. It pops up as [victory] starts.
+  void _paintPlace(Canvas canvas, _Cat cat, int place, double victory) {
+    final f = cat.finger;
+    final pop = Curves.easeOutBack.transform(min(1, victory * 3));
+    canvas
+      ..drawCircle(f.position, _ring * pop, Paint()..color = _ink)
+      ..drawCircle(f.position, _ring * pop, _stroke(f.color, 5));
+    _paintText(
+      canvas,
+      '$place',
+      (finger: f, position: f.position, angle: cat.angle),
+      0,
+      size: 42 * pop,
+      color: place == 1 ? _gold : _white,
+      // Seen from the other side of the table, a 6 reads as a 9.
+      underline: place == 6 || place == 9,
+    );
   }
 
   /// The spell on its way, [s] going from 0 at launch to 1 on impact.
@@ -481,14 +522,18 @@ class CatPainter extends CustomPainter {
     double size = 18,
     Color color = _white,
     double opacity = 1,
+    bool underline = false,
   }) {
     final painter = TextPainter(
       text: TextSpan(
         text: text,
         style: TextStyle(
+          fontFamily: fontFamily,
           fontSize: size,
           fontWeight: FontWeight.w900,
           color: color.withValues(alpha: opacity),
+          decoration: underline ? TextDecoration.underline : null,
+          decorationColor: color,
           shadows: [
             Shadow(blurRadius: 4, color: _ink.withValues(alpha: opacity)),
           ],

@@ -188,6 +188,7 @@ class _FirstPlayerPageState extends State<FirstPlayerPage>
         countdownProgress: _countdownProgress,
         battleTime: _battleTime,
         strings: Strings.of(context),
+        fontFamily: Theme.of(context).textTheme.bodyMedium?.fontFamily,
       );
     }
     return PickerPainter(
