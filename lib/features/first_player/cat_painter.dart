@@ -139,7 +139,8 @@ class CatPainter extends CustomPainter {
     bool isDown(_Cat c) => (b.knockOutStep(c.finger.id) ?? hits) < hits;
     final at = _positions(cats, b);
     for (final cat in cats.values) {
-      _paintCircle(canvas, cat.finger, dim: isDown(cat));
+      // Once the battle is over, every circle lights up again with a place.
+      if (victory == 0) _paintCircle(canvas, cat.finger, dim: isDown(cat));
       _paintLink(canvas, cat, dim: isDown(cat));
     }
     // Knocked-out cats lie under the ones still fighting.
@@ -293,21 +294,22 @@ class CatPainter extends CustomPainter {
     Finger f, {
     double? charge,
     bool dim = false,
+    double ring = _ring,
   }) {
     final c = f.position;
     final a = dim ? 0.3 : 1.0;
     Color tint(double alpha) => f.color.withValues(alpha: alpha * a);
     canvas
-      ..drawCircle(c, _ring, Paint()..color = tint(0.15))
-      ..drawCircle(c, _ring, _stroke(tint(0.9), 2))
-      ..drawCircle(c, _ring * 0.7, _stroke(tint(0.6), 1.5));
+      ..drawCircle(c, ring, Paint()..color = tint(0.15))
+      ..drawCircle(c, ring, _stroke(tint(0.9), 2))
+      ..drawCircle(c, ring * 0.7, _stroke(tint(0.6), 1.5));
     Offset at(double angle, double radius) =>
         c + Offset(cos(angle), sin(angle)) * radius;
     // A six-pointed star turning one way, runes turning the other.
     final star = Path();
     for (var k = 0; k < 2; k++) {
       for (var j = 0; j < 3; j++) {
-        final p = at(time * 0.5 + (k + 2 * j) * pi / 3, _ring * 0.7);
+        final p = at(time * 0.5 + (k + 2 * j) * pi / 3, ring * 0.7);
         j == 0 ? star.moveTo(p.dx, p.dy) : star.lineTo(p.dx, p.dy);
       }
       star.close();
@@ -315,14 +317,14 @@ class CatPainter extends CustomPainter {
     canvas.drawPath(star, _stroke(tint(0.6), 1.5));
     for (var i = 0; i < 8; i++) {
       canvas.drawCircle(
-        at(-time * 0.8 + i * pi / 4, _ring * 0.85),
+        at(-time * 0.8 + i * pi / 4, ring * 0.85),
         2,
         Paint()..color = tint(0.9),
       );
     }
     if (charge != null) {
       canvas.drawArc(
-        Rect.fromCircle(center: c, radius: _ring),
+        Rect.fromCircle(center: c, radius: ring),
         -pi / 2,
         2 * pi * charge,
         false,
@@ -331,8 +333,9 @@ class CatPainter extends CustomPainter {
     }
   }
 
-  /// The [place] of [f]'s player in the turn order, in their circle and
-  /// turned by [angle] to face them. It pops up as [victory] starts.
+  /// The [place] of [f]'s player in the turn order, at the heart of their
+  /// summoning circle and turned by [angle] to face them. The circle grows
+  /// and lights up again as [victory] starts.
   void _paintPlace(
     Canvas canvas,
     Finger f,
@@ -341,15 +344,29 @@ class CatPainter extends CustomPainter {
     double victory,
   ) {
     final pop = Curves.easeOutBack.transform(min(1, victory * 3));
-    canvas
-      ..drawCircle(f.position, _ring * pop, Paint()..color = _ink)
-      ..drawCircle(f.position, _ring * pop, _stroke(f.color, 5));
+    final ring = _ring * (1 + 0.3 * pop);
+    _paintCircle(canvas, f, ring: ring);
+    // A shadow over the middle of the star keeps the number readable.
+    final heart = Rect.fromCircle(center: f.position, radius: ring * 0.6);
+    canvas.drawCircle(
+      f.position,
+      heart.width / 2,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            _ink,
+            _ink.withValues(alpha: 0.9),
+            _ink.withValues(alpha: 0),
+          ],
+          stops: const [0, 0.4, 1],
+        ).createShader(heart),
+    );
     _paintText(
       canvas,
       '$place',
       (finger: f, position: f.position, angle: angle),
       0,
-      size: 42 * pop,
+      size: 38 * pop,
       color: place == 1 ? _gold : _white,
       // Seen from the other side of the table, a 6 reads as a 9.
       underline: place == 6 || place == 9,
