@@ -28,7 +28,7 @@ class FirstPlayerPage extends StatefulWidget {
   });
 
   /// Where the store keeps whether the turn order shows.
-  static const orderKey = 'firstPlayer.order';
+  static const orderKey = 'first_player_order';
 
   /// Defaults to a cryptographically secure generator; tests pass a seed.
   final Random? random;

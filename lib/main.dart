@@ -3,23 +3,29 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
 import 'features/dice/dice_page.dart';
+import 'features/first_player/first_player_page.dart';
 import 'features/score/score_page.dart';
 import 'features/timer/timer_page.dart';
 import 'l10n/language_setting.dart';
 import 'shared/store.dart';
 import 'shared/update.dart';
 
+/// Everything the app may keep. The phone's storage throws on any other key,
+/// so a new setting must be listed here.
+const storeKeys = {
+  LanguageSetting.key,
+  ...ScorePage.keys,
+  TimerPage.musicKey,
+  DicePage.soundKey,
+  FirstPlayerPage.orderKey,
+};
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final store = await Store.open(() async {
     final prefs = await SharedPreferencesWithCache.create(
       cacheOptions: const SharedPreferencesWithCacheOptions(
-        allowList: {
-          LanguageSetting.key,
-          ...ScorePage.keys,
-          TimerPage.musicKey,
-          DicePage.soundKey,
-        },
+        allowList: storeKeys,
       ),
     );
     return _PrefsStore(prefs);
