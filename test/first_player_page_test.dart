@@ -176,6 +176,37 @@ void main() {
     });
   });
 
+  testWidgets('has readable text, and buttons easy to tap', (tester) async {
+    Future<void> check(String screen) async {
+      await expectAccessible(tester, screen);
+      // The hint lets touches through, and the check above skips such text.
+      expect(find.byType(Text), findsOneWidget);
+      await expectLater(
+        tester,
+        meetsGuideline(
+          CustomMinimumContrastGuideline(finder: find.byType(Text)),
+        ),
+        reason: screen,
+      );
+    }
+
+    await openPicker(tester);
+    await check('empty');
+    final a = await tester.startGesture(const Offset(100, 200), pointer: 1);
+    await tester.pump();
+    await check('one finger');
+    final b = await tester.startGesture(const Offset(300, 400), pointer: 2);
+    await tester.pump(const Duration(milliseconds: 2100));
+    await a.up();
+    await b.up();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Touch the screen for a new round'), findsOneWidget);
+    await check('picked');
+    await tester.tap(find.byTooltip('Cat battle'));
+    await tester.pump(const Duration(seconds: 1));
+    await check('cat battle');
+  });
+
   testWidgets('speaks French', (tester) async {
     await tester.pumpWidget(
       localized(
