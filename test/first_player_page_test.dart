@@ -20,6 +20,7 @@ void main() {
       find.text('Every player puts a finger on the screen'),
       findsOneWidget,
     );
+    expect(readAloud(), isEmpty);
 
     final a = await tester.startGesture(const Offset(100, 200), pointer: 1);
     await tester.pump();
@@ -33,9 +34,11 @@ void main() {
     final c = await tester.startGesture(const Offset(200, 500), pointer: 3);
     await tester.pump(const Duration(milliseconds: 1500));
     expect(find.bySemanticsLabel('First player picked'), findsNothing);
+    expect(readAloud(), ['3 players, picking soon']);
 
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.bySemanticsLabel('First player picked'), findsOneWidget);
+    expect(readAloud(), ['First player picked']);
 
     for (final g in [a, b, c]) {
       await g.up();
@@ -111,6 +114,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('Touch the screen for a new round'), findsNothing);
       expect(find.byTooltip('Cat battle'), findsNothing);
+      expect(readAloud(), ['Cat battle in progress']);
 
       // A touch during the battle does not start a new round.
       final c = await tester.startGesture(const Offset(200, 300), pointer: 3);
@@ -124,6 +128,7 @@ void main() {
         await tester.pump(_frame);
       }
       expect(find.bySemanticsLabel('First player picked'), findsOneWidget);
+      expect(readAloud(), ['First player picked']);
       expect(find.text('Touch the screen for a new round'), findsOneWidget);
 
       // The next touch starts a new round with cats.

@@ -325,15 +325,22 @@ class _TimerPageState extends State<TimerPage> with TickerProviderStateMixin {
               ),
             ),
           ),
-          Text(
-            _timer.done ? s.timesUp : s.tapGlass,
-            textAlign: TextAlign.center,
-            style: _timer.done
-                ? textTheme.headlineSmall?.copyWith(
-                    color: arcaneGold,
-                    fontWeight: FontWeight.w900,
-                  )
-                : textTheme.bodyMedium?.copyWith(color: Colors.white70),
+          Semantics(
+            // Screen readers read the end aloud. It is a new node each time:
+            // a browser stays silent when a node's text comes back unchanged.
+            key: ValueKey(_timer.done),
+            container: true,
+            liveRegion: _timer.done,
+            child: Text(
+              _timer.done ? s.timesUp : s.tapGlass,
+              textAlign: TextAlign.center,
+              style: _timer.done
+                  ? textTheme.headlineSmall?.copyWith(
+                      color: arcaneGold,
+                      fontWeight: FontWeight.w900,
+                    )
+                  : textTheme.bodyMedium?.copyWith(color: Colors.white70),
+            ),
           ),
         ],
       ),

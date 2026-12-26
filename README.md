@@ -95,6 +95,9 @@ The app speaks English and French. It follows the phone's language; the
 language button on the home screen switches it, and the app remembers the
 choice.
 
+With a screen reader, like TalkBack on Android, the app reads out the dice
+once they land, that a first player is picked, and the end of the timer.
+
 ## Install on Android
 
 No Play Store needed. Takes two minutes, on any phone with Android 7 or newer.

@@ -217,6 +217,8 @@ class _FirstPlayerPageState extends State<FirstPlayerPage>
                 onPointerUp: _onPointerGone,
                 onPointerCancel: _onPointerGone,
                 child: Semantics(
+                  // Screen readers read each step aloud, up to the pick.
+                  liveRegion: _round.fingers.isNotEmpty,
                   label: _semanticsLabel,
                   child: CustomPaint(painter: _painter),
                 ),
