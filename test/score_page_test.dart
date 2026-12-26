@@ -156,7 +156,7 @@ void main() {
     expect(find.text('Move up'), findsNothing);
   });
 
-  testWidgets('a card held anywhere drags, a plain drag does not', (
+  testWidgets('a card held by its name drags, a plain drag does not', (
     tester,
   ) async {
     await open(tester, MemoryStore());

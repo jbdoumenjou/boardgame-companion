@@ -764,7 +764,8 @@ class _ScorePageState extends State<ScorePage> {
           ),
           children: [
             for (final (i, p) in _party.indexed)
-              // Hold a card anywhere to drag it: a plain drag scrolls.
+              // Hold a card to drag it: a plain drag scrolls, and holding the
+              // ✕ shows its tooltip.
               ReorderableDelayedDragStartListener(
                 key: ObjectKey(p),
                 index: i,
