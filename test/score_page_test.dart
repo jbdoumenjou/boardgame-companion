@@ -544,6 +544,60 @@ void main() {
     expect(find.text('Lowest wins · Ends at 66'), findsOneWidget);
   });
 
+  testWidgets('the last party of each game comes back in one tap', (
+    tester,
+  ) async {
+    final store = MemoryStore();
+    await open(tester, store);
+    final same = find.textContaining('Same party as last time');
+    // No last party yet.
+    expect(same, findsNothing);
+    await choose(tester, 'Any game', 'Skyjo');
+    await begin(tester, ['Léa', 'Hugo', 'Tom']);
+    // Ann joins on the way.
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add hero'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Ann');
+    await tester.tap(find.widgetWithText(FilledButton, 'Add hero'));
+    await tester.pumpAndSettle();
+    final cats = [for (final p in saved(store).players) p.cat];
+
+    // The app closes, and that quest is over.
+    await tester.pumpWidget(const SizedBox());
+    await store.remove(ScorePage.gameKey);
+    await open(tester, store);
+    // Any game has no last party of its own.
+    expect(same, findsNothing);
+    await choose(tester, 'Any game', 'Skyjo');
+    expect(find.textContaining('Léa, Hugo, Tom, Ann'), findsOneWidget);
+
+    // Forgotten heroes stay away, until brought back.
+    await tester.tap(find.byTooltip('Forget Hugo'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Léa, Tom, Ann'), findsOneWidget);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(same);
+    await tester.pumpAndSettle();
+    expect(same, findsNothing);
+    await begin(tester, []);
+    expect(
+      [for (final p in saved(store).players) p.name],
+      ['Léa', 'Hugo', 'Tom', 'Ann'],
+    );
+    expect([for (final p in saved(store).players) p.cat], cats);
+  });
+
+  testWidgets('unreadable last parties are left out', (tester) async {
+    await open(tester, MemoryStore({ScorePage.partiesKey: '{broken'}));
+    expect(find.textContaining('Same party'), findsNothing);
+    await begin(tester, ['Léa']);
+    expect(find.text('Hall of Legends'), findsOneWidget);
+  });
+
   testWidgets('a chosen game can be changed, or left for any game', (
     tester,
   ) async {

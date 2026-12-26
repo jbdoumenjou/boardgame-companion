@@ -96,6 +96,7 @@ abstract class Strings {
   String get addHero;
   String removeHero(String name);
   String get pastHeroes;
+  String get sameParty;
   String get game;
   String get anyGame;
   String get changeRules;
@@ -320,6 +321,8 @@ class EnglishStrings extends Strings {
   String removeHero(String name) => 'Remove $name';
   @override
   String get pastHeroes => 'Heroes of past quests';
+  @override
+  String get sameParty => 'Same party as last time';
   @override
   String get game => 'Game';
   @override
@@ -597,6 +600,8 @@ class FrenchStrings extends Strings {
   String removeHero(String name) => 'Retirer $name';
   @override
   String get pastHeroes => 'Héros des quêtes passées';
+  @override
+  String get sameParty => 'La même troupe que la dernière fois';
   @override
   String get game => 'Jeu';
   @override

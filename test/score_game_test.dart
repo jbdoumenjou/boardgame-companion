@@ -362,6 +362,21 @@ void main() {
     expect([for (var i = 0; i < 3; i++) lowest.rank(i)], [2, 2, 1]);
   });
 
+  test('the last party of each game, any game included, survives JSON', () {
+    ScoreGame of(List<String> names, [KnownGame? known]) => ScoreGame(
+      players: [for (final name in names) Player(name: name, cat: 0)],
+      known: known,
+    );
+    final parties = LastParties()
+      ..remember(of(['Tom', 'Léa'], KnownGame.skyjo))
+      ..remember(of(['Hugo']))
+      ..remember(of(['Léa', 'Ann'], KnownGame.skyjo));
+    final back = LastParties.fromJson(parties.toJson());
+    expect(back.of(KnownGame.skyjo), ['Léa', 'Ann']);
+    expect(back.of(null), ['Hugo']);
+    expect(back.of(KnownGame.sixNimmt), isEmpty);
+  });
+
   group('Heroes', () {
     test('remembers the most recent first, and all of them', () {
       final heroes = Heroes()

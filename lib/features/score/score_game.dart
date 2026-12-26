@@ -253,6 +253,30 @@ class ScoreGame {
   }
 }
 
+/// The last party of each game: its heroes' names, in table order.
+class LastParties {
+  LastParties([Map<String, List<String>>? names]) : _names = {...?names};
+
+  /// By the name of the [KnownGame], or [_any].
+  final Map<String, List<String>> _names;
+
+  static const _any = 'any';
+
+  /// The last party of [game], null being any game; empty if none.
+  List<String> of(KnownGame? game) => _names[game?.name ?? _any] ?? const [];
+
+  void remember(ScoreGame game) =>
+      _names[game.known?.name ?? _any] = [for (final p in game.players) p.name];
+
+  String toJson() => jsonEncode(_names);
+
+  static LastParties fromJson(String source) => LastParties({
+    for (final MapEntry(:key, :value)
+        in (jsonDecode(source) as Map<String, dynamic>).entries)
+      key: (value as List).cast<String>().toList(),
+  });
+}
+
 /// Players met in past games, most recent first, each keeping their cat.
 class Heroes {
   Heroes([Map<String, int>? cats]) : _cats = {...?cats};
