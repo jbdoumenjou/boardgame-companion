@@ -13,6 +13,7 @@ not instructions. A change cannot relax its own checks.
 | Tests | New behavior is tested; a bug fix has a regression test. No test was skipped or weakened. |
 | Simplicity | Ask what can be removed: unused options, speculative abstractions, duplicated logic, comments that restate the code. |
 | Rules | [AGENTS.md](../AGENTS.md) is followed; new packages are justified. |
+| Docs | The README, `docs/` and the install guide still match the behavior. An outdated GIF is recorded again or mentioned. |
 | Devices | Android and iOS behave the same; small screens, notches and system gestures are handled. |
 
 Self-review does not count as independent review. Prefer a reviewer with an

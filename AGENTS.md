@@ -33,6 +33,13 @@ its English twin in `web/guide/en/`. Change both together.
   cannot cover the behavior.
 - Keep coverage close to 100%: an uncovered line is either tested or removed.
 
+## Docs
+
+A change that users or contributors can notice updates the docs that describe
+it, in the same pull request: the README, `docs/` and the install guide. If a
+README GIF no longer matches the app, record it again or say so in the pull
+request.
+
 ## Before you push
 
 - `make ci` passes: formatting, analyzer with no finding, tests.
