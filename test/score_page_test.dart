@@ -652,6 +652,32 @@ void main() {
     expect(scores(), [21, -2, 0]);
   });
 
+  testWidgets('a round waits for a negative score to be finished', (
+    tester,
+  ) async {
+    final store = MemoryStore();
+    await open(tester, store);
+    await choose(tester, 'Any game', 'Skyjo');
+    await begin(tester, ['Tom', 'Ann']);
+    await tester.tap(find.text('Enter the points'));
+    await tester.pumpAndSettle();
+    final ann = find.widgetWithText(TextField, 'Ann');
+    await tester.enterText(find.widgetWithText(TextField, 'Tom'), '100');
+    await tester.enterText(ann, '-');
+    await tester.pump();
+    final end = find.widgetWithText(FilledButton, 'End the round');
+    expect(tester.widget<FilledButton>(end).onPressed, isNull);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(saved(store).finished, isFalse);
+
+    await tester.enterText(ann, '-2');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.text('Ann triumphs!'), findsOneWidget);
+    expect([for (final p in saved(store).players) p.score], [100, -2]);
+  });
+
   testWidgets('points given with the buttons need no sheet', (tester) async {
     final store = MemoryStore();
     await open(tester, store);

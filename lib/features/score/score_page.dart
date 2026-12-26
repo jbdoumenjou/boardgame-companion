@@ -1356,8 +1356,12 @@ class _RoundEntry extends StatefulWidget {
 }
 
 class _RoundEntryState extends State<_RoundEntry> {
-  /// Heroes left empty score 0, but not all of them.
-  bool get _ready => widget.typed.values.any((t) => int.tryParse(t) != null);
+  /// Heroes left empty score 0, but not all of them. A lone minus sign is
+  /// a number still being typed.
+  bool get _ready {
+    final typed = widget.typed.values.where((text) => text.isNotEmpty);
+    return typed.isNotEmpty && typed.every((t) => int.tryParse(t) != null);
+  }
 
   void _file() {
     if (_ready) Navigator.pop(context, true);
