@@ -25,10 +25,10 @@ void main() {
   });
 
   test('tryWrite and tryRemove swallow a failure', () async {
-    await FullStore().tryWrite('a', '1');
+    expect(await FullStore().tryWrite('a', '1'), isFalse);
     await FullStore().tryRemove('a');
     final store = MemoryStore();
-    await store.tryWrite('a', '1');
+    expect(await store.tryWrite('a', '1'), isTrue);
     expect(store.read('a'), '1');
     await store.tryRemove('a');
     expect(store.read('a'), isNull);

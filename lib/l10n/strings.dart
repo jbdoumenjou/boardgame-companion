@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../features/first_player/cat_battle.dart';
 import '../features/score/games.dart';
+import '../features/score/score_game.dart';
 
 /// Every text the app shows, in English and French. Plain Dart: the compiler
 /// refuses a language that misses a text.
@@ -179,6 +180,25 @@ abstract class Strings {
   String get roundsLimit;
   String roundOf(int n, int total);
   String get lastRound;
+
+  /// The game of a quest; null if it has no name.
+  String? questGame(ScoreGame quest) => switch (quest.known) {
+    null => quest.ownName,
+    final known => gameName(known),
+  };
+  String get records;
+  String get wins;
+  String winsOutOf(int played);
+  String heroWins(String name, int wins, int played);
+  String nthWin(int n, String? game);
+  String get pastQuests;
+  String get noPastQuests;
+  String get allGames;
+  String get unnamedGame;
+  String get deleteQuest;
+  String get questDeleted;
+  String get questNotKept;
+  String get leaveAnyway;
 }
 
 /// "a, b and c", with [and] in the language.
@@ -501,6 +521,47 @@ class EnglishStrings extends Strings {
   String roundOf(int n, int total) => 'Round $n of $total';
   @override
   String get lastRound => 'Last round!';
+  @override
+  String get records => 'Records';
+  @override
+  String get wins => 'Wins';
+  @override
+  String winsOutOf(int played) => 'of $played';
+  @override
+  String heroWins(String name, int wins, int played) =>
+      '$name, $wins ${wins == 1 ? 'win' : 'wins'} out of $played';
+  @override
+  String nthWin(int n, String? game) {
+    final suffix = switch (n % 100) {
+      11 || 12 || 13 => 'th',
+      _ => switch (n % 10) {
+        1 => 'st',
+        2 => 'nd',
+        3 => 'rd',
+        _ => 'th',
+      },
+    };
+    return '${n == 1 ? 'First' : '$n$suffix'} win'
+        '${game == null ? '' : ' at $game'}';
+  }
+
+  @override
+  String get pastQuests => 'Past quests';
+  @override
+  String get noPastQuests => 'Your finished quests will be kept here.';
+  @override
+  String get allGames => 'All games';
+  @override
+  String get unnamedGame => 'Unnamed game';
+  @override
+  String get deleteQuest => 'Delete this quest';
+  @override
+  String get questDeleted => 'Quest deleted';
+  @override
+  String get questNotKept =>
+      'This quest could not be kept: the storage may be full.';
+  @override
+  String get leaveAnyway => 'Leave anyway';
 }
 
 /// French typography puts a no-break space before : ! and ?.
@@ -834,6 +895,38 @@ class FrenchStrings extends Strings {
   String roundOf(int n, int total) => 'Manche $n sur $total';
   @override
   String get lastRound => 'Dernière manche\u00A0!';
+  @override
+  String get records => 'Palmarès';
+  @override
+  String get wins => 'Victoires';
+  @override
+  String winsOutOf(int played) => 'sur $played';
+  // In French, 0 and 1 take the singular.
+  @override
+  String heroWins(String name, int wins, int played) =>
+      '$name, $wins ${wins <= 1 ? 'victoire' : 'victoires'} sur $played';
+  @override
+  String nthWin(int n, String? game) =>
+      '${n == 1 ? 'Première' : '${n}e'} victoire'
+      '${game == null ? '' : ' à $game'}';
+  @override
+  String get pastQuests => 'Quêtes passées';
+  @override
+  String get noPastQuests => 'Vos quêtes terminées seront gardées ici.';
+  @override
+  String get allGames => 'Tous les jeux';
+  @override
+  String get unnamedGame => 'Jeu sans nom';
+  @override
+  String get deleteQuest => 'Supprimer cette quête';
+  @override
+  String get questDeleted => 'Quête supprimée';
+  @override
+  String get questNotKept =>
+      "Cette quête n'a pas pu être gardée\u00A0: le stockage est peut-être "
+      'plein.';
+  @override
+  String get leaveAnyway => 'Quitter quand même';
 }
 
 class _StringsDelegate extends LocalizationsDelegate<Strings> {
