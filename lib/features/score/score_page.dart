@@ -239,14 +239,14 @@ class _ScorePageState extends State<ScorePage> {
     _choose(_keepOwnGame(played: false));
   }
 
-  void _forgetOwnGame(OwnGame game) {
+  void _deleteOwnGame(OwnGame game) {
     final place = _ownGames.forget(game);
     final party = _lastParties.forgetGame(game);
     _saveOwnGames();
     _saveParties();
     _choose(null);
     _showUndoBar(
-      Strings.of(context).gameForgotten(game.name),
+      Strings.of(context).gameDeleted(game.name),
       leaves: true,
       onUndo: () {
         _ownGames.restore(game, place);
@@ -640,6 +640,16 @@ class _ScorePageState extends State<ScorePage> {
     ),
   );
 
+  /// A game the players added, told apart from a built-in one that may have
+  /// the same name.
+  Widget _ownGameItem(Strings s, OwnGame game) => Row(
+    children: [
+      Expanded(child: Text(game.name, overflow: TextOverflow.ellipsis)),
+      const SizedBox(width: 12),
+      Text(s.yourGame, style: const TextStyle(color: arcaneGold, fontSize: 13)),
+    ],
+  );
+
   /// The name that keeps the settings in the list of games.
   Widget _gameNameField(Strings s) {
     final chosen = _chosen;
@@ -763,10 +773,7 @@ class _ScorePageState extends State<ScorePage> {
                 items: [
                   DropdownMenuItem(child: Text(s.anyGame)),
                   for (final game in _ownGames.all)
-                    DropdownMenuItem(
-                      value: game,
-                      child: Text(game.name, overflow: TextOverflow.ellipsis),
-                    ),
+                    DropdownMenuItem(value: game, child: _ownGameItem(s, game)),
                   for (final game in KnownGame.values)
                     DropdownMenuItem(
                       value: game,
@@ -786,10 +793,21 @@ class _ScorePageState extends State<ScorePage> {
                       rounds: game.rounds,
                     ),
                   ),
-                  trailing: IconButton(
-                    icon: const Icon(Icons.edit),
-                    tooltip: s.changeRules,
-                    onPressed: () => setState(() => _editing = true),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.edit),
+                        tooltip: s.changeRules,
+                        onPressed: () => setState(() => _editing = true),
+                      ),
+                      if (game is OwnGame)
+                        IconButton(
+                          icon: const Icon(Icons.delete_outline),
+                          tooltip: s.deleteGame,
+                          onPressed: () => _deleteOwnGame(game),
+                        ),
+                    ],
                   ),
                 )
               else ...[
@@ -845,24 +863,12 @@ class _ScorePageState extends State<ScorePage> {
                   value: _fullRounds,
                   onChanged: (on) => setState(() => _fullRounds = on),
                 ),
-                if (_chosen case final OwnGame game) ...[
+                if (_chosen is OwnGame) ...[
                   const SizedBox(height: 8),
-                  Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      TextButton.icon(
-                        icon: const Icon(Icons.delete_outline),
-                        label: Text(s.forgetGame),
-                        onPressed: () => _forgetOwnGame(game),
-                      ),
-                      OutlinedButton.icon(
-                        icon: const Icon(Icons.check),
-                        label: Text(s.saveGame),
-                        onPressed: _saveChanges,
-                      ),
-                    ],
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.check),
+                    label: Text(s.saveGame),
+                    onPressed: _saveChanges,
                   ),
                 ],
               ],

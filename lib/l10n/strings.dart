@@ -124,8 +124,9 @@ abstract class Strings {
   String replacesGame(String name);
   String get roundAtOnce;
   String get saveGame;
-  String get forgetGame;
-  String gameForgotten(String name);
+  String get yourGame;
+  String get deleteGame;
+  String gameDeleted(String name);
   String gameName(KnownGame game);
   String get highestWins;
   String get lowestWins;
@@ -381,9 +382,11 @@ class EnglishStrings extends Strings {
   @override
   String get saveGame => 'Save';
   @override
-  String get forgetGame => 'Forget this game';
+  String get yourGame => 'Your game';
   @override
-  String gameForgotten(String name) => '$name forgotten';
+  String get deleteGame => 'Delete this game';
+  @override
+  String gameDeleted(String name) => '$name deleted';
   @override
   String gameName(KnownGame game) => switch (game) {
     KnownGame.sixNimmt => '6 nimmt!',
@@ -698,9 +701,11 @@ class FrenchStrings extends Strings {
   @override
   String get saveGame => 'Enregistrer';
   @override
-  String get forgetGame => 'Oublier ce jeu';
+  String get yourGame => 'Votre jeu';
   @override
-  String gameForgotten(String name) => 'Jeu oublié\u00A0: $name';
+  String get deleteGame => 'Supprimer ce jeu';
+  @override
+  String gameDeleted(String name) => 'Jeu supprimé\u00A0: $name';
   @override
   String gameName(KnownGame game) => switch (game) {
     KnownGame.sixNimmt => '6 qui prend\u00A0!',
