@@ -108,7 +108,8 @@ abstract class Strings {
   String get sameParty;
   String get game;
   String get anyGame;
-  String get changeRules;
+  String get editGame;
+  String get editOrDeleteGame;
 
   /// How a known game is scored, in one line.
   String gameRules({required bool lowestWins, int? target, int? rounds}) => [
@@ -125,6 +126,8 @@ abstract class Strings {
   String get roundAtOnce;
   String get saveGame;
   String get yourGame;
+  String get yourGames;
+  String get builtInGames;
   String get deleteGame;
   String gameDeleted(String name);
   String gameName(KnownGame game);
@@ -364,7 +367,9 @@ class EnglishStrings extends Strings {
   @override
   String get anyGame => 'Any game';
   @override
-  String get changeRules => 'Change the settings';
+  String get editGame => 'Edit';
+  @override
+  String get editOrDeleteGame => 'Edit or delete';
   @override
   String endsAtScore(int target) => 'Ends at $target';
   @override
@@ -383,6 +388,10 @@ class EnglishStrings extends Strings {
   String get saveGame => 'Save';
   @override
   String get yourGame => 'Your game';
+  @override
+  String get yourGames => 'Your games';
+  @override
+  String get builtInGames => 'Built-in games';
   @override
   String get deleteGame => 'Delete this game';
   @override
@@ -682,7 +691,9 @@ class FrenchStrings extends Strings {
   @override
   String get anyGame => 'N\'importe quel jeu';
   @override
-  String get changeRules => 'Modifier les réglages';
+  String get editGame => 'Modifier';
+  @override
+  String get editOrDeleteGame => 'Modifier ou supprimer';
   @override
   String endsAtScore(int target) => 'Fin à $target';
   @override
@@ -702,6 +713,10 @@ class FrenchStrings extends Strings {
   String get saveGame => 'Enregistrer';
   @override
   String get yourGame => 'Votre jeu';
+  @override
+  String get yourGames => 'Vos jeux';
+  @override
+  String get builtInGames => "Jeux de l'app";
   @override
   String get deleteGame => 'Supprimer ce jeu';
   @override

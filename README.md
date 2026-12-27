@@ -63,9 +63,9 @@ iPhones and other phones: see the install guide in
   - **Game:** choose Skyjo or 6 nimmt! and its scoring is set, or any
     game to set it yourself.
   - **Your own games:** give any game a name, and it is in the list the
-    next time, with its settings and its last party. It is marked "Your
-    game", and the last one played comes first. The pencil changes or
-    renames it. The bin deletes it, and so does the button in its settings.
+    next time, with its settings and its last party. Your games come above
+    the built-in ones, the last one played first. "Edit or delete" changes
+    its settings, renames it or deletes it.
   - **A whole round at once:** in Skyjo, 6 nimmt! and any game with
     "Points entered at the end of each round" on, "Enter the points"
     takes everyone's points in table order; an empty field counts 0. Undo

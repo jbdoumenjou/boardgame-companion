@@ -640,30 +640,57 @@ class _ScorePageState extends State<ScorePage> {
     ),
   );
 
-  /// A game the players added, told apart from a built-in one that may have
-  /// the same name.
-  Widget _ownGameItem(BuildContext context, Strings s, OwnGame game) {
-    // Large text on a narrow phone leaves room for the name alone.
-    final tight =
-        MediaQuery.sizeOf(context).width <
-        MediaQuery.textScalerOf(context).scale(300);
-    return Row(
-      children: [
-        Expanded(child: Text(game.name, overflow: TextOverflow.ellipsis)),
-        const SizedBox(width: 12),
-        if (tight)
-          Icon(
-            Icons.bookmark,
-            color: arcaneGold,
-            size: 18,
-            semanticLabel: s.yourGame,
-          )
-        else
-          Text(
-            s.yourGame,
-            style: const TextStyle(color: arcaneGold, fontSize: 13),
+  /// The games to choose from. Once the players have their own, a heading
+  /// tells them from the built-in ones, which may have the same name.
+  Widget _gameField(Strings s) {
+    final own = _ownGames.all;
+    final grouped = own.isNotEmpty;
+    DropdownMenuItem<Object?> heading(String text) => DropdownMenuItem(
+      value: text,
+      enabled: false,
+      child: Semantics(
+        header: true,
+        child: Text(
+          text,
+          style: const TextStyle(color: arcaneGold, fontSize: 13),
+        ),
+      ),
+    );
+    DropdownMenuItem<Object?> item(GameRules game, String name) =>
+        DropdownMenuItem(
+          value: game,
+          child: Padding(
+            padding: EdgeInsets.only(left: grouped ? 16 : 0),
+            child: Text(name, overflow: TextOverflow.ellipsis),
           ),
+        );
+    return DropdownButtonFormField<Object?>(
+      initialValue: _chosen,
+      isExpanded: true,
+      decoration: InputDecoration(
+        labelText: s.game,
+        prefixIcon: _chosen is OwnGame
+            ? Icon(Icons.bookmark, color: arcaneGold, semanticLabel: s.yourGame)
+            : const Icon(Icons.casino_outlined),
+        border: const OutlineInputBorder(),
+      ),
+      items: [
+        DropdownMenuItem(child: Text(s.anyGame)),
+        if (grouped) heading(s.yourGames),
+        for (final game in own) item(game, game.name),
+        if (grouped) heading(s.builtInGames),
+        for (final game in KnownGame.values) item(game, s.gameName(game)),
       ],
+      // One for each item above: the chosen name, without its indent.
+      selectedItemBuilder: (_) => [
+        Text(s.anyGame),
+        if (grouped) const SizedBox(),
+        for (final game in own)
+          Text(game.name, overflow: TextOverflow.ellipsis),
+        if (grouped) const SizedBox(),
+        for (final game in KnownGame.values) Text(s.gameName(game)),
+      ],
+      onChanged: (game) => _choose(game as GameRules?),
     );
   }
 
@@ -779,56 +806,29 @@ class _ScorePageState extends State<ScorePage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SizedBox(height: 16),
-              DropdownButtonFormField<GameRules?>(
-                initialValue: _chosen,
-                isExpanded: true,
-                decoration: InputDecoration(
-                  labelText: s.game,
-                  prefixIcon: const Icon(Icons.casino_outlined),
-                  border: const OutlineInputBorder(),
-                ),
-                items: [
-                  DropdownMenuItem(child: Text(s.anyGame)),
-                  for (final game in _ownGames.all)
-                    DropdownMenuItem(
-                      value: game,
-                      child: _ownGameItem(context, s, game),
-                    ),
-                  for (final game in KnownGame.values)
-                    DropdownMenuItem(
-                      value: game,
-                      child: Text(s.gameName(game)),
-                    ),
-                ],
-                onChanged: _choose,
-              ),
+              _gameField(s),
               const SizedBox(height: 20),
               // A chosen game needs no settings, only a reminder of them.
               if (_chosen case final game? when !_editing)
-                ListTile(
-                  title: Text(
-                    s.gameRules(
-                      lowestWins: game.goal == Goal.lowest,
-                      target: game.target,
-                      rounds: game.rounds,
-                    ),
-                  ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        icon: const Icon(Icons.edit),
-                        tooltip: s.changeRules,
-                        onPressed: () => setState(() => _editing = true),
+                Column(
+                  children: [
+                    Text(
+                      s.gameRules(
+                        lowestWins: game.goal == Goal.lowest,
+                        target: game.target,
+                        rounds: game.rounds,
                       ),
-                      if (game is OwnGame)
-                        IconButton(
-                          icon: const Icon(Icons.delete_outline),
-                          tooltip: s.deleteGame,
-                          onPressed: () => _deleteOwnGame(game),
-                        ),
-                    ],
-                  ),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 4),
+                    TextButton.icon(
+                      icon: const Icon(Icons.edit),
+                      label: Text(
+                        game is OwnGame ? s.editOrDeleteGame : s.editGame,
+                      ),
+                      onPressed: () => setState(() => _editing = true),
+                    ),
+                  ],
                 )
               else ...[
                 if (_chosen is! KnownGame) ...[
