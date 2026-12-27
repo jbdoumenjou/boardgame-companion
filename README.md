@@ -65,7 +65,7 @@ iPhones and other phones: see the install guide in
   - **Your own games:** give any game a name, and it is in the list the
     next time, with its settings and its last party. It is marked "Your
     game", and the last one played comes first. The pencil changes or
-    renames it, the bin deletes it.
+    renames it. The bin deletes it, and so does the button in its settings.
   - **A whole round at once:** in Skyjo, 6 nimmt! and any game with
     "Points entered at the end of each round" on, "Enter the points"
     takes everyone's points in table order; an empty field counts 0. Undo

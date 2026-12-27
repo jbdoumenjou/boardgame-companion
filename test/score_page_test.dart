@@ -1223,6 +1223,45 @@ void main() {
     expect(await listed(tester, 'Any game'), ['Any game', '6 nimmt!', 'Skyjo']);
   });
 
+  testWidgets('an own game is deleted while editing it, and brought back', (
+    tester,
+  ) async {
+    final store = MemoryStore({
+      ScorePage.gamesKey: OwnGames([
+        const OwnGame(name: 'Uno'),
+        const OwnGame(name: 'Belote', target: 1000, rounds: 12),
+        const OwnGame(name: 'Golf', goal: Goal.lowest),
+      ]).toJson(),
+      ScorePage.partiesKey: '{"own:Belote":["Léa","Tom"]}',
+    });
+    await open(tester, store);
+    final games = store.read(ScorePage.gamesKey);
+    final parties = store.read(ScorePage.partiesKey);
+    await choose(tester, 'Any game', 'Belote');
+    await tapVisible(tester, find.byTooltip('Change the settings'));
+    // Typed, but not saved.
+    await tester.enterText(gameName, 'Tarot');
+    await tester.enterText(goalField, '5');
+    await tapVisible(tester, find.text('Delete this game'));
+    expect([for (final g in ownGames(store)) g.name], ['Uno', 'Golf']);
+    expect(store.read(ScorePage.partiesKey), '{}');
+
+    // It comes back as it was saved, in its place and with its party.
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(store.read(ScorePage.gamesKey), games);
+    expect(store.read(ScorePage.partiesKey), parties);
+    expect(
+      find.text('Highest wins · Ends at 1000 · 12 rounds'),
+      findsOneWidget,
+    );
+    expect(find.text('Same party as last time\nLéa, Tom'), findsOneWidget);
+    await tapVisible(tester, find.byTooltip('Change the settings'));
+    expect(find.widgetWithText(TextField, 'Belote'), findsOneWidget);
+    expect(find.widgetWithText(TextField, '1000'), findsOneWidget);
+    expect(find.text('Tarot'), findsNothing);
+  });
+
   /// Keeps one game per name, last played first, each with its own hero.
   Future<void> playEach(
     WidgetTester tester,
@@ -1313,6 +1352,11 @@ void main() {
     await choose(tester, 'Any game', 'Skyjo');
     expect(find.text('Lowest wins · Ends at 100'), findsOneWidget);
     expect(find.byTooltip('Delete this game'), findsNothing);
+    await tapVisible(tester, find.byTooltip('Change the settings'));
+    expect(goalField, findsOneWidget);
+    expect(find.text('Delete this game'), findsNothing);
+    await tester.ensureVisible(find.text('Skyjo'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Skyjo'));
     await tester.pumpAndSettle();
     await expectAccessible(tester, 'list of games');
@@ -1356,6 +1400,19 @@ void main() {
         await tester.tap(find.text('Golf').hitTestable());
         await tester.pumpAndSettle();
         expectWhole('chosen');
+
+        // The settings, down to both buttons.
+        await tapVisible(tester, find.byTooltip('Change the settings'));
+        for (final button in ['Save', 'Delete this game']) {
+          await tester.ensureVisible(find.text(button));
+          await tester.pumpAndSettle();
+          expect(find.text(button).hitTestable(), findsOneWidget);
+        }
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.text('Delete this game'));
+        await tester.pumpAndSettle();
+        expect(find.text('Golf deleted'), findsOneWidget);
+        expect(tester.takeException(), isNull);
       },
     );
   }
@@ -1431,7 +1488,8 @@ void main() {
     // The game just played stays chosen.
     await tapVisible(tester, find.byTooltip('Change the settings'));
     await tapVisible(tester, find.text('Save'));
-    await tapVisible(tester, find.byTooltip('Delete this game'));
+    await tapVisible(tester, find.byTooltip('Change the settings'));
+    await tapVisible(tester, find.text('Delete this game'));
     expect(tester.takeException(), isNull);
   });
 

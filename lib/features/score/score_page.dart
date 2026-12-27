@@ -883,12 +883,24 @@ class _ScorePageState extends State<ScorePage> {
                   value: _fullRounds,
                   onChanged: (on) => setState(() => _fullRounds = on),
                 ),
-                if (_chosen is OwnGame) ...[
+                if (_chosen case final OwnGame game) ...[
                   const SizedBox(height: 8),
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.check),
-                    label: Text(s.saveGame),
-                    onPressed: _saveChanges,
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      TextButton.icon(
+                        icon: const Icon(Icons.delete_outline),
+                        label: Text(s.deleteGame),
+                        onPressed: () => _deleteOwnGame(game),
+                      ),
+                      OutlinedButton.icon(
+                        icon: const Icon(Icons.check),
+                        label: Text(s.saveGame),
+                        onPressed: _saveChanges,
+                      ),
+                    ],
                   ),
                 ],
               ],
