@@ -1448,6 +1448,32 @@ void main() {
     await expectAccessible(tester, 'victory');
   });
 
+  for (final width in [320.0, 415.0]) {
+    for (final scale in [1.0, 1.5, 2.0]) {
+      testWidgets('who wins is written in full, $width wide, text at $scale', (
+        tester,
+      ) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await open(tester, MemoryStore());
+        tester.view.physicalSize = Size(width, 900);
+        tester.view.devicePixelRatio = 1;
+        await tester.pumpAndSettle();
+        for (final label in ['Highest wins', 'Lowest wins']) {
+          final text = tester.getRect(find.text(label));
+          // What the button draws, without the room around it for taps.
+          final button = tester.getRect(
+            find
+                .ancestor(of: find.text(label), matching: find.byType(Material))
+                .first,
+          );
+          expect(text.top, greaterThan(button.top));
+          expect(text.bottom, lessThan(button.bottom));
+        }
+      });
+    }
+  }
+
   testWidgets('large text: every screen still fits', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.6;

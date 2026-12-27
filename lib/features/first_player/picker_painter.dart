@@ -12,9 +12,15 @@ const _ink = Color(0xFF212121);
 const _white = Color(0xFFFFFFFF);
 const _gold = Color(0xFFFFD54F);
 
+/// Draws a round on a screen as large as the one the fingers touch.
+abstract class RoundPainter extends CustomPainter {
+  /// What the result covers on a screen of [size], for a text to keep clear.
+  List<Rect> resultAreas(Size size);
+}
+
 /// Draws every finger with its effect, the countdown, and the winner reveal,
 /// or every player's place in the turn order.
-class PickerPainter extends CustomPainter {
+class PickerPainter extends RoundPainter {
   PickerPainter({
     required this.fingers,
     required this.winner,
@@ -85,6 +91,16 @@ class PickerPainter extends CustomPainter {
       }
     }
   }
+
+  @override
+  List<Rect> resultAreas(Size size) => [
+    for (final f in fingers)
+      if (identical(f, winner))
+        // With the effect around it.
+        Rect.fromCircle(center: f.position, radius: _fingerRadius * 1.5 + 30)
+      else if (places.isNotEmpty)
+        Rect.fromCircle(center: f.position, radius: _fingerRadius + 30),
+  ];
 
   void _paintFinger(Canvas canvas, Finger f, double opacity, double scale) {
     final c = f.position;

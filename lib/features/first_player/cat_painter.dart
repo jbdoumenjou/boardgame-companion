@@ -17,6 +17,9 @@ const _r = 30.0;
 /// Radius of the summoning circle under a finger.
 const _ring = 34.0;
 
+/// How far above the winner's cat "Victory!" is.
+const _victoryHeight = _r * 2.8;
+
 const _ink = Color(0xFF212121);
 const _white = Color(0xFFFFFFFF);
 const _gold = Color(0xFFFFD54F);
@@ -28,7 +31,7 @@ typedef _Cat = ({Finger finger, Offset position, double angle});
 /// arena in the middle of the screen: idle while players join, then the
 /// [battle] as it stands [battleTime] after its start, then the victory,
 /// and with [showOrder] each player's place in the turn order.
-class CatPainter extends CustomPainter {
+class CatPainter extends RoundPainter {
   CatPainter({
     required this.fingers,
     required this.battle,
@@ -115,6 +118,22 @@ class CatPainter extends CustomPainter {
   }
 
   @override
+  List<Rect> resultAreas(Size size) => [
+    for (final cat in _cats(size).values) ...[
+      Rect.fromCircle(center: cat.finger.position, radius: _ring + 8),
+      if (cat.finger.id == battle?.winner) ...[
+        Rect.fromCircle(center: cat.position, radius: _r * 2),
+        // "Victory!", whichever way it is turned.
+        Rect.fromCircle(
+          center: cat.position + _up(cat.angle) * _victoryHeight,
+          radius: 75,
+        ),
+      ] else
+        Rect.fromCircle(center: cat.position, radius: _r * 1.4),
+    ],
+  ];
+
+  @override
   void paint(Canvas canvas, Size size) {
     final cats = _cats(size);
     final b = battle;
@@ -181,7 +200,7 @@ class CatPainter extends CustomPainter {
         canvas,
         strings.victory,
         winner,
-        _r * 2.8,
+        _victoryHeight,
         size: 30,
         color: _gold,
         opacity: min(1, victory * 3),

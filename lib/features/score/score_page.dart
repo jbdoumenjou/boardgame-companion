@@ -640,6 +640,13 @@ class _ScorePageState extends State<ScorePage> {
     ),
   );
 
+  /// With a margin of its own: the button drops its own as text grows, and
+  /// then cuts it.
+  Widget _goalLabel(String text) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 6),
+    child: Text(text),
+  );
+
   /// The games to choose from. Once the players have their own, a heading
   /// tells them from the built-in ones, which may have the same name.
   Widget _gameField(Strings s) {
@@ -836,16 +843,25 @@ class _ScorePageState extends State<ScorePage> {
                   const SizedBox(height: 20),
                 ],
                 SegmentedButton<Goal>(
+                  // The same corners at any height: fully round ones cut
+                  // large text on several lines.
+                  style: const ButtonStyle(
+                    shape: WidgetStatePropertyAll(
+                      RoundedRectangleBorder(
+                        borderRadius: BorderRadius.all(Radius.circular(20)),
+                      ),
+                    ),
+                  ),
                   segments: [
                     ButtonSegment(
                       value: Goal.highest,
                       icon: const Icon(Icons.arrow_upward),
-                      label: Text(s.highestWins),
+                      label: _goalLabel(s.highestWins),
                     ),
                     ButtonSegment(
                       value: Goal.lowest,
                       icon: const Icon(Icons.arrow_downward),
-                      label: Text(s.lowestWins),
+                      label: _goalLabel(s.lowestWins),
                     ),
                   ],
                   selected: {_goal},

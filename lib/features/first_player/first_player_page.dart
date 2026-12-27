@@ -9,6 +9,7 @@ import '../../l10n/strings.dart';
 import '../../shared/store.dart';
 import 'cat_battle.dart';
 import 'cat_painter.dart';
+import 'hint_layout.dart';
 import 'picker_painter.dart';
 import 'picker_round.dart';
 
@@ -212,7 +213,7 @@ class _FirstPlayerPageState extends State<FirstPlayerPage>
     return _round.canPick ? s.playersPickingSoon(n) : s.players(n);
   }
 
-  CustomPainter get _painter {
+  RoundPainter get _painter {
     final time = _time.inMicroseconds / Duration.microsecondsPerSecond;
     final fingers = _round.fingers.toList();
     final fontFamily = Theme.of(context).textTheme.bodyMedium?.fontFamily;
@@ -255,6 +256,7 @@ class _FirstPlayerPageState extends State<FirstPlayerPage>
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final painter = _painter;
     return Scaffold(
       backgroundColor: Colors.black,
       // The drawing area is the whole screen, whatever buttons or hints
@@ -273,21 +275,23 @@ class _FirstPlayerPageState extends State<FirstPlayerPage>
                   // Screen readers read each step aloud, up to the pick.
                   liveRegion: _round.fingers.isNotEmpty,
                   label: _semanticsLabel,
-                  child: CustomPaint(painter: _painter),
+                  child: CustomPaint(painter: painter),
                 ),
               ),
             ),
             if (_hint.isNotEmpty)
               IgnorePointer(
-                child: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(32),
-                    child: Text(
-                      _hint,
-                      textAlign: TextAlign.center,
-                      style: textTheme.headlineSmall?.copyWith(
-                        color: Colors.white70,
-                      ),
+                child: CustomSingleChildLayout(
+                  delegate: HintLayout(
+                    // Below the buttons.
+                    top: MediaQuery.paddingOf(context).top + 48,
+                    avoid: _round.isPicked ? painter.resultAreas : null,
+                  ),
+                  child: Text(
+                    _hint,
+                    textAlign: TextAlign.center,
+                    style: textTheme.headlineSmall?.copyWith(
+                      color: Colors.white70,
                     ),
                   ),
                 ),
