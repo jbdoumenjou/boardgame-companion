@@ -14,8 +14,9 @@ sealed class GameRules {
   bool get fullRounds;
 }
 
-/// What points are counted for at the end of a game, in the order of its
-/// rules.
+/// What points are counted for at the end of a game, in the order they are
+/// asked for. A quest saves them by their place: moving one here mixes up the
+/// saved ones.
 enum ScoreCategory {
   military,
   treasury,

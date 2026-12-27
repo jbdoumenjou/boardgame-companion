@@ -566,8 +566,9 @@ class EnglishStrings extends Strings {
     ScoreCategory.wonder => 'Points of the stages built.',
     ScoreCategory.civilian => 'Blue cards.',
     ScoreCategory.science =>
-      'Green cards. 1, 2, 3, 4 of the same symbol: 1, 4, 9, 16 points. '
-          'Each set of 3 different symbols: 7 points.',
+      'All your science symbols, on Wonder stages too. For each kind, their '
+          'number squared: 1, 4, 9, 16, 25… Each set of 3 different '
+          'symbols: 7 points.',
     ScoreCategory.commerce => 'Yellow cards.',
     ScoreCategory.guilds => 'Purple cards.',
   };
@@ -978,8 +979,9 @@ class FrenchStrings extends Strings {
     ScoreCategory.wonder => 'Points des étapes construites.',
     ScoreCategory.civilian => 'Cartes bleues.',
     ScoreCategory.science =>
-      'Cartes vertes. 1, 2, 3, 4 symboles identiques\u00A0: 1, 4, 9, '
-          '16 points. Chaque groupe de 3 symboles différents\u00A0: 7 points.',
+      'Tous vos symboles scientifiques, étapes de la merveille comprises. '
+          'Pour chaque sorte, leur nombre au carré\u00A0: 1, 4, 9, 16, 25… '
+          'Chaque groupe de 3 symboles différents\u00A0: 7 points.',
     ScoreCategory.commerce => 'Cartes jaunes.',
     ScoreCategory.guilds => 'Cartes violettes.',
   };

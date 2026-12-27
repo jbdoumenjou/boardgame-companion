@@ -174,6 +174,18 @@ List<String> everyText(Strings s) => [
 ];
 
 void main() {
+  test('science counts every symbol, and any number of the same one', () {
+    for (final (s, wonder) in [
+      (const EnglishStrings(), 'Wonder stages'),
+      (const FrenchStrings(), 'étapes de la merveille'),
+    ]) {
+      final hint = s.categoryHint(ScoreCategory.science);
+      expect(hint, contains(wonder));
+      expect(hint, contains('1, 4, 9, 16, 25…'));
+      expect(hint, contains('7 points'));
+    }
+  });
+
   test('English and French have every text, and differ', () {
     final en = everyText(const EnglishStrings());
     final fr = everyText(const FrenchStrings());

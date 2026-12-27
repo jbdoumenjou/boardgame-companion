@@ -230,7 +230,7 @@ void main() {
 
   testWidgets('no category is passed by mistake', (tester) async {
     final store = await open(tester, game: wonders(['Léa', 'Tom']));
-    // The rows are counted in the order of the rules.
+    // The rows are counted one after the other.
     await tester.tap(find.text('Guilds'));
     await tester.pumpAndSettle();
     expect(find.byType(TextField), findsNothing);
