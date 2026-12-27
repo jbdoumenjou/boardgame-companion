@@ -374,6 +374,7 @@ void main() {
       expect(find.text('Begin the quest'), findsOneWidget);
       expect(store.disk, isNot(contains(ScorePage.gameKey)));
       // In the records until the app closes.
+      await open(tester, store);
       await tap(tester, find.text('Records'));
       expect(cards(tester), hasLength(1));
     });
@@ -399,7 +400,56 @@ void main() {
       );
       expect(store.disk, isNot(contains(ScorePage.pastKey)));
     });
+
+    for (final leaves in ['before', 'after']) {
+      testWidgets('a quest corrected $leaves Scores is left and opened again '
+          'is kept once', (tester) async {
+        await finish(tester);
+        await tap(tester, find.text('New party'));
+        await tap(tester, find.text('Cancel'));
+        if (leaves == 'after') await open(tester, store);
+        await tap(tester, find.text('Undo the last change'));
+        if (leaves == 'before') await open(tester, store);
+        await play(tester, {'Léa': 100, 'Tom': 12});
+        store.full = false;
+        await tap(tester, find.text('New party'));
+        final past = PastQuests.fromJson(store.disk[ScorePage.pastKey]!);
+        expect(
+          [for (final q in past.all) q.winners],
+          [
+            [1],
+          ],
+        );
+      });
+    }
   });
+
+  for (final corrected in [false, true]) {
+    testWidgets('the app closed just as a quest was kept: it is kept once, '
+        'corrected: $corrected', (tester) async {
+      final played = quest({'Léa': 12, 'Tom': 100}, known: KnownGame.skyjo);
+      final store = kept([
+        played,
+        quest({'Arya': 1}),
+      ]);
+      await store.write(ScorePage.gameKey, played.toJson());
+      await open(tester, store);
+      expect(find.text('First win at Skyjo'), findsOneWidget);
+      if (corrected) {
+        await tap(tester, find.text('Undo the last change'));
+        await play(tester, {'Léa': 100, 'Tom': 12});
+        expect(find.text('First win at Skyjo'), findsOneWidget);
+      }
+      await tap(tester, find.text('New party'));
+      expect(
+        [for (final q in saved(store).all) q.winners],
+        [
+          [if (corrected) 1 else 0],
+          [0],
+        ],
+      );
+    });
+  }
 
   testWidgets('victory counts the wins the records will show', (tester) async {
     final store = kept([

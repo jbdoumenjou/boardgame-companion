@@ -104,6 +104,17 @@ class _ScorePageState extends State<ScorePage> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // A quest is on its victory screen or in the records, never both: the
+    // app may have closed once it was kept, before the screen was left.
+    final game = _game;
+    if (game != null && game.finished && _pastQuests.takeBack(game)) {
+      _savePastQuests();
+    }
+  }
+
+  @override
   void dispose() {
     _name.dispose();
     _nameFocus.dispose();
@@ -299,11 +310,15 @@ class _ScorePageState extends State<ScorePage> {
     final past = PastQuests(_pastQuests.all)..add(played);
     setState(() => _leaving = true);
     final kept = await _store.tryWrite(ScorePage.pastKey, past.toJson());
+    // The phone's storage reads back even what it failed to write.
+    if (!kept) _savePastQuests();
     if (!mounted) return;
     setState(() => _leaving = false);
     final s = Strings.of(context);
     if (!kept && !await _confirm(s.questNotKept, s.leaveAnyway)) return;
     _pastQuests = past;
+    // In the records until the app closes, or for good if there is room now.
+    if (!kept) _savePastQuests();
     _open(next);
   }
 

@@ -45,21 +45,17 @@ void main() {
     expect(past.all.last, quests[1]);
   });
 
-  test('the same quest is kept once', () {
-    final past = PastQuests([belote, skyjo])
-      ..add(ScoreGame.fromJson(skyjo.toJson()))
-      // Same scores, another day.
-      ..add(
-        quest(
-          {'Léa': 200, 'Tom': 501},
-          own: 'Belote',
-          at: DateTime(2026, 12, 28),
-        ),
-      );
-    expect(
-      [for (final q in past.all) (q.ownName, q.finishedAt!.day)],
-      [('Belote', 28), (null, 27), ('Belote', 27)],
+  test('a quest is taken back by its scores and date', () {
+    final again = quest({'Léa': 200, 'Tom': 501}, own: 'Belote');
+    final later = quest(
+      {'Léa': 200, 'Tom': 501},
+      own: 'Belote',
+      at: DateTime(2026, 12, 28),
     );
+    final past = PastQuests([later, belote, skyjo]);
+    expect(past.takeBack(again), isTrue);
+    expect(past.all, [later, skyjo]);
+    expect(past.takeBack(again), isFalse);
   });
 
   test('wins are counted for all games, and for each', () {
