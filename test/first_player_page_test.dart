@@ -329,6 +329,58 @@ void main() {
     await check('cat battle');
   });
 
+  for (final cats in [false, true]) {
+    for (final order in [false, true]) {
+      testWidgets('the hint covers nothing of the result, '
+          'cats: $cats, order: $order', (tester) async {
+        tester.view.physicalSize = const Size(415, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        // Across the table: the first player is at either end.
+        const top = Offset(200, 130);
+        const bottom = Offset(210, 780);
+        final winners = <Offset>{};
+        for (var seed = 0; seed < 6; seed++) {
+          await tester.pumpWidget(const SizedBox());
+          await tester.pumpWidget(
+            localized(FirstPlayerPage(random: Random(seed))),
+          );
+          if (cats) await tester.tap(find.byTooltip('Cat battle'));
+          if (order) await tester.tap(find.byTooltip('Turn order'));
+          await tester.pump();
+          final a = await tester.startGesture(top, pointer: 1);
+          final b = await tester.startGesture(bottom, pointer: 2);
+          await tester.pump(const Duration(milliseconds: 2100));
+          await a.up();
+          await b.up();
+          await tester.pump();
+          final hint = find.text('Touch the screen for a new round');
+          for (var i = 0; i < 200 && hint.evaluate().isEmpty; i++) {
+            await tester.pump(_frame);
+          }
+          final painter = tester
+              .widgetList<CustomPaint>(find.byType(CustomPaint))
+              .map((w) => w.painter)
+              .whereType<RoundPainter>()
+              .single;
+          winners.add(switch (painter) {
+            final CatPainter p =>
+              p.fingers.firstWhere((f) => f.id == p.battle!.winner).position,
+            final PickerPainter p => p.winner!.position,
+            _ => fail('unknown painter'),
+          });
+          final areas = painter.resultAreas(const Size(415, 900));
+          expect(areas, isNotEmpty);
+          final text = tester.getRect(hint);
+          for (final area in areas) {
+            expect(text.overlaps(area), isFalse, reason: 'seed $seed: $area');
+          }
+        }
+        expect(winners, {top, bottom});
+      });
+    }
+  }
+
   testWidgets('speaks French', (tester) async {
     await tester.pumpWidget(
       localized(
