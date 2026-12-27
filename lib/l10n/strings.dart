@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../features/first_player/cat_battle.dart';
-import '../features/score/known_games.dart';
+import '../features/score/games.dart';
 
 /// Every text the app shows, in English and French. Plain Dart: the compiler
 /// refuses a language that misses a text.
@@ -111,11 +111,21 @@ abstract class Strings {
   String get changeRules;
 
   /// How a known game is scored, in one line.
-  String gameRules({required bool lowestWins, int? target}) => [
+  String gameRules({required bool lowestWins, int? target, int? rounds}) => [
     lowestWins ? this.lowestWins : highestWins,
     if (target != null) endsAtScore(target),
+    if (rounds != null) roundCount(rounds),
   ].join(' · ');
   String endsAtScore(int target);
+  String roundCount(int n);
+  String get ownGameName;
+  String get ownGameHint;
+  String get renameGame;
+  String replacesGame(String name);
+  String get roundAtOnce;
+  String get saveGame;
+  String get forgetGame;
+  String gameForgotten(String name);
   String gameName(KnownGame game);
   String get highestWins;
   String get lowestWins;
@@ -356,6 +366,24 @@ class EnglishStrings extends Strings {
   String get changeRules => 'Change the settings';
   @override
   String endsAtScore(int target) => 'Ends at $target';
+  @override
+  String roundCount(int n) => n == 1 ? '1 round' : '$n rounds';
+  @override
+  String get ownGameName => 'Name of the game (optional)';
+  @override
+  String get ownGameHint => 'With a name, it will be in the list next time';
+  @override
+  String get renameGame => 'Name of the game';
+  @override
+  String replacesGame(String name) => 'Replaces your game $name';
+  @override
+  String get roundAtOnce => 'Points entered at the end of each round';
+  @override
+  String get saveGame => 'Save';
+  @override
+  String get forgetGame => 'Forget this game';
+  @override
+  String gameForgotten(String name) => '$name forgotten';
   @override
   String gameName(KnownGame game) => switch (game) {
     KnownGame.sixNimmt => '6 nimmt!',
@@ -654,6 +682,25 @@ class FrenchStrings extends Strings {
   String get changeRules => 'Modifier les réglages';
   @override
   String endsAtScore(int target) => 'Fin à $target';
+  @override
+  String roundCount(int n) => n == 1 ? '1 manche' : '$n manches';
+  @override
+  String get ownGameName => 'Nom du jeu (facultatif)';
+  @override
+  String get ownGameHint =>
+      'Avec un nom, il sera dans la liste la prochaine fois';
+  @override
+  String get renameGame => 'Nom du jeu';
+  @override
+  String replacesGame(String name) => 'Remplace votre jeu $name';
+  @override
+  String get roundAtOnce => 'Points saisis à la fin de chaque manche';
+  @override
+  String get saveGame => 'Enregistrer';
+  @override
+  String get forgetGame => 'Oublier ce jeu';
+  @override
+  String gameForgotten(String name) => 'Jeu oublié\u00A0: $name';
   @override
   String gameName(KnownGame game) => switch (game) {
     KnownGame.sixNimmt => '6 qui prend\u00A0!',

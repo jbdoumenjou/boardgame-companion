@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'known_games.dart';
+import 'games.dart';
 
 /// Who wins: the highest score, or the lowest (Skyjo, golf…).
 enum Goal { highest, lowest }
@@ -44,7 +44,10 @@ class ScoreGame {
     this.target,
     this.rounds,
     this.known,
-  }) : assert(target == null || target > 0),
+    this.ownName,
+    bool? fullRounds,
+  }) : fullRounds = fullRounds ?? known?.fullRounds ?? false,
+       assert(target == null || target > 0),
        assert(rounds == null || rounds > 0);
 
   final List<Player> players;
@@ -57,8 +60,14 @@ class ScoreGame {
   /// Number of rounds after which the game ends; null for no limit.
   final int? rounds;
 
-  /// The game being played; null for any game.
+  /// The game being played; null for any game, or one of the players' own.
   final KnownGame? known;
+
+  /// The name the players gave their own game; null for any other.
+  final String? ownName;
+
+  /// See [GameRules.fullRounds].
+  final bool fullRounds;
   final List<ScoreChange> _history = [];
   bool finished = false;
 
@@ -113,9 +122,6 @@ class ScoreGame {
   bool get roundsOver =>
       (rounds != null && round > rounds!) ||
       (fullRounds && reached && !roundStarted);
-
-  /// See [KnownGame.fullRounds].
-  bool get fullRounds => known?.fullRounds ?? false;
 
   /// Whether the game ends with the round being played.
   bool get lastRound =>
@@ -225,6 +231,8 @@ class ScoreGame {
     target: target,
     rounds: rounds,
     known: known,
+    ownName: ownName,
+    fullRounds: fullRounds,
   );
 
   String toJson() => jsonEncode({
@@ -232,6 +240,8 @@ class ScoreGame {
     'target': target,
     'rounds': rounds,
     'known': known?.name,
+    'ownName': ownName,
+    'fullRounds': fullRounds,
     'finished': finished,
     'players': [
       for (final p in players)
@@ -251,6 +261,9 @@ class ScoreGame {
       rounds: json['rounds'] as int?,
       // Null too for a game this version does not know.
       known: KnownGame.values.asNameMap()[json['known']],
+      ownName: json['ownName'] as String?,
+      // Null for a game saved when only known games had them.
+      fullRounds: json['fullRounds'] as bool?,
       players: [
         for (final p in json['players'] as List)
           Player(
@@ -273,16 +286,41 @@ class ScoreGame {
 class LastParties {
   LastParties([Map<String, List<String>>? names]) : _names = {...?names};
 
-  /// By the name of the [KnownGame], or [_any].
+  /// By the name of the [KnownGame], of the [OwnGame] after [_own], or
+  /// [_any].
   final Map<String, List<String>> _names;
 
   static const _any = 'any';
+  static const _own = 'own:';
+
+  static String _key(GameRules? game) => switch (game) {
+    null => _any,
+    final KnownGame game => game.name,
+    final OwnGame game => '$_own${game.name}',
+  };
 
   /// The last party of [game], null being any game; empty if none.
-  List<String> of(KnownGame? game) => _names[game?.name ?? _any] ?? const [];
+  List<String> of(GameRules? game) => _names[_key(game)] ?? const [];
 
   void remember(ScoreGame game) =>
-      _names[game.known?.name ?? _any] = [for (final p in game.players) p.name];
+      _names[switch (game.ownName) {
+        final name? => '$_own$name',
+        null => _key(game.known),
+      }] = [
+        for (final p in game.players) p.name,
+      ];
+
+  /// Follows a game whose name changed.
+  void rename(OwnGame from, OwnGame to) {
+    final party = _names.remove(_key(from));
+    if (party != null) _names[_key(to)] = party;
+  }
+
+  /// Forgets the party of [game]. Returns it for [restore].
+  Map<String, List<String>> forgetGame(OwnGame game) {
+    final party = _names.remove(_key(game));
+    return {_key(game): ?party};
+  }
 
   /// Takes the hero [name] out of every party. Returns those parties as
   /// they were, for [restore].

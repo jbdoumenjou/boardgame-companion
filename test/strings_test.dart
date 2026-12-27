@@ -1,5 +1,5 @@
 import 'package:boardgame_companion/features/first_player/cat_battle.dart';
-import 'package:boardgame_companion/features/score/known_games.dart';
+import 'package:boardgame_companion/features/score/games.dart';
 import 'package:boardgame_companion/l10n/language_setting.dart';
 import 'package:boardgame_companion/l10n/strings.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -89,7 +89,16 @@ List<String> everyText(Strings s) => [
   s.game,
   s.anyGame,
   s.changeRules,
-  s.gameRules(lowestWins: true, target: 100),
+  s.gameRules(lowestWins: true, target: 100, rounds: 5),
+  s.roundCount(1),
+  s.ownGameName,
+  s.ownGameHint,
+  s.renameGame,
+  s.replacesGame('Belote'),
+  s.roundAtOnce,
+  s.saveGame,
+  s.forgetGame,
+  s.gameForgotten('Belote'),
   for (final game in KnownGame.values) s.gameName(game),
   s.highestWins,
   s.lowestWins,
