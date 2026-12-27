@@ -3,7 +3,7 @@ import 'package:boardgame_companion/features/score/score_game.dart';
 import 'package:boardgame_companion/features/score/score_page.dart';
 import 'package:boardgame_companion/shared/store.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/semantics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -1321,6 +1321,44 @@ void main() {
     expect(find.text('Highest wins'), findsOneWidget);
     expect(find.byTooltip('Delete this game'), findsOneWidget);
   });
+
+  for (final width in [320.0, 360.0]) {
+    testWidgets(
+      'large text on a phone $width wide: own games keep their name',
+      (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final games = OwnGames([const OwnGame(name: 'Golf')]);
+        await open(tester, MemoryStore({ScorePage.gamesKey: games.toJson()}));
+        // Narrower than the phone it opens on.
+        tester.view.physicalSize = Size(width, 640);
+        tester.view.devicePixelRatio = 1;
+        await tester.pumpAndSettle();
+        void expectWhole(String where) {
+          expect(tester.takeException(), isNull, reason: where);
+          final name = tester.renderObject<RenderParagraph>(
+            find.text('Golf').hitTestable(),
+          );
+          expect(
+            name.size.width,
+            greaterThanOrEqualTo(name.getMaxIntrinsicWidth(double.infinity)),
+            reason: where,
+          );
+          expect(
+            find.bySemanticsLabel(RegExp('Your game')),
+            findsWidgets,
+            reason: where,
+          );
+        }
+
+        await tapVisible(tester, find.text('Any game'));
+        expectWhole('in the list');
+        await tester.tap(find.text('Golf').hitTestable());
+        await tester.pumpAndSettle();
+        expectWhole('chosen');
+      },
+    );
+  }
 
   testWidgets('unreadable own games are left out', (tester) async {
     await open(tester, MemoryStore({ScorePage.gamesKey: '[{"name": 3}]'}));

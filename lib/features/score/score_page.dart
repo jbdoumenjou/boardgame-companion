@@ -642,13 +642,30 @@ class _ScorePageState extends State<ScorePage> {
 
   /// A game the players added, told apart from a built-in one that may have
   /// the same name.
-  Widget _ownGameItem(Strings s, OwnGame game) => Row(
-    children: [
-      Expanded(child: Text(game.name, overflow: TextOverflow.ellipsis)),
-      const SizedBox(width: 12),
-      Text(s.yourGame, style: const TextStyle(color: arcaneGold, fontSize: 13)),
-    ],
-  );
+  Widget _ownGameItem(BuildContext context, Strings s, OwnGame game) {
+    // Large text on a narrow phone leaves room for the name alone.
+    final tight =
+        MediaQuery.sizeOf(context).width <
+        MediaQuery.textScalerOf(context).scale(300);
+    return Row(
+      children: [
+        Expanded(child: Text(game.name, overflow: TextOverflow.ellipsis)),
+        const SizedBox(width: 12),
+        if (tight)
+          Icon(
+            Icons.bookmark,
+            color: arcaneGold,
+            size: 18,
+            semanticLabel: s.yourGame,
+          )
+        else
+          Text(
+            s.yourGame,
+            style: const TextStyle(color: arcaneGold, fontSize: 13),
+          ),
+      ],
+    );
+  }
 
   /// The name that keeps the settings in the list of games.
   Widget _gameNameField(Strings s) {
@@ -773,7 +790,10 @@ class _ScorePageState extends State<ScorePage> {
                 items: [
                   DropdownMenuItem(child: Text(s.anyGame)),
                   for (final game in _ownGames.all)
-                    DropdownMenuItem(value: game, child: _ownGameItem(s, game)),
+                    DropdownMenuItem(
+                      value: game,
+                      child: _ownGameItem(context, s, game),
+                    ),
                   for (final game in KnownGame.values)
                     DropdownMenuItem(
                       value: game,
