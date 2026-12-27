@@ -88,6 +88,10 @@ class _ScorePageState extends State<ScorePage> {
   /// mistake, or the round undone to correct it.
   final _typed = <int, String>{};
 
+  /// Height of the undo bar: it covers the end of the Hall, which scrolls
+  /// that much further.
+  var _barHeight = 0.0;
+
   /// Whether a finished quest is being kept, before the next screen.
   var _leaving = false;
 
@@ -183,6 +187,9 @@ class _ScorePageState extends State<ScorePage> {
     text,
     onUndo: onUndo,
     leaves: leaves,
+    onHeight: (height) {
+      if (mounted) setState(() => _barHeight = height);
+    },
   );
 
   void _saveHeroes() =>
@@ -327,6 +334,7 @@ class _ScorePageState extends State<ScorePage> {
     // A bar left from the previous game must not undo in this one.
     _messenger.currentState!.removeCurrentSnackBar();
     setState(() {
+      _barHeight = 0;
       _game = game;
       _pops.clear();
       _typed.clear();
@@ -380,6 +388,7 @@ class _ScorePageState extends State<ScorePage> {
     _messenger.currentState!.removeCurrentSnackBar();
     final game = _game!;
     setState(() {
+      _barHeight = 0;
       final reopened = game.roundStarted ? null : game.sheet.lastOrNull;
       final last = game.undo();
       if (last != null) _pops.remove(last.player);
@@ -542,7 +551,10 @@ class _ScorePageState extends State<ScorePage> {
 
   void _finish(bool finished) {
     _messenger.currentState!.hideCurrentSnackBar();
-    setState(() => _game!.finished = finished);
+    setState(() {
+      _barHeight = 0;
+      _game!.finished = finished;
+    });
     _save();
   }
 
@@ -1026,6 +1038,74 @@ class _ScorePageState extends State<ScorePage> {
     );
   }
 
+  /// The next step of the round, and beside it a way to end the quest at
+  /// any time, unless that is the next step. [stacked] for large text.
+  Widget _hallButtons(Strings s, ScoreGame game, {required bool stacked}) {
+    const size = BoxConstraints(minHeight: 56);
+    // Until points are given with the buttons.
+    final typeRound = game.fullRounds && !game.roundStarted;
+    final ends = game.lastRound && !typeRound;
+    // The victory screen can resume the quest: no need to ask.
+    final end = game.history.isEmpty ? null : () => _finish(true);
+    final next = ConstrainedBox(
+      constraints: size,
+      child: FilledButton.icon(
+        icon: Icon(
+          typeRound
+              ? Icons.edit_note
+              : ends
+              ? Icons.flag
+              : Icons.skip_next,
+        ),
+        label: Text(
+          typeRound
+              ? s.enterPoints
+              : ends
+              ? s.endQuest
+              : s.nextRound,
+          style: const TextStyle(
+            fontFamily: 'serif',
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        onPressed: typeRound
+            ? _enterRound
+            : game.roundStarted
+            ? _endRound
+            : ends
+            ? end
+            : null,
+      ),
+    );
+    if (ends) return next;
+    final stop = ConstrainedBox(
+      constraints: size,
+      child: OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+        ),
+        icon: const Icon(Icons.flag_outlined),
+        label: Text(s.end, semanticsLabel: s.endQuest),
+        onPressed: end,
+      ),
+    );
+    return stacked
+        ? Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 8,
+            children: [next, stop],
+          )
+        : Row(
+            spacing: 8,
+            children: [
+              stop,
+              Expanded(child: next),
+            ],
+          );
+  }
+
   Widget _hallView(BuildContext context, ScoreGame game) {
     final s = Strings.of(context);
     // Rows grow with the phone's text size, and with a goal's bar.
@@ -1036,8 +1116,8 @@ class _ScorePageState extends State<ScorePage> {
     final rowHeight = 82 + 48 + bar + 66 * max(textScale, 1) - 66 + 18;
     final leaders = game.leaders;
     final order = game.roundOrder();
-    // Until points are given with the buttons.
-    final typeRound = game.fullRounds && !game.roundStarted;
+    // The six buttons of a row need all the width of a small phone.
+    final narrow = MediaQuery.widthOf(context) < 360;
     return Scaffold(
       appBar: AppBar(
         title: Text(s.questGame(game) ?? s.hallTitle),
@@ -1051,10 +1131,6 @@ class _ScorePageState extends State<ScorePage> {
             onSelected: (action) => action(),
             itemBuilder: (_) => [
               PopupMenuItem(value: _addHeroMidGame, child: Text(s.addHero)),
-              PopupMenuItem(
-                value: () => _finish(true),
-                child: Text(s.endQuest),
-              ),
               PopupMenuItem(value: _leave, child: Text(s.newParty)),
             ],
           ),
@@ -1064,47 +1140,34 @@ class _ScorePageState extends State<ScorePage> {
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 56),
-            child: FilledButton.icon(
-              icon: Icon(
-                typeRound
-                    ? Icons.edit_note
-                    : game.lastRound
-                    ? Icons.flag
-                    : Icons.skip_next,
-              ),
-              label: Text(
-                typeRound
-                    ? s.enterPoints
-                    : game.lastRound
-                    ? s.endQuest
-                    : s.nextRound,
-                style: const TextStyle(
-                  fontFamily: 'serif',
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              onPressed: typeRound
-                  ? _enterRound
-                  : game.roundStarted
-                  ? _endRound
-                  : null,
-            ),
-          ),
+          child: _hallButtons(s, game, stacked: textScale > 1.3),
         ),
       ),
       body: SafeArea(
         child: Container(
-          margin: const EdgeInsets.all(12),
+          margin: EdgeInsets.symmetric(
+            horizontal: narrow ? 2 : 12,
+            vertical: 12,
+          ),
           child: CustomPaint(
             painter: ArcaneTrayPainter(spin: 0.2, glow: 0),
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 20, 16, 20),
+              padding: EdgeInsets.symmetric(
+                horizontal: narrow ? 8 : 16,
+                vertical: 20,
+              ).copyWith(bottom: 20 + _barHeight),
               child: Column(
                 children: [
                   _roundBar(context, game),
+                  Text(
+                    s.gameRules(
+                      lowestWins: game.goal == Goal.lowest,
+                      target: game.target,
+                      rounds: game.rounds,
+                    ),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white70),
+                  ),
                   const SizedBox(height: 12),
                   if (game.history.isEmpty)
                     Padding(
@@ -1535,6 +1598,7 @@ class _AmountButtonState extends State<_AmountButton> {
     final face = Text(
       amount > 0 ? '+$amount' : '−${-amount}',
       // Short and bold: capped so that it stays inside its circle.
+      softWrap: false,
       textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2),
       style: TextStyle(
         fontWeight: FontWeight.w900,
@@ -1543,7 +1607,7 @@ class _AmountButtonState extends State<_AmountButton> {
       ),
     );
     final style = IconButton.styleFrom(
-      minimumSize: const Size.square(48),
+      fixedSize: const Size.square(48),
       padding: EdgeInsets.zero,
     );
     void tap() => widget.onAmount(amount);

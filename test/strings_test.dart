@@ -110,6 +110,7 @@ List<String> everyText(Strings s) => [
   s.hallTitle,
   s.undo,
   s.endQuest,
+  s.end,
   s.newParty,
   s.leaveQuest,
   s.cancel,
