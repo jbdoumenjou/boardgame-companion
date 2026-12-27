@@ -22,12 +22,14 @@ abstract class Store {
   }
 
   /// Writes and logs a failure instead of throwing: a full or broken
-  /// storage must not stop the game.
-  Future<void> tryWrite(String key, String value) async {
+  /// storage must not stop the game. Returns whether it is saved.
+  Future<bool> tryWrite(String key, String value) async {
     try {
       await write(key, value);
+      return true;
     } catch (error) {
       debugPrint('Not saved ($key): $error');
+      return false;
     }
   }
 

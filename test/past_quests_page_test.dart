@@ -41,6 +41,28 @@ MemoryStore kept(List<ScoreGame> quests) =>
 PastQuests saved(Store store) =>
     PastQuests.fromJson(store.read(ScorePage.pastKey)!);
 
+/// The phone's storage without room for past quests: like the real one, it
+/// reads back until the app closes even what it could not put on [disk].
+class NoRoomStore extends MemoryStore {
+  NoRoomStore(Map<String, String> super.values) : disk = {...values};
+
+  final Map<String, String> disk;
+  var full = true;
+
+  @override
+  Future<void> write(String key, String value) async {
+    await super.write(key, value);
+    if (full && key == ScorePage.pastKey) throw Exception('full');
+    disk[key] = value;
+  }
+
+  @override
+  Future<void> remove(String key) async {
+    await super.remove(key);
+    disk.remove(key);
+  }
+}
+
 /// Each card's texts: the game, the date and the scores.
 List<String> cards(WidgetTester tester) => [
   for (final card in find.byType(Card).evaluate())
@@ -298,6 +320,122 @@ void main() {
       findsOneWidget,
     );
     await expectAccessible(tester, 'no past quests');
+  });
+
+  group('no room to keep a finished quest:', () {
+    const notKept = 'This quest could not be kept: the storage may be full.';
+    late NoRoomStore store;
+
+    Future<void> finish(WidgetTester tester) async {
+      store = NoRoomStore({
+        ScorePage.gameKey: quest({
+          'Léa': 12,
+          'Tom': 100,
+        }, known: KnownGame.skyjo).toJson(),
+      });
+      await open(tester, store);
+    }
+
+    for (final button in ['New party', 'Rematch']) {
+      testWidgets('$button waits, and keeps it once there is', (tester) async {
+        await finish(tester);
+        for (var i = 0; i < 2; i++) {
+          await tap(tester, find.text(button));
+          expect(find.text(notKept), findsOneWidget);
+          await expectAccessible(tester, 'quest not kept');
+          await tap(tester, find.text('Cancel'));
+        }
+        expect(find.text('First win at Skyjo'), findsOneWidget);
+
+        // Back to the page, then after a restart: still there, once.
+        for (final next in [store, MemoryStore(store.disk)]) {
+          await open(tester, next);
+          expect(find.text('First win at Skyjo'), findsOneWidget);
+        }
+        store.full = false;
+        await open(tester, store);
+        await tap(tester, find.text(button));
+        expect(find.text(notKept), findsNothing);
+        expect(find.text('First win at Skyjo'), findsNothing);
+        final past = PastQuests.fromJson(store.disk[ScorePage.pastKey]!);
+        expect(past.all.single.winners, [0]);
+        final game = store.disk[ScorePage.gameKey];
+        expect(
+          game == null ? null : ScoreGame.fromJson(game).finished,
+          button == 'Rematch' ? isFalse : isNull,
+        );
+      });
+    }
+
+    testWidgets('the players can leave anyway', (tester) async {
+      await finish(tester);
+      await tap(tester, find.text('New party'));
+      await tap(tester, find.text('Leave anyway'));
+      expect(find.text('Begin the quest'), findsOneWidget);
+      expect(store.disk, isNot(contains(ScorePage.gameKey)));
+      // In the records until the app closes.
+      await tap(tester, find.text('Records'));
+      expect(cards(tester), hasLength(1));
+    });
+
+    testWidgets('the question fits 320 wide, and the quest can be corrected', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await finish(tester);
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('New party'), 100);
+      await tap(tester, find.text('New party'));
+      expect(tester.takeException(), isNull);
+      await tap(tester, find.text('Cancel'));
+      tester.view.physicalSize = const Size(415, 923);
+      await tap(tester, find.text('Undo the last change'));
+      expect(
+        ScoreGame.fromJson(store.disk[ScorePage.gameKey]!).finished,
+        isFalse,
+      );
+      expect(store.disk, isNot(contains(ScorePage.pastKey)));
+    });
+  });
+
+  testWidgets('victory counts the wins the records will show', (tester) async {
+    final store = kept([
+      for (var i = 1; i < PastQuests.limit; i++) quest({'Arya': 1}),
+      quest({'Léa': 1, 'Tom': 9}, known: KnownGame.skyjo),
+    ]);
+    await store.write(
+      ScorePage.gameKey,
+      quest({'Léa': 12, 'Tom': 100}, known: KnownGame.skyjo).toJson(),
+    );
+    await open(tester, store);
+    // The oldest win goes as this one comes.
+    expect(find.text('First win at Skyjo'), findsOneWidget);
+    await tap(tester, find.text('New party'));
+    await tap(tester, find.text('Records'));
+    expect(find.bySemanticsLabel('Léa, 1 win out of 1'), findsOneWidget);
+  });
+
+  testWidgets('a past quest without a date is shown without it', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      kept([
+        quest({'Léa': 1, 'Tom': 9}, own: 'Belote')..finishedAt = null,
+        quest({'Léa': 1, 'Tom': 9}),
+      ]),
+    );
+    await tap(tester, find.text('Records'));
+    expect(cards(tester), [
+      'Belote | Tom 9 · Léa 1',
+      'Unnamed game | Dec 27, 2026 | Tom 9 · Léa 1',
+    ]);
+    await tap(tester, find.byType(Card).first);
+    expect(find.text('Score sheet'), findsOneWidget);
+    expect(find.text('Belote'), findsWidgets);
   });
 
   final many = [

@@ -481,6 +481,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('New party'));
     await tester.pumpAndSettle();
+    // Nothing keeps the quest: the players choose to go on without it.
+    await tester.tap(find.text('Leave anyway'));
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.text('Summon the party'), findsOneWidget);
   });

@@ -63,7 +63,7 @@ class _PastQuestsPageState extends State<PastQuestsPage> {
       backgroundColor: const Color(0xFF221533),
       builder: (context) => ScoreSheet(
         game: quest,
-        title: '${_gameOf(context, quest)} · ${_dateOf(context, quest)}',
+        title: [_gameOf(context, quest), ?_dateOf(context, quest)].join(' · '),
         onDelete: () => Navigator.pop(context, true),
       ),
     );
@@ -75,8 +75,11 @@ class _PastQuestsPageState extends State<PastQuestsPage> {
     return s.questGame(quest) ?? s.unnamedGame;
   }
 
-  static String _dateOf(BuildContext context, ScoreGame quest) =>
-      MaterialLocalizations.of(context).formatShortDate(quest.finishedAt!);
+  static String? _dateOf(BuildContext context, ScoreGame quest) =>
+      switch (quest.finishedAt) {
+        null => null,
+        final at => MaterialLocalizations.of(context).formatShortDate(at),
+      };
 
   @override
   Widget build(BuildContext context) => ScaffoldMessenger(
@@ -231,10 +234,8 @@ class _PastQuestsPageState extends State<PastQuestsPage> {
           spacing: 8,
           children: [
             Text(_gameOf(context, quest)),
-            Text(
-              _dateOf(context, quest),
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
+            if (_dateOf(context, quest) case final date?)
+              Text(date, style: Theme.of(context).textTheme.bodySmall),
           ],
         ),
         subtitle: Text(

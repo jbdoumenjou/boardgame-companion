@@ -158,6 +158,8 @@ List<String> everyText(Strings s) => [
   s.unnamedGame,
   s.deleteQuest,
   s.questDeleted,
+  s.questNotKept,
+  s.leaveAnyway,
 ];
 
 void main() {

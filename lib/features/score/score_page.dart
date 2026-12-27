@@ -55,7 +55,7 @@ class _ScorePageState extends State<ScorePage> {
       LastParties();
   late final OwnGames _ownGames =
       _read(ScorePage.gamesKey, OwnGames.fromJson, 'Own games') ?? OwnGames();
-  late final PastQuests _pastQuests =
+  late PastQuests _pastQuests =
       _read(ScorePage.pastKey, PastQuests.fromJson, 'Past quests') ??
       PastQuests();
   late ScoreGame? _game = _read(
@@ -87,6 +87,9 @@ class _ScorePageState extends State<ScorePage> {
   /// Points typed for the round, by hero: kept when the sheet is closed by
   /// mistake, or the round undone to correct it.
   final _typed = <int, String>{};
+
+  /// Whether a finished quest is being kept, before the next screen.
+  var _leaving = false;
 
   /// What was saved under [key]; null if nothing, or unreadable.
   T? _read<T>(String key, T Function(String json) parse, String what) {
@@ -280,22 +283,34 @@ class _ScorePageState extends State<ScorePage> {
     );
     _lastParties.remember(game);
     _saveParties();
-    _start(game);
+    _open(game);
     _party.clear();
     if (own != null) _choose(own);
   }
 
-  /// Opens [game], or the party screen for null. The quest it replaces is
-  /// kept if it was played to its end: until now, it could be resumed.
-  void _start(ScoreGame? game) {
+  /// Leaves the victory screen for [next], or the party screen for null.
+  /// The quest is kept now: until then, it could be resumed. If it cannot
+  /// be, it stays on the screen, and saved, until the players choose.
+  Future<void> _leaveVictory(ScoreGame? next) async {
+    final played = _game!;
+    if (played.history.isEmpty) return _open(next);
+    _messenger.currentState!.removeCurrentSnackBar();
+    played.finishedAt ??= widget.now();
+    final past = PastQuests(_pastQuests.all)..add(played);
+    setState(() => _leaving = true);
+    final kept = await _store.tryWrite(ScorePage.pastKey, past.toJson());
+    if (!mounted) return;
+    setState(() => _leaving = false);
+    final s = Strings.of(context);
+    if (!kept && !await _confirm(s.questNotKept, s.leaveAnyway)) return;
+    _pastQuests = past;
+    _open(next);
+  }
+
+  /// Opens [game], or the party screen for null.
+  void _open(ScoreGame? game) {
     // A bar left from the previous game must not undo in this one.
     _messenger.currentState!.removeCurrentSnackBar();
-    final played = _game;
-    if (played != null && played.finished && played.history.isNotEmpty) {
-      played.finishedAt ??= widget.now();
-      _pastQuests.add(played);
-      _savePastQuests();
-    }
     setState(() {
       _game = game;
       _pops.clear();
@@ -391,27 +406,32 @@ class _ScorePageState extends State<ScorePage> {
 
   Future<void> _leave() async {
     final s = Strings.of(context);
-    final leave = await showDialog<bool>(
-      context: context,
-      builder: (context) => _themed(
-        context,
-        AlertDialog(
-          content: Text(s.leaveQuest),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(s.cancel),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(s.newParty),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (leave ?? false) _start(null);
+    if (await _confirm(s.leaveQuest, s.newParty)) _open(null);
   }
+
+  /// Asks before losing something: [text] says what, [action] goes on.
+  Future<bool> _confirm(String text, String action) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (context) => _themed(
+          context,
+          AlertDialog(
+            scrollable: true,
+            content: Text(text),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: Text(Strings.of(context).cancel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: Text(action),
+              ),
+            ],
+          ),
+        ),
+      ) ??
+      false;
 
   /// Asks everyone's points for the round, then files it.
   Future<void> _enterRound() async {
@@ -1133,10 +1153,9 @@ class _ScorePageState extends State<ScorePage> {
   /// "3rd win at Skyjo", [game] included; at any game if it has no name.
   String _winCount(Strings s, ScoreGame game, String winner) {
     final name = s.questGame(game);
-    final wins = PastQuests.wins([
-      game,
-      ..._pastQuests.of(name == null ? null : game),
-    ]);
+    // As the records will be once it is kept: the oldest quest may go.
+    final past = PastQuests(_pastQuests.all)..add(game);
+    final wins = PastQuests.wins(past.of(name == null ? null : game));
     final hero = wins.firstWhere((h) => Heroes.same(h.name, winner));
     return s.nthWin(hero.wins, name);
   }
@@ -1147,97 +1166,100 @@ class _ScorePageState extends State<ScorePage> {
     final winners = game.winners;
     return Scaffold(
       appBar: AppBar(title: Text(s.victoryTitle)),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            SizedBox(
-              height: 200,
-              child: CustomPaint(
-                painter: _RaysPainter(),
-                child: Center(
-                  child: Wrap(
-                    alignment: WrapAlignment.center,
-                    children: [
-                      for (final w in winners.take(3))
-                        CatAvatar(
-                          look: CatLook.forIndex(game.players[w].cat),
-                          size: winners.length == 1 ? 150 : 100,
-                          crowned: true,
-                        ),
-                    ],
+      body: AbsorbPointer(
+        absorbing: _leaving,
+        child: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              SizedBox(
+                height: 200,
+                child: CustomPaint(
+                  painter: _RaysPainter(),
+                  child: Center(
+                    child: Wrap(
+                      alignment: WrapAlignment.center,
+                      children: [
+                        for (final w in winners.take(3))
+                          CatAvatar(
+                            look: CatLook.forIndex(game.players[w].cat),
+                            size: winners.length == 1 ? 150 : 100,
+                            crowned: true,
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-            Text(
-              s.triumph([for (final w in winners) game.players[w].name]),
-              textAlign: TextAlign.center,
-              style: textTheme.headlineMedium?.copyWith(
-                color: const Color(0xFFFFE9A8),
-                fontWeight: FontWeight.w900,
-                shadows: const [Shadow(color: arcaneGold, blurRadius: 16)],
-              ),
-            ),
-            if (winners.length == 1 && game.players.length > 1) ...[
-              const SizedBox(height: 8),
               Text(
-                _winCount(s, game, game.players[winners.single].name),
+                s.triumph([for (final w in winners) game.players[w].name]),
                 textAlign: TextAlign.center,
-                style: textTheme.titleMedium,
-              ),
-            ],
-            const SizedBox(height: 16),
-            for (final i in game.ranking())
-              ListTile(
-                leading: CatAvatar(
-                  look: CatLook.forIndex(game.players[i].cat),
-                  size: 40,
-                ),
-                // Tied heroes share their place: 1, 1, 3.
-                title: Text('${game.rank(i)}. ${game.players[i].name}'),
-                trailing: Text(
-                  '${game.players[i].score}',
-                  style: textTheme.titleLarge?.copyWith(color: arcaneGold),
+                style: textTheme.headlineMedium?.copyWith(
+                  color: const Color(0xFFFFE9A8),
+                  fontWeight: FontWeight.w900,
+                  shadows: const [Shadow(color: arcaneGold, blurRadius: 16)],
                 ),
               ),
-            const SizedBox(height: 16),
-            if (game.round > 1 || game.roundStarted) ...[
-              OutlinedButton.icon(
-                icon: const Icon(Icons.table_chart_outlined),
-                label: Text(s.scoreSheet),
-                onPressed: () => _showSheet(game),
+              if (winners.length == 1 && game.players.length > 1) ...[
+                const SizedBox(height: 8),
+                Text(
+                  _winCount(s, game, game.players[winners.single].name),
+                  textAlign: TextAlign.center,
+                  style: textTheme.titleMedium,
+                ),
+              ],
+              const SizedBox(height: 16),
+              for (final i in game.ranking())
+                ListTile(
+                  leading: CatAvatar(
+                    look: CatLook.forIndex(game.players[i].cat),
+                    size: 40,
+                  ),
+                  // Tied heroes share their place: 1, 1, 3.
+                  title: Text('${game.rank(i)}. ${game.players[i].name}'),
+                  trailing: Text(
+                    '${game.players[i].score}',
+                    style: textTheme.titleLarge?.copyWith(color: arcaneGold),
+                  ),
+                ),
+              const SizedBox(height: 16),
+              if (game.round > 1 || game.roundStarted) ...[
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.table_chart_outlined),
+                  label: Text(s.scoreSheet),
+                  onPressed: () => _showSheet(game),
+                ),
+                const SizedBox(height: 8),
+              ],
+              FilledButton.icon(
+                icon: const Icon(Icons.replay),
+                label: Text(s.rematch),
+                onPressed: () => _leaveVictory(game.rematch()),
               ),
               const SizedBox(height: 8),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.group_add),
+                label: Text(s.newParty),
+                onPressed: () => _leaveVictory(null),
+              ),
+              if (game.history.isNotEmpty)
+                TextButton.icon(
+                  icon: const Icon(Icons.undo),
+                  label: Text(s.undoLast),
+                  onPressed: () {
+                    _undo();
+                    _finish(false);
+                  },
+                ),
+              // After the last round there is none to resume: Undo the last
+              // change reopens it.
+              if (!game.roundsOver)
+                TextButton(
+                  onPressed: () => _finish(false),
+                  child: Text(s.resumeQuest),
+                ),
             ],
-            FilledButton.icon(
-              icon: const Icon(Icons.replay),
-              label: Text(s.rematch),
-              onPressed: () => _start(game.rematch()),
-            ),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              icon: const Icon(Icons.group_add),
-              label: Text(s.newParty),
-              onPressed: () => _start(null),
-            ),
-            if (game.history.isNotEmpty)
-              TextButton.icon(
-                icon: const Icon(Icons.undo),
-                label: Text(s.undoLast),
-                onPressed: () {
-                  _undo();
-                  _finish(false);
-                },
-              ),
-            // After the last round there is none to resume: Undo the last
-            // change reopens it.
-            if (!game.roundsOver)
-              TextButton(
-                onPressed: () => _finish(false),
-                child: Text(s.resumeQuest),
-              ),
-          ],
+          ),
         ),
       ),
     );

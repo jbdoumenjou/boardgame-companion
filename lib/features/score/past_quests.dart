@@ -33,8 +33,14 @@ class PastQuests {
       if (game == null || quest.sameGame(game)) quest,
   ];
 
+  /// Keeps [quest], once: it comes again if the app closed, or the storage
+  /// failed, as it was left.
   void add(ScoreGame quest) {
-    _quests.insert(0, quest);
+    _quests
+      ..removeWhere(
+        (q) => q.finishedAt == quest.finishedAt && q.toJson() == quest.toJson(),
+      )
+      ..insert(0, quest);
     if (_quests.length > limit) _quests.removeLast();
   }
 

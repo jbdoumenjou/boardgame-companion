@@ -45,6 +45,23 @@ void main() {
     expect(past.all.last, quests[1]);
   });
 
+  test('the same quest is kept once', () {
+    final past = PastQuests([belote, skyjo])
+      ..add(ScoreGame.fromJson(skyjo.toJson()))
+      // Same scores, another day.
+      ..add(
+        quest(
+          {'Léa': 200, 'Tom': 501},
+          own: 'Belote',
+          at: DateTime(2026, 12, 28),
+        ),
+      );
+    expect(
+      [for (final q in past.all) (q.ownName, q.finishedAt!.day)],
+      [('Belote', 28), (null, 27), ('Belote', 27)],
+    );
+  });
+
   test('wins are counted for all games, and for each', () {
     final past = PastQuests([skyjo, belote, any]);
     // The lowest wins Skyjo.

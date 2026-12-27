@@ -197,6 +197,8 @@ abstract class Strings {
   String get unnamedGame;
   String get deleteQuest;
   String get questDeleted;
+  String get questNotKept;
+  String get leaveAnyway;
 }
 
 /// "a, b and c", with [and] in the language.
@@ -555,6 +557,11 @@ class EnglishStrings extends Strings {
   String get deleteQuest => 'Delete this quest';
   @override
   String get questDeleted => 'Quest deleted';
+  @override
+  String get questNotKept =>
+      'This quest could not be kept: the storage may be full.';
+  @override
+  String get leaveAnyway => 'Leave anyway';
 }
 
 /// French typography puts a no-break space before : ! and ?.
@@ -914,6 +921,12 @@ class FrenchStrings extends Strings {
   String get deleteQuest => 'Supprimer cette quête';
   @override
   String get questDeleted => 'Quête supprimée';
+  @override
+  String get questNotKept =>
+      "Cette quête n'a pas pu être gardée\u00A0: le stockage est peut-être "
+      'plein.';
+  @override
+  String get leaveAnyway => 'Quitter quand même';
 }
 
 class _StringsDelegate extends LocalizationsDelegate<Strings> {
