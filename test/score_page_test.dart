@@ -1725,6 +1725,47 @@ void main() {
     }
   }
 
+  for (final (size, scale) in [
+    (const Size(390, 844), 2.0),
+    (const Size(360, 640), 1.3),
+    (const Size(320, 568), 2.0),
+    (const Size(320, 568), 1.0),
+  ]) {
+    testWidgets('the last hero scores again above the undo bar, '
+        '$size, text at $scale', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final game = ScoreGame(
+        players: [
+          Player(name: 'Tom', cat: 0),
+          Player(name: 'Hugo', cat: 1),
+        ],
+        known: KnownGame.skyjo,
+        goal: Goal.lowest,
+        target: 100,
+      )..fileRound([5, 10]);
+      final store = MemoryStore({ScorePage.gameKey: game.toJson()});
+      await open(tester, store, locale: const Locale('fr'));
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      await tester.pumpAndSettle();
+      final more = find.byTooltip('10 points de plus pour Hugo');
+      for (var i = 0; i < 2; i++) {
+        // From the top of the Hall, which the bar never covers.
+        final hall = tester.getRect(find.byType(SingleChildScrollView).first);
+        await tester.dragFrom(
+          hall.topCenter + const Offset(0, 40),
+          const Offset(0, -1000),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(more, warnIfMissed: false);
+        await tester.pumpAndSettle();
+        expect(find.byType(SnackBar), findsOneWidget);
+      }
+      expect(saved(store).players.last.score, 30);
+    });
+  }
+
   testWidgets('names of past heroes are suggested while typing', (
     tester,
   ) async {

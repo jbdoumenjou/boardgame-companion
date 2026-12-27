@@ -88,6 +88,10 @@ class _ScorePageState extends State<ScorePage> {
   /// mistake, or the round undone to correct it.
   final _typed = <int, String>{};
 
+  /// Height of the last undo bar: it covers the end of the Hall, which
+  /// scrolls that much further.
+  var _barHeight = 0.0;
+
   /// Whether a finished quest is being kept, before the next screen.
   var _leaving = false;
 
@@ -183,6 +187,7 @@ class _ScorePageState extends State<ScorePage> {
     text,
     onUndo: onUndo,
     leaves: leaves,
+    onShown: (height) => setState(() => _barHeight = height),
   );
 
   void _saveHeroes() =>
@@ -1143,7 +1148,7 @@ class _ScorePageState extends State<ScorePage> {
               padding: EdgeInsets.symmetric(
                 horizontal: narrow ? 8 : 16,
                 vertical: 20,
-              ),
+              ).copyWith(bottom: 20 + _barHeight),
               child: Column(
                 children: [
                   _roundBar(context, game),
