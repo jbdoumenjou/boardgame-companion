@@ -60,8 +60,12 @@ iPhones and other phones: see the install guide in
   - **Ranks:** the leader wears the crown. Rows keep their place for the
     whole round, so you can go round the table, then move to their rank as
     the round ends. Highest or lowest wins.
-  - **Game:** choose Skyjo or 6 nimmt! and its scoring is set, or any
-    game to set it yourself.
+  - **Game:** choose Skyjo, 6 nimmt! or 7 Wonders and its scoring is
+    set, or any game to set it yourself.
+  - **7 Wonders:** counted once, at the end, on a sheet with its 7
+    categories. Type everyone's points for one, then "Next", with a
+    reminder of how each is counted. The totals follow, and tapping a row
+    corrects it. Tied heroes share the victory: coins do not decide.
   - **Your own games:** give any game a name, and it is in the list the
     next time, with its settings and its last party. Your games come above
     the built-in ones, the last one played first. "Edit or delete" changes

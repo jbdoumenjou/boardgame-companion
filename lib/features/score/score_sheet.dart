@@ -26,7 +26,9 @@ class ScoreSheet extends StatelessWidget {
       color: arcaneGold,
       fontWeight: FontWeight.w900,
     );
-    String signed(int n) => n > 0 ? '+$n' : '$n';
+    final categories = game.categories;
+    // What a round changes; the points of a category are just added up.
+    String signed(int n) => n > 0 && categories.isEmpty ? '+$n' : '$n';
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -68,7 +70,9 @@ class ScoreSheet extends StatelessWidget {
                       cells: [
                         DataCell(
                           Text(
-                            i + 1 == game.round && !game.finished
+                            categories.isNotEmpty
+                                ? s.categoryName(categories[i])
+                                : i + 1 == game.round && !game.finished
                                 ? s.roundInProgress(i + 1)
                                 : s.round(i + 1),
                           ),

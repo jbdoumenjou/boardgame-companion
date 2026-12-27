@@ -91,6 +91,7 @@ List<String> everyText(Strings s) => [
   s.editGame,
   s.editOrDeleteGame,
   s.gameRules(lowestWins: true, target: 100, rounds: 5),
+  s.gameRules(lowestWins: false, rounds: 7, categories: 7),
   s.roundCount(1),
   s.ownGameName,
   s.ownGameHint,
@@ -139,6 +140,15 @@ List<String> everyText(Strings s) => [
   s.roundEnded(2),
   s.scoreSheet,
   s.sheetTotal,
+  for (final category in ScoreCategory.values) ...[
+    s.categoryName(category),
+    s.categoryHint(category),
+  ],
+  s.continueWith('X'),
+  s.nextCategory('X'),
+  s.seeSheet,
+  s.correctHint,
+  s.stepOf(2, 7),
   s.roundsLimit,
   s.roundOf(3, 10),
   s.lastRound,
@@ -175,7 +185,16 @@ void main() {
         for (var i = 0; i < en.length; i++)
           if (en[i] == fr[i]) en[i],
       },
-      {'TOTAL', 'Total', 'Total 12', 'Scores', 'Pause', 'Skyjo'},
+      {
+        'TOTAL',
+        'Total',
+        'Total 12',
+        'Scores',
+        'Pause',
+        'Skyjo',
+        '7 Wonders',
+        'Commerce',
+      },
     );
   });
 

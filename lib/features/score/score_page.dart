@@ -9,9 +9,11 @@ import '../../shared/arcane_theme.dart';
 import '../../shared/arcane_tray.dart';
 import '../../shared/cat_art.dart';
 import '../../shared/store.dart';
+import 'category_sheet.dart';
 import 'games.dart';
 import 'past_quests.dart';
 import 'past_quests_page.dart';
+import 'points_fields.dart';
 import 'score_game.dart';
 import 'score_sheet.dart';
 import 'undo_bar.dart';
@@ -470,11 +472,48 @@ class _ScorePageState extends State<ScorePage> {
           _themed(context, _RoundEntry(game: game, typed: _typed)),
     );
     if (filed ?? false) {
-      _endRound([
-        for (var i = 0; i < game.players.length; i++)
-          int.tryParse(_typed[i] ?? '') ?? 0,
-      ]);
+      _endRound(PointsFields.points(_typed, game.players.length));
     }
+  }
+
+  /// Asks everyone's points for a [category] and the ones after it, or
+  /// corrects one already counted.
+  Future<void> _enterCategory(int category) async {
+    final game = _game!;
+    final sheet = game.sheet;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      backgroundColor: const Color(0xFF221533),
+      builder: (context) => _themed(
+        context,
+        CategoryEntry(
+          game: game,
+          category: category,
+          // Kept for the next one to count, like the points of a round.
+          typed: category < sheet.length
+              ? {for (final (i, n) in sheet[category].indexed) i: '$n'}
+              : _typed,
+          onFile: _fileCategory,
+        ),
+      ),
+    );
+  }
+
+  void _fileCategory(int category, List<int> points) {
+    final game = _game!;
+    setState(() {
+      if (category < game.sheet.length) {
+        game.correctRound(category + 1, points);
+      } else {
+        game.fileRound(points);
+        _typed.clear();
+      }
+    });
+    _save();
+    HapticFeedback.selectionClick();
   }
 
   /// Files the round, with everyone's [points] if they were typed at once.
@@ -581,6 +620,7 @@ class _ScorePageState extends State<ScorePage> {
             final game = _game;
             if (game == null) return _partyView(context);
             if (game.finished) return _victoryView(context, game);
+            if (game.categories.isNotEmpty) return _sheetView(context, game);
             return _hallView(context, game);
           },
         ),
@@ -801,6 +841,10 @@ class _ScorePageState extends State<ScorePage> {
         if (!_party.any((p) => p.name == name)) name,
     ];
     final lastParty = _lastParties.of(_chosen);
+    final categories = switch (_chosen) {
+      final KnownGame game => game.categories.length,
+      _ => 0,
+    };
     return Scaffold(
       appBar: AppBar(
         title: Text(s.scores),
@@ -907,17 +951,20 @@ class _ScorePageState extends State<ScorePage> {
                         lowestWins: game.goal == Goal.lowest,
                         target: game.target,
                         rounds: game.rounds,
+                        categories: categories,
                       ),
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 4),
-                    TextButton.icon(
-                      icon: const Icon(Icons.edit),
-                      label: Text(
-                        game is OwnGame ? s.editOrDeleteGame : s.editGame,
+                    // The categories are all there is to count.
+                    if (categories == 0)
+                      TextButton.icon(
+                        icon: const Icon(Icons.edit),
+                        label: Text(
+                          game is OwnGame ? s.editOrDeleteGame : s.editGame,
+                        ),
+                        onPressed: () => setState(() => _editing = true),
                       ),
-                      onPressed: () => setState(() => _editing = true),
-                    ),
                   ],
                 )
               else ...[
@@ -1106,6 +1153,104 @@ class _ScorePageState extends State<ScorePage> {
           );
   }
 
+  Widget _questMenu(Strings s) => PopupMenuButton<void Function()>(
+    onSelected: (action) => action(),
+    itemBuilder: (_) => [
+      PopupMenuItem(value: _addHeroMidGame, child: Text(s.addHero)),
+      PopupMenuItem(value: _leave, child: Text(s.newParty)),
+    ],
+  );
+
+  /// The Hall of a game scored by categories: its sheet. A row is corrected
+  /// by tapping it, so there is nothing to undo.
+  Widget _sheetView(BuildContext context, ScoreGame game) {
+    final s = Strings.of(context);
+    final counted = game.sheet.length;
+    final full = game.roundsOver;
+    final narrow = MediaQuery.widthOf(context) < 360;
+    return Scaffold(
+      appBar: AppBar(title: Text(s.questGame(game)!), actions: [_questMenu(s)]),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 56),
+            child: FilledButton.icon(
+              icon: Icon(full ? Icons.flag : Icons.edit_note),
+              label: Text(
+                full
+                    ? s.endQuest
+                    : counted == 0
+                    ? s.enterPoints
+                    : s.continueWith(s.categoryName(game.categories[counted])),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontFamily: 'serif',
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              onPressed: () => full ? _finish(true) : _enterCategory(counted),
+            ),
+          ),
+        ),
+      ),
+      body: SafeArea(
+        child: Container(
+          margin: EdgeInsets.symmetric(
+            horizontal: narrow ? 2 : 12,
+            vertical: 12,
+          ),
+          child: CustomPaint(
+            painter: ArcaneTrayPainter(spin: 0.2, glow: 0),
+            child: ListView(
+              padding: EdgeInsets.symmetric(
+                horizontal: narrow ? 8 : 14,
+                vertical: 20,
+              ),
+              children: [
+                Text(
+                  s.scoreSheet,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    color: arcaneGold,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  s.gameRules(lowestWins: game.goal == Goal.lowest),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white70),
+                ),
+                const SizedBox(height: 12),
+                CategorySheet(game: game, onTap: _enterCategory),
+                if (counted > 0) ...[
+                  const SizedBox(height: 14),
+                  _touchHint(s.correctHint),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _touchHint(String text) => Row(
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      const Icon(Icons.touch_app, color: arcaneGold),
+      const SizedBox(width: 8),
+      Flexible(
+        child: Text(
+          text,
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: Colors.white70),
+        ),
+      ),
+    ],
+  );
+
   Widget _hallView(BuildContext context, ScoreGame game) {
     final s = Strings.of(context);
     // Rows grow with the phone's text size, and with a goal's bar.
@@ -1127,13 +1272,7 @@ class _ScorePageState extends State<ScorePage> {
             tooltip: s.undo,
             onPressed: game.history.isEmpty ? null : _undo,
           ),
-          PopupMenuButton<void Function()>(
-            onSelected: (action) => action(),
-            itemBuilder: (_) => [
-              PopupMenuItem(value: _addHeroMidGame, child: Text(s.addHero)),
-              PopupMenuItem(value: _leave, child: Text(s.newParty)),
-            ],
-          ),
+          _questMenu(s),
         ],
       ),
       // At the thumb, where scoring down the list ends.
@@ -1172,20 +1311,7 @@ class _ScorePageState extends State<ScorePage> {
                   if (game.history.isEmpty)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 12),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(Icons.touch_app, color: arcaneGold),
-                          const SizedBox(width: 8),
-                          Flexible(
-                            child: Text(
-                              s.anyAmountHint,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(color: Colors.white70),
-                            ),
-                          ),
-                        ],
-                      ),
+                      child: _touchHint(s.anyAmountHint),
                     ),
                   SizedBox(
                     height: order.length * rowHeight,
@@ -1320,7 +1446,8 @@ class _ScorePageState extends State<ScorePage> {
                 label: Text(s.newParty),
                 onPressed: () => _leaveVictory(null),
               ),
-              if (game.history.isNotEmpty)
+              // Rows of a sheet are corrected once resumed.
+              if (game.history.isNotEmpty && game.categories.isEmpty)
                 TextButton.icon(
                   icon: const Icon(Icons.undo),
                   label: Text(s.undoLast),
@@ -1331,7 +1458,7 @@ class _ScorePageState extends State<ScorePage> {
                 ),
               // After the last round there is none to resume: Undo the last
               // change reopens it.
-              if (!game.roundsOver)
+              if (!game.roundsOver || game.categories.isNotEmpty)
                 TextButton(
                   onPressed: () => _finish(false),
                   child: Text(s.resumeQuest),
@@ -1788,21 +1915,13 @@ class _RoundEntry extends StatefulWidget {
 }
 
 class _RoundEntryState extends State<_RoundEntry> {
-  /// Heroes left empty score 0, but not all of them. A lone minus sign is
-  /// a number still being typed.
-  bool get _ready {
-    final typed = widget.typed.values.where((text) => text.isNotEmpty);
-    return typed.isNotEmpty && typed.every((t) => int.tryParse(t) != null);
-  }
-
   void _file() {
-    if (_ready) Navigator.pop(context, true);
+    if (PointsFields.ready(widget.typed)) Navigator.pop(context, true);
   }
 
   @override
   Widget build(BuildContext context) {
     final s = Strings.of(context);
-    final players = widget.game.players;
     // Scrolls above the keyboard, like the score pad.
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
@@ -1816,47 +1935,17 @@ class _RoundEntryState extends State<_RoundEntry> {
               s.round(widget.game.round),
               style: Theme.of(context).textTheme.titleLarge,
             ),
-            for (final (i, p) in players.indexed)
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: Row(
-                  children: [
-                    CatAvatar(look: CatLook.forIndex(p.cat), size: 44),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: TextFormField(
-                        initialValue: widget.typed[i],
-                        autofocus: i == 0,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          signed: true,
-                        ),
-                        inputFormatters: [
-                          FilteringTextInputFormatter.allow(
-                            RegExp(r'^-?\d{0,6}'),
-                          ),
-                        ],
-                        textInputAction: i == players.length - 1
-                            ? TextInputAction.done
-                            : TextInputAction.next,
-                        decoration: InputDecoration(
-                          labelText: p.name,
-                          border: const OutlineInputBorder(),
-                        ),
-                        onChanged: (text) =>
-                            setState(() => widget.typed[i] = text),
-                        onFieldSubmitted: (_) {
-                          if (i == players.length - 1) _file();
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+            PointsFields(
+              players: widget.game.players,
+              typed: widget.typed,
+              onChanged: () => setState(() {}),
+              onDone: _file,
+            ),
             const SizedBox(height: 16),
             FilledButton.icon(
               icon: const Icon(Icons.check),
               label: Text(s.endRound),
-              onPressed: _ready ? _file : null,
+              onPressed: PointsFields.ready(widget.typed) ? _file : null,
             ),
           ],
         ),

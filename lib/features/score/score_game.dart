@@ -69,6 +69,10 @@ class ScoreGame {
 
   /// See [GameRules.fullRounds].
   final bool fullRounds;
+
+  /// See [KnownGame.categories].
+  List<ScoreCategory> get categories => known?.categories ?? const [];
+
   final List<ScoreChange> _history = [];
   bool finished = false;
 
@@ -158,6 +162,17 @@ class ScoreGame {
       add(player, amount);
     }
     _history.add((player: roundEnd.player, amount: _history.length - before));
+  }
+
+  /// Replaces the [points] of a [round] already filed, from 1. Every round
+  /// must have been filed by [fileRound].
+  void correctRound(int round, List<int> points) {
+    final rounds = sheet..[round - 1] = points;
+    _history.clear();
+    for (final p in players) {
+      p.score = 0;
+    }
+    rounds.forEach(fileRound);
   }
 
   /// Points each player made in each round, the current one last while it
