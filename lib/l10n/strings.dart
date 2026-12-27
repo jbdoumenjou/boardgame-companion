@@ -138,6 +138,9 @@ abstract class Strings {
   String get hallTitle;
   String get undo;
   String get endQuest;
+
+  /// [endQuest] on a small button.
+  String get end;
   String get newParty;
   String get leaveQuest;
   String get cancel;
@@ -433,6 +436,8 @@ class EnglishStrings extends Strings {
   String get undo => 'Undo';
   @override
   String get endQuest => 'End the quest';
+  @override
+  String get end => 'End';
   @override
   String get newParty => 'New party';
   @override
@@ -799,6 +804,8 @@ class FrenchStrings extends Strings {
   String get undo => 'Annuler';
   @override
   String get endQuest => 'Terminer la quête';
+  @override
+  String get end => 'Terminer';
   @override
   String get newParty => 'Nouvelle partie';
   @override

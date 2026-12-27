@@ -157,17 +157,15 @@ void main() {
   });
 
   testWidgets('a quest ended without a point is not kept', (tester) async {
-    final store = MemoryStore({
-      ScorePage.gameKey: ScoreGame(
-        players: [
-          Player(name: 'Léa', cat: 0),
-          Player(name: 'Tom', cat: 1),
-        ],
-      ).toJson(),
-    });
+    // As earlier versions could.
+    final game = ScoreGame(
+      players: [
+        Player(name: 'Léa', cat: 0),
+        Player(name: 'Tom', cat: 1),
+      ],
+    )..finished = true;
+    final store = MemoryStore({ScorePage.gameKey: game.toJson()});
     await open(tester, store);
-    await tap(tester, find.byIcon(Icons.more_vert));
-    await tap(tester, find.text('End the quest'));
     await tap(tester, find.text('New party'));
     await tap(tester, find.text('Records'));
     expect(
