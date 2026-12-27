@@ -146,6 +146,18 @@ List<String> everyText(Strings s) => [
   s.newHero('Léa'),
   s.forgetHero('Léa'),
   s.forgotten('Léa'),
+  s.records,
+  s.wins,
+  s.winsOutOf(7),
+  s.heroWins('Léa', 3, 7),
+  s.nthWin(1, 'Skyjo'),
+  s.nthWin(3, null),
+  s.pastQuests,
+  s.noPastQuests,
+  s.allGames,
+  s.unnamedGame,
+  s.deleteQuest,
+  s.questDeleted,
 ];
 
 void main() {
@@ -204,6 +216,27 @@ void main() {
     expect(en.triumph(['Léa']), 'Léa triumphs!');
     expect(en.triumph(['Léa', 'Hugo', 'Tom']), 'Léa, Hugo and Tom triumph!');
     expect(fr.triumph(['Léa', 'Hugo']), 'Léa et Hugo triomphent\u00A0!');
+    expect(
+      [en.heroWins('Léa', 1, 7), en.heroWins('Léa', 0, 7)],
+      ['Léa, 1 win out of 7', 'Léa, 0 wins out of 7'],
+    );
+    expect(
+      [fr.heroWins('Léa', 0, 7), fr.heroWins('Léa', 2, 7)],
+      ['Léa, 0 victoire sur 7', 'Léa, 2 victoires sur 7'],
+    );
+    expect(
+      [
+        for (final n in [1, 2, 3, 4, 11, 12, 13, 21]) en.nthWin(n, null),
+      ],
+      [
+        for (final n in ['First', '2nd', '3rd', '4th', '11th', '12th', '13th'])
+          '$n win',
+        '21st win',
+      ],
+    );
+    expect(en.nthWin(2, 'Skyjo'), '2nd win at Skyjo');
+    expect(fr.nthWin(1, 'Skyjo'), 'Première victoire à Skyjo');
+    expect(fr.nthWin(3, null), '3e victoire');
   });
 
   test('French for French, English for anything else', () async {

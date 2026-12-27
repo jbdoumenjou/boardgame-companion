@@ -63,13 +63,18 @@ class ScoreGame {
   /// The game being played; null for any game, or one of the players' own.
   final KnownGame? known;
 
-  /// The name the players gave their own game; null for any other.
-  final String? ownName;
+  /// The name the players gave their own game; null for any other. It
+  /// follows the game when they rename it.
+  String? ownName;
 
   /// See [GameRules.fullRounds].
   final bool fullRounds;
   final List<ScoreChange> _history = [];
   bool finished = false;
+
+  /// When the game ended; null until then, or if it was saved before this
+  /// was kept.
+  DateTime? finishedAt;
 
   List<ScoreChange> get history => List.unmodifiable(_history);
 
@@ -187,6 +192,17 @@ class ScoreGame {
             .length;
   }
 
+  /// Players in first place: everyone while they are all level.
+  List<int> get winners => [
+    for (final i in ranking())
+      if (rank(i) == 1) i,
+  ];
+
+  /// Whether [other] is a quest of the same game: a known one, one of the
+  /// players' own by its name, or any game without a name.
+  bool sameGame(ScoreGame other) =>
+      known == other.known && Heroes.same(ownName ?? '', other.ownName ?? '');
+
   /// Player indexes from first to last place. Ties keep the joining order.
   List<int> ranking() => _rankBy((i) => players[i].score);
 
@@ -235,7 +251,9 @@ class ScoreGame {
     fullRounds: fullRounds,
   );
 
-  String toJson() => jsonEncode({
+  String toJson() => jsonEncode(toMap());
+
+  Map<String, dynamic> toMap() => {
     'goal': goal.name,
     'target': target,
     'rounds': rounds,
@@ -243,6 +261,7 @@ class ScoreGame {
     'ownName': ownName,
     'fullRounds': fullRounds,
     'finished': finished,
+    'finishedAt': finishedAt?.toIso8601String(),
     'players': [
       for (final p in players)
         {'name': p.name, 'cat': p.cat, 'score': p.score, 'joined': p.joined},
@@ -250,10 +269,12 @@ class ScoreGame {
     'history': [
       for (final c in _history) [c.player, c.amount],
     ],
-  });
+  };
 
-  static ScoreGame fromJson(String source) {
-    final json = jsonDecode(source) as Map<String, dynamic>;
+  static ScoreGame fromJson(String source) =>
+      fromMap(jsonDecode(source) as Map<String, dynamic>);
+
+  static ScoreGame fromMap(Map<String, dynamic> json) {
     final game = ScoreGame(
       goal: Goal.values.byName(json['goal'] as String),
       // Games saved before goals existed have none.
@@ -275,6 +296,9 @@ class ScoreGame {
           ),
       ],
     )..finished = json['finished'] as bool;
+    if (json['finishedAt'] case final String at) {
+      game.finishedAt = DateTime.parse(at);
+    }
     for (final c in json['history'] as List) {
       game._history.add((player: c[0] as int, amount: c[1] as int));
     }

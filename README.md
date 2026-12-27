@@ -75,11 +75,17 @@ iPhones and other phones: see the install guide in
     first. When the lowest wins, the goal is the limit. A game whose
     points are entered round by round ends with the round in which a hero
     reaches it.
+  - **Records:** each hero's wins, then the past quests, for all games or
+    for one. Tap a quest to see its score sheet, or to delete it. A quest
+    is kept once it ends and you leave its victory screen; one left
+    before its end is not. Tied winners each win, and a quest alone
+    counts no win. The last 500 quests are kept, and wins are counted on
+    them. The victory screen says "3rd win at Skyjo".
   - **Large text** and **saved** games: a game survives the phone closing
     the app.
 
 <p align="center">
-  <img src="docs/images/scores.gif" alt="Arya, Saori and Olivia are picked from past heroes, and Tom is made with + New hero, then dragged to second place at the table, for 3 rounds. In the Hall of Legends, points are added round the table: the crown follows the leader while the rows keep their place, and Next round slides them to their rank. A second round, the score sheet, the last round, then Arya triumphs" width="300">
+  <img src="docs/images/scores.gif" alt="Arya, Saori and Olivia are picked from past heroes, and Tom is made with + New hero, then dragged to second place at the table, for 3 rounds. In the Hall of Legends, points are added round the table: the crown follows the leader while the rows keep their place, and Next round slides them to their rank. A second round, the score sheet, the last round, then Arya triumphs, with a first win" width="300">
 </p>
 
 - **Sand timer**: a turn timer for Pictionary, Time's Up or Boggle.
