@@ -62,6 +62,7 @@ void main() {
     await tester.pumpAndSettle();
     await gif.shot(100);
     await tester.ensureVisible(find.text('Begin the quest'));
+    await tester.pump();
     await tester.tap(find.text('Begin the quest'));
     await tester.pumpAndSettle();
     await gif.shot(100);

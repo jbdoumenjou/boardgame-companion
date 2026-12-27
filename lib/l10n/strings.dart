@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../features/first_player/cat_battle.dart';
-import '../features/score/known_games.dart';
+import '../features/score/games.dart';
 
 /// Every text the app shows, in English and French. Plain Dart: the compiler
 /// refuses a language that misses a text.
@@ -108,14 +108,28 @@ abstract class Strings {
   String get sameParty;
   String get game;
   String get anyGame;
-  String get changeRules;
+  String get editGame;
+  String get editOrDeleteGame;
 
   /// How a known game is scored, in one line.
-  String gameRules({required bool lowestWins, int? target}) => [
+  String gameRules({required bool lowestWins, int? target, int? rounds}) => [
     lowestWins ? this.lowestWins : highestWins,
     if (target != null) endsAtScore(target),
+    if (rounds != null) roundCount(rounds),
   ].join(' · ');
   String endsAtScore(int target);
+  String roundCount(int n);
+  String get ownGameName;
+  String get ownGameHint;
+  String get renameGame;
+  String replacesGame(String name);
+  String get roundAtOnce;
+  String get saveGame;
+  String get yourGame;
+  String get yourGames;
+  String get builtInGames;
+  String get deleteGame;
+  String gameDeleted(String name);
   String gameName(KnownGame game);
   String get highestWins;
   String get lowestWins;
@@ -353,9 +367,35 @@ class EnglishStrings extends Strings {
   @override
   String get anyGame => 'Any game';
   @override
-  String get changeRules => 'Change the settings';
+  String get editGame => 'Edit';
+  @override
+  String get editOrDeleteGame => 'Edit or delete';
   @override
   String endsAtScore(int target) => 'Ends at $target';
+  @override
+  String roundCount(int n) => n == 1 ? '1 round' : '$n rounds';
+  @override
+  String get ownGameName => 'Name of the game (optional)';
+  @override
+  String get ownGameHint => 'With a name, it will be in the list next time';
+  @override
+  String get renameGame => 'Name of the game';
+  @override
+  String replacesGame(String name) => 'Replaces your game $name';
+  @override
+  String get roundAtOnce => 'Points entered at the end of each round';
+  @override
+  String get saveGame => 'Save';
+  @override
+  String get yourGame => 'Your game';
+  @override
+  String get yourGames => 'Your games';
+  @override
+  String get builtInGames => 'Built-in games';
+  @override
+  String get deleteGame => 'Delete this game';
+  @override
+  String gameDeleted(String name) => '$name deleted';
   @override
   String gameName(KnownGame game) => switch (game) {
     KnownGame.sixNimmt => '6 nimmt!',
@@ -651,9 +691,36 @@ class FrenchStrings extends Strings {
   @override
   String get anyGame => 'N\'importe quel jeu';
   @override
-  String get changeRules => 'Modifier les réglages';
+  String get editGame => 'Modifier';
+  @override
+  String get editOrDeleteGame => 'Modifier ou supprimer';
   @override
   String endsAtScore(int target) => 'Fin à $target';
+  @override
+  String roundCount(int n) => n == 1 ? '1 manche' : '$n manches';
+  @override
+  String get ownGameName => 'Nom du jeu (facultatif)';
+  @override
+  String get ownGameHint =>
+      'Avec un nom, il sera dans la liste la prochaine fois';
+  @override
+  String get renameGame => 'Nom du jeu';
+  @override
+  String replacesGame(String name) => 'Remplace votre jeu $name';
+  @override
+  String get roundAtOnce => 'Points saisis à la fin de chaque manche';
+  @override
+  String get saveGame => 'Enregistrer';
+  @override
+  String get yourGame => 'Votre jeu';
+  @override
+  String get yourGames => 'Vos jeux';
+  @override
+  String get builtInGames => "Jeux de l'app";
+  @override
+  String get deleteGame => 'Supprimer ce jeu';
+  @override
+  String gameDeleted(String name) => 'Jeu supprimé\u00A0: $name';
   @override
   String gameName(KnownGame game) => switch (game) {
     KnownGame.sixNimmt => '6 qui prend\u00A0!',

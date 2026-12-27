@@ -9,7 +9,7 @@ import '../../shared/arcane_theme.dart';
 import '../../shared/arcane_tray.dart';
 import '../../shared/cat_art.dart';
 import '../../shared/store.dart';
-import 'known_games.dart';
+import 'games.dart';
 import 'score_game.dart';
 
 /// Keeps the score of any game: gather a party of cat heroes, then add and
@@ -21,7 +21,8 @@ class ScorePage extends StatefulWidget {
   static const gameKey = 'score_game';
   static const heroesKey = 'score_heroes';
   static const partiesKey = 'score_parties';
-  static const keys = {gameKey, heroesKey, partiesKey};
+  static const gamesKey = 'score_games';
+  static const keys = {gameKey, heroesKey, partiesKey, gamesKey};
 
   /// Amounts every hero's buttons add, and take away.
   static const amounts = [1, 5, 10];
@@ -44,6 +45,8 @@ class _ScorePageState extends State<ScorePage> {
   late final LastParties _lastParties =
       _read(ScorePage.partiesKey, LastParties.fromJson, 'Last parties') ??
       LastParties();
+  late final OwnGames _ownGames =
+      _read(ScorePage.gamesKey, OwnGames.fromJson, 'Own games') ?? OwnGames();
   late ScoreGame? _game = _read(
     ScorePage.gameKey,
     ScoreGame.fromJson,
@@ -52,11 +55,15 @@ class _ScorePageState extends State<ScorePage> {
 
   // Gathering the party.
   final _party = <Player>[];
-  KnownGame? _known;
 
-  /// Whether the settings of the [_known] game are being changed.
+  /// The game chosen in the list; null for any game.
+  GameRules? _chosen;
+
+  /// Whether the settings of the [_chosen] game are being changed.
   var _editing = false;
   var _goal = Goal.highest;
+  var _fullRounds = false;
+  final _gameName = TextEditingController();
   final _name = TextEditingController();
   final _nameFocus = FocusNode();
   final _target = TextEditingController();
@@ -86,6 +93,7 @@ class _ScorePageState extends State<ScorePage> {
   void dispose() {
     _name.dispose();
     _nameFocus.dispose();
+    _gameName.dispose();
     _target.dispose();
     _rounds.dispose();
     super.dispose();
@@ -123,31 +131,46 @@ class _ScorePageState extends State<ScorePage> {
     setState(() {});
     _saveHeroes();
     _saveParties();
-    final s = Strings.of(context);
-    _messenger.currentState!
-      ..removeCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          backgroundColor: const Color(0xFF2A1B3D),
-          content: Text(
-            s.forgotten(name),
-            style: const TextStyle(color: Colors.white, fontFamily: 'serif'),
-          ),
-          action: SnackBarAction(
-            label: s.undo,
-            textColor: arcaneGold,
-            onPressed: () {
-              setState(() {
-                _heroes.restore(name, forgotten);
-                _lastParties.restore(parties);
-              });
-              _saveHeroes();
-              _saveParties();
-            },
-          ),
-        ),
-      );
+    _showUndoBar(
+      Strings.of(context).forgotten(name),
+      leaves: true,
+      onUndo: () {
+        setState(() {
+          _heroes.restore(name, forgotten);
+          _lastParties.restore(parties);
+        });
+        _saveHeroes();
+        _saveParties();
+      },
+    );
   }
+
+  /// Says what just happened in a bar that can undo it. It replaces the
+  /// one before at once, so bars never queue up. It stays until then, unless
+  /// it [leaves] on its own: on the party screen, it may cover the button
+  /// that begins the quest. With a screen reader it always stays.
+  void _showUndoBar(
+    String text, {
+    required VoidCallback onUndo,
+    bool leaves = false,
+  }) => _messenger.currentState!
+    ..removeCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        backgroundColor: const Color(0xFF2A1B3D),
+        content: Text(
+          text,
+          style: const TextStyle(color: Colors.white, fontFamily: 'serif'),
+        ),
+        duration: const Duration(seconds: 6),
+        persist: !leaves || MediaQuery.accessibleNavigationOf(context),
+        action: SnackBarAction(
+          label: Strings.of(context).undo,
+          textColor: arcaneGold,
+          onPressed: onUndo,
+        ),
+      ),
+    );
 
   void _saveHeroes() =>
       unawaited(_store.tryWrite(ScorePage.heroesKey, _heroes.toJson()));
@@ -155,36 +178,107 @@ class _ScorePageState extends State<ScorePage> {
   void _saveParties() =>
       unawaited(_store.tryWrite(ScorePage.partiesKey, _lastParties.toJson()));
 
+  void _saveOwnGames() =>
+      unawaited(_store.tryWrite(ScorePage.gamesKey, _ownGames.toJson()));
+
   /// Fills in the settings of [game], or clears them for any game.
-  void _choose(KnownGame? game) => setState(() {
-    _known = game;
+  void _choose(GameRules? game) => setState(() {
+    _chosen = game;
     _editing = false;
+    _gameName.text = game is OwnGame ? game.name : '';
     _goal = game?.goal ?? Goal.highest;
     _target.text = '${game?.target ?? ''}';
-    _rounds.clear();
+    _rounds.text = '${game?.rounds ?? ''}';
+    _fullRounds = game?.fullRounds ?? false;
   });
+
+  /// The number typed in [field]; null for none, or 0.
+  static int? _positive(TextEditingController field) {
+    final n = int.tryParse(field.text);
+    return n == null || n <= 0 ? null : n;
+  }
+
+  /// Keeps the settings as one of the players' own games, if they have a
+  /// name. A game being [played] comes first in the list.
+  OwnGame? _keepOwnGame({required bool played}) {
+    final chosen = _chosen;
+    if (chosen is KnownGame) return null;
+    final was = chosen is OwnGame ? chosen : null;
+    final typed = _gameName.text.trim();
+    // "belote" is Belote; a chosen game takes its new name as typed.
+    final name = was == null ? _ownGames.named(typed)?.name ?? typed : typed;
+    if (name.isEmpty && was == null) return null;
+    final game = OwnGame(
+      name: name.isEmpty ? was!.name : name,
+      goal: _goal,
+      target: _positive(_target),
+      rounds: _positive(_rounds),
+      fullRounds: _fullRounds,
+    );
+    if (was != null && was.name != game.name) {
+      final replaced = _ownGames.named(game.name);
+      if (replaced != null && replaced != was) {
+        _lastParties.forgetGame(replaced);
+      }
+      _lastParties.rename(was, game);
+      _saveParties();
+    }
+    if (was == null || played) {
+      _ownGames.remember(game, instead: was);
+    } else {
+      _ownGames.replace(was, game);
+    }
+    _saveOwnGames();
+    return game;
+  }
+
+  /// Saves the changes to the chosen game, without a quest.
+  void _saveChanges() {
+    // Undoing what came before could bring back what this replaces.
+    _messenger.currentState!.removeCurrentSnackBar();
+    _choose(_keepOwnGame(played: false));
+  }
+
+  void _deleteOwnGame(OwnGame game) {
+    final place = _ownGames.forget(game);
+    final party = _lastParties.forgetGame(game);
+    _saveOwnGames();
+    _saveParties();
+    _choose(null);
+    _showUndoBar(
+      Strings.of(context).gameDeleted(game.name),
+      leaves: true,
+      onUndo: () {
+        _ownGames.restore(game, place);
+        _lastParties.restore(party);
+        _saveOwnGames();
+        _saveParties();
+        _choose(game);
+      },
+    );
+  }
 
   void _begin() {
     for (final p in _party) {
       _heroes.remember(p.name, p.cat);
     }
     _saveHeroes();
-    int? positive(TextEditingController field) {
-      final n = int.tryParse(field.text);
-      return n == null || n <= 0 ? null : n;
-    }
-
+    final chosen = _chosen;
+    final own = _keepOwnGame(played: true);
     final game = ScoreGame(
       players: List.of(_party),
       goal: _goal,
-      target: positive(_target),
-      rounds: positive(_rounds),
-      known: _known,
+      target: _positive(_target),
+      rounds: _positive(_rounds),
+      known: chosen is KnownGame ? chosen : null,
+      ownName: own?.name,
+      fullRounds: _fullRounds,
     );
     _lastParties.remember(game);
     _saveParties();
     _start(game);
     _party.clear();
+    if (own != null) _choose(own);
   }
 
   void _start(ScoreGame? game) {
@@ -233,25 +327,10 @@ class _ScorePageState extends State<ScorePage> {
     final game = _game!;
     if (game.finished || game.history.isEmpty) return;
     final last = game.history.last;
-    final s = Strings.of(context);
-    // Replaced at once, so bars never queue up.
-    _messenger.currentState!
-      ..removeCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          backgroundColor: const Color(0xFF2A1B3D),
-          content: Text(
-            s.changed(game.players[last.player].name, last.amount),
-            style: const TextStyle(color: Colors.white, fontFamily: 'serif'),
-          ),
-          duration: const Duration(seconds: 3),
-          action: SnackBarAction(
-            label: s.undo,
-            textColor: arcaneGold,
-            onPressed: _undo,
-          ),
-        ),
-      );
+    _showUndoBar(
+      Strings.of(context).changed(game.players[last.player].name, last.amount),
+      onUndo: _undo,
+    );
   }
 
   void _undo() {
@@ -359,24 +438,7 @@ class _ScorePageState extends State<ScorePage> {
       _messenger.currentState!.removeCurrentSnackBar();
       return;
     }
-    final s = Strings.of(context);
-    _messenger.currentState!
-      ..removeCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          backgroundColor: const Color(0xFF2A1B3D),
-          content: Text(
-            s.roundEnded(ended),
-            style: const TextStyle(color: Colors.white, fontFamily: 'serif'),
-          ),
-          duration: const Duration(seconds: 3),
-          action: SnackBarAction(
-            label: s.undo,
-            textColor: arcaneGold,
-            onPressed: _undo,
-          ),
-        ),
-      );
+    _showUndoBar(Strings.of(context).roundEnded(ended), onUndo: _undo);
   }
 
   /// "Round 3", and the score sheet.
@@ -578,6 +640,84 @@ class _ScorePageState extends State<ScorePage> {
     ),
   );
 
+  /// The games to choose from. Once the players have their own, a heading
+  /// tells them from the built-in ones, which may have the same name.
+  Widget _gameField(Strings s) {
+    final own = _ownGames.all;
+    final grouped = own.isNotEmpty;
+    DropdownMenuItem<Object?> heading(String text) => DropdownMenuItem(
+      value: text,
+      enabled: false,
+      child: Semantics(
+        header: true,
+        child: Text(
+          text,
+          style: const TextStyle(color: arcaneGold, fontSize: 13),
+        ),
+      ),
+    );
+    DropdownMenuItem<Object?> item(GameRules game, String name) =>
+        DropdownMenuItem(
+          value: game,
+          child: Padding(
+            padding: EdgeInsets.only(left: grouped ? 16 : 0),
+            child: Text(name, overflow: TextOverflow.ellipsis),
+          ),
+        );
+    return DropdownButtonFormField<Object?>(
+      initialValue: _chosen,
+      isExpanded: true,
+      decoration: InputDecoration(
+        labelText: s.game,
+        prefixIcon: _chosen is OwnGame
+            ? Icon(Icons.bookmark, color: arcaneGold, semanticLabel: s.yourGame)
+            : const Icon(Icons.casino_outlined),
+        border: const OutlineInputBorder(),
+      ),
+      items: [
+        DropdownMenuItem(child: Text(s.anyGame)),
+        if (grouped) heading(s.yourGames),
+        for (final game in own) item(game, game.name),
+        if (grouped) heading(s.builtInGames),
+        for (final game in KnownGame.values) item(game, s.gameName(game)),
+      ],
+      // One for each item above: the chosen name, without its indent.
+      selectedItemBuilder: (_) => [
+        Text(s.anyGame),
+        if (grouped) const SizedBox(),
+        for (final game in own)
+          Text(game.name, overflow: TextOverflow.ellipsis),
+        if (grouped) const SizedBox(),
+        for (final game in KnownGame.values) Text(s.gameName(game)),
+      ],
+      onChanged: (game) => _choose(game as GameRules?),
+    );
+  }
+
+  /// The name that keeps the settings in the list of games.
+  Widget _gameNameField(Strings s) {
+    final chosen = _chosen;
+    final twin = _ownGames.named(_gameName.text);
+    return TextField(
+      controller: _gameName,
+      textCapitalization: TextCapitalization.sentences,
+      inputFormatters: [LengthLimitingTextInputFormatter(40)],
+      // The line below tells what the name does.
+      onChanged: (_) => setState(() {}),
+      decoration: InputDecoration(
+        labelText: chosen == null ? s.ownGameName : s.renameGame,
+        helperText: twin != null && twin != chosen
+            ? s.replacesGame(twin.name)
+            : chosen == null
+            ? s.ownGameHint
+            : null,
+        helperMaxLines: 3,
+        prefixIcon: const Icon(Icons.bookmark_outline),
+        border: const OutlineInputBorder(),
+      ),
+    );
+  }
+
   Widget _partyView(BuildContext context) {
     final s = Strings.of(context);
     final textTheme = Theme.of(context).textTheme;
@@ -585,7 +725,7 @@ class _ScorePageState extends State<ScorePage> {
       for (final name in _heroes.names)
         if (!_party.any((p) => p.name == name)) name,
     ];
-    final lastParty = _lastParties.of(_known);
+    final lastParty = _lastParties.of(_chosen);
     return Scaffold(
       appBar: AppBar(title: Text(s.scores)),
       body: SafeArea(
@@ -666,41 +806,35 @@ class _ScorePageState extends State<ScorePage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SizedBox(height: 16),
-              DropdownButtonFormField<KnownGame?>(
-                initialValue: _known,
-                isExpanded: true,
-                decoration: InputDecoration(
-                  labelText: s.game,
-                  prefixIcon: const Icon(Icons.casino_outlined),
-                  border: const OutlineInputBorder(),
-                ),
-                items: [
-                  DropdownMenuItem(child: Text(s.anyGame)),
-                  for (final game in KnownGame.values)
-                    DropdownMenuItem(
-                      value: game,
-                      child: Text(s.gameName(game)),
-                    ),
-                ],
-                onChanged: _choose,
-              ),
+              _gameField(s),
               const SizedBox(height: 20),
-              // A known game needs no settings, only a reminder of them.
-              if (_known case final game? when !_editing)
-                ListTile(
-                  title: Text(
-                    s.gameRules(
-                      lowestWins: game.goal == Goal.lowest,
-                      target: game.target,
+              // A chosen game needs no settings, only a reminder of them.
+              if (_chosen case final game? when !_editing)
+                Column(
+                  children: [
+                    Text(
+                      s.gameRules(
+                        lowestWins: game.goal == Goal.lowest,
+                        target: game.target,
+                        rounds: game.rounds,
+                      ),
+                      textAlign: TextAlign.center,
                     ),
-                  ),
-                  trailing: IconButton(
-                    icon: const Icon(Icons.edit),
-                    tooltip: s.changeRules,
-                    onPressed: () => setState(() => _editing = true),
-                  ),
+                    const SizedBox(height: 4),
+                    TextButton.icon(
+                      icon: const Icon(Icons.edit),
+                      label: Text(
+                        game is OwnGame ? s.editOrDeleteGame : s.editGame,
+                      ),
+                      onPressed: () => setState(() => _editing = true),
+                    ),
+                  ],
                 )
               else ...[
+                if (_chosen is! KnownGame) ...[
+                  _gameNameField(s),
+                  const SizedBox(height: 20),
+                ],
                 SegmentedButton<Goal>(
                   segments: [
                     ButtonSegment(
@@ -742,6 +876,33 @@ class _ScorePageState extends State<ScorePage> {
                     border: const OutlineInputBorder(),
                   ),
                 ),
+                const SizedBox(height: 8),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(s.roundAtOnce),
+                  value: _fullRounds,
+                  onChanged: (on) => setState(() => _fullRounds = on),
+                ),
+                if (_chosen case final OwnGame game) ...[
+                  const SizedBox(height: 8),
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      TextButton.icon(
+                        icon: const Icon(Icons.delete_outline),
+                        label: Text(s.deleteGame),
+                        onPressed: () => _deleteOwnGame(game),
+                      ),
+                      OutlinedButton.icon(
+                        icon: const Icon(Icons.check),
+                        label: Text(s.saveGame),
+                        onPressed: _saveChanges,
+                      ),
+                    ],
+                  ),
+                ],
               ],
               const SizedBox(height: 24),
               ConstrainedBox(
@@ -792,10 +953,13 @@ class _ScorePageState extends State<ScorePage> {
     final typeRound = game.fullRounds && !game.roundStarted;
     return Scaffold(
       appBar: AppBar(
-        title: Text(switch (game.known) {
-          null => s.hallTitle,
-          final known => s.gameName(known),
-        }),
+        title: Text(
+          game.ownName ??
+              switch (game.known) {
+                null => s.hallTitle,
+                final known => s.gameName(known),
+              },
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.undo),

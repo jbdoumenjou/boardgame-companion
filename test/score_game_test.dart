@@ -1,4 +1,4 @@
-import 'package:boardgame_companion/features/score/known_games.dart';
+import 'package:boardgame_companion/features/score/games.dart';
 import 'package:boardgame_companion/features/score/score_game.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -400,6 +400,104 @@ void main() {
     expect(back.of(KnownGame.skyjo), ['Léa', 'Ann']);
     expect(back.of(null), ['Hugo']);
     expect(back.of(KnownGame.sixNimmt), isEmpty);
+  });
+
+  group('OwnGames', () {
+    const belote = OwnGame(
+      name: 'Belote',
+      target: 1000,
+      rounds: 12,
+      fullRounds: true,
+    );
+    const golf = OwnGame(name: 'Golf', goal: Goal.lowest);
+
+    test('survive a trip through JSON, the last played first', () {
+      final games = OwnGames()
+        ..remember(belote)
+        ..remember(golf);
+      final back = OwnGames.fromJson(games.toJson()).all;
+      expect(
+        [
+          for (final g in back)
+            (g.name, g.goal, g.target, g.rounds, g.fullRounds),
+        ],
+        [
+          ('Golf', Goal.lowest, null, null, false),
+          ('Belote', Goal.highest, 1000, 12, true),
+        ],
+      );
+    });
+
+    test('hold one game per name, and find it whatever the accents', () {
+      final games = OwnGames([belote, golf]);
+      expect(games.named(' BÉLOTE '), belote);
+      expect(games.named('Uno'), isNull);
+      const other = OwnGame(name: 'golf');
+      games.remember(other);
+      expect(games.all, [other, belote]);
+      // Renamed onto another: both make one.
+      const merged = OwnGame(name: 'Golf');
+      games.remember(merged, instead: belote);
+      expect(games.all, [merged]);
+    });
+
+    test('change a game in its place', () {
+      const uno = OwnGame(name: 'Uno');
+      const changed = OwnGame(name: 'Uno', target: 500);
+      final games = OwnGames([belote, uno, golf])..replace(uno, changed);
+      expect(games.all, [belote, changed, golf]);
+      // Renamed onto another: both make one, where it was.
+      const merged = OwnGame(name: 'belote');
+      games.replace(changed, merged);
+      expect(games.all, [merged, golf]);
+    });
+
+    test('forget a game, and restore it where it was', () {
+      final games = OwnGames([belote, golf]);
+      final place = games.forget(golf);
+      expect(games.all, [belote]);
+      games.restore(golf, place);
+      expect(games.all, [belote, golf]);
+    });
+  });
+
+  test('an own game keeps its name and full rounds in a rematch and JSON', () {
+    final game = ScoreGame(
+      players: [Player(name: 'Léa', cat: 0)],
+      target: 10,
+      ownName: 'Belote',
+      fullRounds: true,
+    );
+    for (final copy in [game.rematch(), ScoreGame.fromJson(game.toJson())]) {
+      expect((copy.ownName, copy.fullRounds), ('Belote', true));
+    }
+    // A Skyjo saved before full rounds were a setting still has them.
+    final old = ScoreGame.fromJson(
+      '{"goal":"lowest","target":100,"known":"skyjo","finished":false,'
+      '"players":[],"history":[]}',
+    );
+    expect((old.ownName, old.fullRounds), (null, true));
+  });
+
+  test('the last party of an own game stays apart, and follows its name', () {
+    const skyjo = OwnGame(name: 'skyjo');
+    const renamed = OwnGame(name: 'Skyjo maison');
+    final parties = LastParties()
+      ..remember(
+        ScoreGame(
+          players: [Player(name: 'Léa', cat: 0)],
+          ownName: skyjo.name,
+        ),
+      );
+    expect(parties.of(skyjo), ['Léa']);
+    expect(parties.of(KnownGame.skyjo), isEmpty);
+    parties.rename(skyjo, renamed);
+    expect(parties.of(skyjo), isEmpty);
+    expect(parties.of(renamed), ['Léa']);
+    final gone = parties.forgetGame(renamed);
+    expect(parties.of(renamed), isEmpty);
+    parties.restore(gone);
+    expect(parties.of(renamed), ['Léa']);
   });
 
   group('Heroes', () {
