@@ -88,8 +88,8 @@ class _ScorePageState extends State<ScorePage> {
   /// mistake, or the round undone to correct it.
   final _typed = <int, String>{};
 
-  /// Height of the last undo bar: it covers the end of the Hall, which
-  /// scrolls that much further.
+  /// Height of the undo bar: it covers the end of the Hall, which scrolls
+  /// that much further.
   var _barHeight = 0.0;
 
   /// Whether a finished quest is being kept, before the next screen.
@@ -187,7 +187,9 @@ class _ScorePageState extends State<ScorePage> {
     text,
     onUndo: onUndo,
     leaves: leaves,
-    onShown: (height) => setState(() => _barHeight = height),
+    onHeight: (height) {
+      if (mounted) setState(() => _barHeight = height);
+    },
   );
 
   void _saveHeroes() =>
@@ -332,6 +334,7 @@ class _ScorePageState extends State<ScorePage> {
     // A bar left from the previous game must not undo in this one.
     _messenger.currentState!.removeCurrentSnackBar();
     setState(() {
+      _barHeight = 0;
       _game = game;
       _pops.clear();
       _typed.clear();
@@ -385,6 +388,7 @@ class _ScorePageState extends State<ScorePage> {
     _messenger.currentState!.removeCurrentSnackBar();
     final game = _game!;
     setState(() {
+      _barHeight = 0;
       final reopened = game.roundStarted ? null : game.sheet.lastOrNull;
       final last = game.undo();
       if (last != null) _pops.remove(last.player);
@@ -547,7 +551,10 @@ class _ScorePageState extends State<ScorePage> {
 
   void _finish(bool finished) {
     _messenger.currentState!.hideCurrentSnackBar();
-    setState(() => _game!.finished = finished);
+    setState(() {
+      _barHeight = 0;
+      _game!.finished = finished;
+    });
     _save();
   }
 

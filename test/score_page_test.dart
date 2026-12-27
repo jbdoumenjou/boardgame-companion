@@ -1725,6 +1725,43 @@ void main() {
     }
   }
 
+  /// The Hall in French, at [size] with text at [scale], where [last] is the
+  /// last hero.
+  Future<void> openHall(
+    WidgetTester tester,
+    Store store,
+    Size size,
+    double scale, {
+    String last = 'Grand-mère Josette',
+  }) async {
+    tester.platformDispatcher.textScaleFactorTestValue = scale;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final game = ScoreGame(
+      players: [
+        Player(name: 'Tom', cat: 0),
+        Player(name: last, cat: 1),
+      ],
+      known: KnownGame.skyjo,
+      goal: Goal.lowest,
+      target: 100,
+    )..fileRound([5, 10]);
+    await store.write(ScorePage.gameKey, game.toJson());
+    await open(tester, store, locale: const Locale('fr'));
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    await tester.pumpAndSettle();
+  }
+
+  /// Scrolls the Hall to its end, from its top: the bar never covers it.
+  Future<void> scrollToEnd(WidgetTester tester) async {
+    final hall = tester.getRect(find.byType(SingleChildScrollView).first);
+    await tester.dragFrom(
+      hall.topCenter + const Offset(0, 40),
+      const Offset(0, -1000),
+    );
+    await tester.pumpAndSettle();
+  }
+
   for (final (size, scale) in [
     (const Size(390, 844), 2.0),
     (const Size(360, 640), 1.3),
@@ -1733,36 +1770,92 @@ void main() {
   ]) {
     testWidgets('the last hero scores again above the undo bar, '
         '$size, text at $scale', (tester) async {
-      tester.platformDispatcher.textScaleFactorTestValue = scale;
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      final game = ScoreGame(
-        players: [
-          Player(name: 'Tom', cat: 0),
-          Player(name: 'Hugo', cat: 1),
-        ],
-        known: KnownGame.skyjo,
-        goal: Goal.lowest,
-        target: 100,
-      )..fileRound([5, 10]);
-      final store = MemoryStore({ScorePage.gameKey: game.toJson()});
-      await open(tester, store, locale: const Locale('fr'));
-      tester.view.physicalSize = size;
-      tester.view.devicePixelRatio = 1;
-      await tester.pumpAndSettle();
-      final more = find.byTooltip('10 points de plus pour Hugo');
+      final store = MemoryStore();
+      await openHall(tester, store, size, scale, last: 'Hugo');
       for (var i = 0; i < 2; i++) {
-        // From the top of the Hall, which the bar never covers.
-        final hall = tester.getRect(find.byType(SingleChildScrollView).first);
-        await tester.dragFrom(
-          hall.topCenter + const Offset(0, 40),
-          const Offset(0, -1000),
+        await scrollToEnd(tester);
+        await tester.tap(
+          find.byTooltip('10 points de plus pour Hugo'),
+          warnIfMissed: false,
         );
-        await tester.pumpAndSettle();
-        await tester.tap(more, warnIfMissed: false);
         await tester.pumpAndSettle();
         expect(find.byType(SnackBar), findsOneWidget);
       }
       expect(saved(store).players.last.score, 30);
+    });
+  }
+
+  for (final (from, to) in [
+    (const Size(844, 390), const Size(390, 844)),
+    (const Size(740, 360), const Size(360, 740)),
+  ]) {
+    testWidgets('the last hero scores again after a turn of the phone, $to', (
+      tester,
+    ) async {
+      final store = MemoryStore();
+      await openHall(tester, store, from, 2);
+      final more = find.byTooltip('10 points de plus pour Grand-mère Josette');
+      await tester.ensureVisible(more);
+      await tester.pumpAndSettle();
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      expect(saved(store).players.last.score, 20);
+
+      tester.view.physicalSize = to;
+      await tester.pumpAndSettle();
+      await scrollToEnd(tester);
+      await tester.tap(more, warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(saved(store).players.last.score, 30);
+    });
+  }
+
+  for (final gone in ['undone', 'swiped away', 'ended and resumed']) {
+    testWidgets('the Hall is as short as before once the undo bar is $gone', (
+      tester,
+    ) async {
+      final store = MemoryStore();
+      const size = Size(360, 640);
+      await openHall(tester, store, size, 1.3);
+      double end() => tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position
+          .maxScrollExtent;
+      final less = find.byTooltip('Un point de moins pour Tom');
+      Future<void> score() async {
+        await tester.ensureVisible(less);
+        await tester.pumpAndSettle();
+        await tester.tap(less);
+        await tester.pumpAndSettle();
+      }
+
+      // The round is begun, and the bar gone with the page.
+      await score();
+      await tester.pumpWidget(const SizedBox());
+      await open(tester, store, locale: const Locale('fr'));
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      await tester.pumpAndSettle();
+      final before = end();
+      await score();
+      final bar = tester.getSize(find.byType(SnackBar)).height;
+      expect(end(), moreOrLessEquals(before + bar));
+
+      switch (gone) {
+        case 'undone':
+          await tester.tap(find.text('Annuler'));
+        case 'swiped away':
+          await tester.drag(find.byType(SnackBar), const Offset(0, 200));
+        default:
+          await tester.tap(find.text('Terminer'));
+          await tester.pumpAndSettle();
+          final resume = find.text('Reprendre la quête');
+          await tester.scrollUntilVisible(resume, 100);
+          await tapVisible(tester, resume);
+      }
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing);
+      expect(end(), moreOrLessEquals(before));
     });
   }
 
