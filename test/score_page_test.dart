@@ -1209,6 +1209,79 @@ void main() {
     expect(await listed(tester, 'Any game'), ['Any game', '6 nimmt!', 'Skyjo']);
   });
 
+  /// Keeps one game per name, last played first, each with its own hero.
+  Future<void> playEach(
+    WidgetTester tester,
+    Store store,
+    Map<String, String> heroes,
+  ) async {
+    await open(tester, store);
+    for (final MapEntry(key: name, value: hero) in heroes.entries) {
+      await tester.enterText(gameNameOptional, name);
+      await begin(tester, [hero]);
+      await reopen(tester, store);
+    }
+  }
+
+  /// Gives [game] the name [to] with the pencil, and saves it.
+  Future<void> rename(WidgetTester tester, String game, String to) async {
+    await choose(tester, 'Any game', game);
+    await tapVisible(tester, find.byTooltip('Change the settings'));
+    await tester.enterText(gameName, to);
+    await tapVisible(tester, find.text('Save'));
+  }
+
+  testWidgets('saving a game puts an end to the undo before it', (
+    tester,
+  ) async {
+    final store = MemoryStore();
+    await playEach(tester, store, {'Belote': 'Tom', 'Uno': 'Jan'});
+    await choose(tester, 'Any game', 'Belote');
+    await tapVisible(tester, find.byTooltip('Change the settings'));
+    await tapVisible(tester, find.text('Forget this game'));
+    expect(find.text('Belote forgotten'), findsOneWidget);
+
+    // Bringing Belote back now would make two, and lose Jan's party.
+    await rename(tester, 'Uno', 'Belote');
+    expect(find.text('Undo'), findsNothing);
+    expect([for (final g in ownGames(store)) g.name], ['Belote']);
+    expect(find.text('Same party as last time\nJan'), findsOneWidget);
+  });
+
+  testWidgets('a game renamed onto another leaves nothing of it behind', (
+    tester,
+  ) async {
+    final store = MemoryStore();
+    await playEach(tester, store, {'Belote': 'Tom', 'Uno': 'Jan'});
+    await rename(tester, 'Uno', 'bélote');
+    expect([for (final g in ownGames(store)) g.name], ['bélote']);
+    expect(find.text('Same party as last time\nJan'), findsOneWidget);
+    expect(store.read(ScorePage.partiesKey), isNot(contains('Tom')));
+
+    await tapVisible(tester, find.byTooltip('Change the settings'));
+    await tapVisible(tester, find.text('Forget this game'));
+    expect(store.read(ScorePage.partiesKey), '{}');
+  });
+
+  testWidgets('saving a game keeps its place, playing it puts it first', (
+    tester,
+  ) async {
+    final store = MemoryStore();
+    await playEach(tester, store, {'Uno': 'Jan', 'Belote': 'Tom'});
+    await rename(tester, 'Uno', 'Uno Flip');
+    expect(
+      [for (final g in ownGames(store)) g.name],
+      ['Belote', 'Uno Flip'],
+      reason: 'not played',
+    );
+    await begin(tester, ['Jan']);
+    expect(
+      [for (final g in ownGames(store)) g.name],
+      ['Uno Flip', 'Belote'],
+      reason: 'played',
+    );
+  });
+
   testWidgets('unreadable own games are left out', (tester) async {
     await open(tester, MemoryStore({ScorePage.gamesKey: '[{"name": 3}]'}));
     expect(await listed(tester, 'Any game'), ['Any game', '6 nimmt!', 'Skyjo']);

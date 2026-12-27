@@ -199,8 +199,8 @@ class _ScorePageState extends State<ScorePage> {
   }
 
   /// Keeps the settings as one of the players' own games, if they have a
-  /// name, and puts it first in the list.
-  OwnGame? _keepOwnGame() {
+  /// name. A game being [played] comes first in the list.
+  OwnGame? _keepOwnGame({required bool played}) {
     final chosen = _chosen;
     if (chosen is KnownGame) return null;
     final was = chosen is OwnGame ? chosen : null;
@@ -215,13 +215,28 @@ class _ScorePageState extends State<ScorePage> {
       rounds: _positive(_rounds),
       fullRounds: _fullRounds,
     );
-    _ownGames.remember(game, instead: was);
-    _saveOwnGames();
     if (was != null && was.name != game.name) {
+      final replaced = _ownGames.named(game.name);
+      if (replaced != null && replaced != was) {
+        _lastParties.forgetGame(replaced);
+      }
       _lastParties.rename(was, game);
       _saveParties();
     }
+    if (was == null || played) {
+      _ownGames.remember(game, instead: was);
+    } else {
+      _ownGames.replace(was, game);
+    }
+    _saveOwnGames();
     return game;
+  }
+
+  /// Saves the changes to the chosen game, without a quest.
+  void _saveChanges() {
+    // Undoing what came before could bring back what this replaces.
+    _messenger.currentState!.removeCurrentSnackBar();
+    _choose(_keepOwnGame(played: false));
   }
 
   void _forgetOwnGame(OwnGame game) {
@@ -249,7 +264,7 @@ class _ScorePageState extends State<ScorePage> {
     }
     _saveHeroes();
     final chosen = _chosen;
-    final own = _keepOwnGame();
+    final own = _keepOwnGame(played: true);
     final game = ScoreGame(
       players: List.of(_party),
       goal: _goal,
@@ -845,7 +860,7 @@ class _ScorePageState extends State<ScorePage> {
                       OutlinedButton.icon(
                         icon: const Icon(Icons.check),
                         label: Text(s.saveGame),
-                        onPressed: () => _choose(_keepOwnGame()),
+                        onPressed: _saveChanges,
                       ),
                     ],
                   ),

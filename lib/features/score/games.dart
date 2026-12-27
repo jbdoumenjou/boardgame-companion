@@ -77,6 +77,13 @@ class OwnGames {
     ..removeWhere((g) => g == instead || Heroes.same(g.name, game.name))
     ..insert(0, game);
 
+  /// Puts [game] where [instead] was, which it changes without being played.
+  /// It takes the place of any other game with the same name.
+  void replace(OwnGame instead, OwnGame game) {
+    _games[_games.indexOf(instead)] = game;
+    _games.removeWhere((g) => g != game && Heroes.same(g.name, game.name));
+  }
+
   /// Forgets [game]. Returns its place, for [restore].
   int forget(OwnGame game) {
     final place = _games.indexOf(game);

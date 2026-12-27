@@ -441,6 +441,17 @@ void main() {
       expect(games.all, [merged]);
     });
 
+    test('change a game in its place', () {
+      const uno = OwnGame(name: 'Uno');
+      const changed = OwnGame(name: 'Uno', target: 500);
+      final games = OwnGames([belote, uno, golf])..replace(uno, changed);
+      expect(games.all, [belote, changed, golf]);
+      // Renamed onto another: both make one, where it was.
+      const merged = OwnGame(name: 'belote');
+      games.replace(changed, merged);
+      expect(games.all, [merged, golf]);
+    });
+
     test('forget a game, and restore it where it was', () {
       final games = OwnGames([belote, golf]);
       final place = games.forget(golf);
