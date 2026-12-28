@@ -125,6 +125,10 @@ class _PointsFieldsState extends State<PointsFields> {
                           : null,
                     ),
                     onChanged: (text) => _type(i, text),
+                    // To the next hero, and not to the button in between.
+                    onEditingComplete: i == last
+                        ? null
+                        : _fields[i + 1].focus.requestFocus,
                     onSubmitted: (_) {
                       if (i == last) widget.onDone();
                     },
