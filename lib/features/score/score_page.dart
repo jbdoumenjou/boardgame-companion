@@ -72,7 +72,7 @@ class _ScorePageState extends State<ScorePage> {
   /// The game chosen in the list; null for any game.
   GameRules? _chosen;
 
-  /// Whether the settings of the [_chosen] game are being changed.
+  /// Whether the settings are open, rather than on one line.
   var _editing = false;
   var _goal = Goal.highest;
   var _fullRounds = false;
@@ -175,6 +175,32 @@ class _ScorePageState extends State<ScorePage> {
         _saveParties();
       },
     );
+  }
+
+  /// Asks which of the heroes [names] to forget.
+  Future<void> _pickForgotten(List<String> names) async {
+    final name = await showDialog<String>(
+      context: context,
+      builder: (context) => _themed(
+        context,
+        SimpleDialog(
+          title: Text(Strings.of(context).forgetAHero),
+          children: [
+            for (final name in names)
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+                leading: CatAvatar(
+                  look: CatLook.forIndex(_heroes.catOf(name)!),
+                  size: 36,
+                ),
+                title: Text(name),
+                onTap: () => Navigator.pop(context, name),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (name != null) _forget(name);
   }
 
   /// See [showUndoBar]. On the party screen, a bar may cover the end of the
@@ -286,6 +312,30 @@ class _ScorePageState extends State<ScorePage> {
     );
   }
 
+  /// The named game played last, with its party.
+  ({GameRules game, List<Player> party})? get _lastPlayed {
+    for (final game in [...KnownGame.values, ..._ownGames.all]) {
+      if (!_lastParties.isLast(game)) continue;
+      final party = <Player>[];
+      for (final name in _lastParties.of(game)) {
+        final taken = {for (final p in party) p.cat};
+        party.add(Player(name: name, cat: _heroes.catFor(name, taken)));
+      }
+      return party.isEmpty ? null : (game: game, party: party);
+    }
+    return null;
+  }
+
+  /// Begins a quest of [game] with [party], whatever the screen has.
+  void _playAgain(GameRules game, List<Player> party) {
+    _choose(game);
+    _name.clear();
+    _party
+      ..clear()
+      ..addAll(party);
+    _begin();
+  }
+
   void _begin() {
     // A name still in the field joins, as if added.
     _addToParty(_name.text);
@@ -308,6 +358,7 @@ class _ScorePageState extends State<ScorePage> {
     _saveParties();
     _open(game);
     _party.clear();
+    _editing = false;
     if (own != null) _choose(own);
   }
 
@@ -836,6 +887,188 @@ class _ScorePageState extends State<ScorePage> {
     );
   }
 
+  /// How the game is scored, and a way to change it.
+  Widget _rulesLine(Strings s) {
+    final chosen = _chosen;
+    final categories = chosen is KnownGame ? chosen.categories.length : 0;
+    final name = _gameName.text.trim();
+    final target = _positive(_target);
+    final rounds = _positive(_rounds);
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
+      children: [
+        Text(
+          [
+            // A name just typed is not in the list yet.
+            if (chosen == null && name.isNotEmpty) name,
+            s.gameRules(
+              lowestWins: _goal == Goal.lowest,
+              target: target,
+              rounds: rounds,
+              categories: categories,
+            ),
+            if (target == null && rounds == null) s.noLimit,
+          ].join(' · '),
+        ),
+        // The categories are all there is to count.
+        if (categories == 0)
+          TextButton.icon(
+            icon: const Icon(Icons.edit),
+            label: Text(chosen is OwnGame ? s.editOrDeleteGame : s.editGame),
+            onPressed: () => setState(() => _editing = true),
+          ),
+      ],
+    );
+  }
+
+  List<Widget> _settings(Strings s) => [
+    const SizedBox(height: 12),
+    if (_chosen is! KnownGame) ...[
+      _gameNameField(s),
+      const SizedBox(height: 20),
+    ],
+    SegmentedButton<Goal>(
+      // The same corners at any height: fully round ones cut large text on
+      // several lines.
+      style: const ButtonStyle(
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(20)),
+          ),
+        ),
+      ),
+      segments: [
+        ButtonSegment(
+          value: Goal.highest,
+          icon: const Icon(Icons.arrow_upward),
+          label: _goalLabel(s.highestWins),
+        ),
+        ButtonSegment(
+          value: Goal.lowest,
+          icon: const Icon(Icons.arrow_downward),
+          label: _goalLabel(s.lowestWins),
+        ),
+      ],
+      selected: {_goal},
+      onSelectionChanged: (goal) => setState(() => _goal = goal.single),
+    ),
+    const SizedBox(height: 20),
+    TextField(
+      controller: _target,
+      keyboardType: TextInputType.number,
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      decoration: InputDecoration(
+        labelText: s.endsAt,
+        hintText: s.noLimit,
+        prefixIcon: const Icon(Icons.flag),
+        border: const OutlineInputBorder(),
+      ),
+    ),
+    const SizedBox(height: 12),
+    TextField(
+      controller: _rounds,
+      keyboardType: TextInputType.number,
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      decoration: InputDecoration(
+        labelText: s.roundsLimit,
+        hintText: s.noLimit,
+        prefixIcon: const Icon(Icons.repeat),
+        border: const OutlineInputBorder(),
+      ),
+    ),
+    const SizedBox(height: 8),
+    SwitchListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text(s.roundAtOnce),
+      value: _fullRounds,
+      onChanged: (on) => setState(() => _fullRounds = on),
+    ),
+    const SizedBox(height: 8),
+    if (_chosen case final OwnGame game)
+      Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          TextButton.icon(
+            icon: const Icon(Icons.delete_outline),
+            label: Text(s.deleteGame),
+            onPressed: () => _deleteOwnGame(game),
+          ),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.check),
+            label: Text(s.saveGame),
+            onPressed: _saveChanges,
+          ),
+        ],
+      )
+    else
+      TextButton.icon(
+        icon: const Icon(Icons.expand_less),
+        label: Text(s.fewerSettings),
+        onPressed: () => setState(() => _editing = false),
+      ),
+  ];
+
+  /// Plays the last game again in one tap.
+  Widget _playAgainCard(Strings s, GameRules game, List<Player> party) {
+    final name = switch (game) {
+      final KnownGame game => s.gameName(game),
+      final OwnGame game => game.name,
+    };
+    return Semantics(
+      button: true,
+      child: Material(
+        color: const Color(0xFF38291E),
+        shape: const RoundedRectangleBorder(
+          side: BorderSide(color: arcaneGold, width: 1.5),
+          borderRadius: BorderRadius.all(Radius.circular(16)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => _playAgain(game, party),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              spacing: 12,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 8,
+                    children: [
+                      Text(
+                        s.playAgain(name),
+                        style: const TextStyle(
+                          color: arcaneGold,
+                          fontFamily: 'serif',
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final p in party)
+                            CatAvatar(look: CatLook.forIndex(p.cat), size: 32),
+                        ],
+                      ),
+                      Text([for (final p in party) p.name].join(', ')),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.play_circle, color: arcaneGold, size: 48),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   /// Begins the quest, or says what it waits for.
   Widget _beginButton(Strings s) => ValueListenableBuilder(
     valueListenable: _name,
@@ -882,10 +1115,7 @@ class _ScorePageState extends State<ScorePage> {
         if (!_party.any((p) => p.name == name)) name,
     ];
     final lastParty = _lastParties.of(_chosen);
-    final categories = switch (_chosen) {
-      final KnownGame game => game.categories.length,
-      _ => 0,
-    };
+    final last = _party.isEmpty ? _lastPlayed : null;
     return Scaffold(
       appBar: AppBar(
         title: Text(s.scores),
@@ -928,11 +1158,22 @@ class _ScorePageState extends State<ScorePage> {
             header: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  s.partyTitle,
-                  textAlign: TextAlign.center,
-                  style: textTheme.headlineSmall?.copyWith(color: arcaneGold),
+                if (last != null) ...[
+                  _playAgainCard(s, last.game, last.party),
+                  const SizedBox(height: 24),
+                ],
+                Semantics(
+                  header: true,
+                  child: Text(
+                    last == null ? s.partyTitle : s.orNewQuest,
+                    textAlign: TextAlign.center,
+                    style: textTheme.headlineSmall?.copyWith(color: arcaneGold),
+                  ),
                 ),
+                const SizedBox(height: 16),
+                _gameField(s),
+                const SizedBox(height: 8),
+                if (_editing) ..._settings(s) else _rulesLine(s),
                 const SizedBox(height: 16),
                 _HeroNameField(
                   controller: _name,
@@ -953,25 +1194,31 @@ class _ScorePageState extends State<ScorePage> {
                 ),
                 if (past.isNotEmpty) ...[
                   const SizedBox(height: 16),
-                  Text(s.pastHeroes, style: textTheme.titleSmall),
-                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(s.pastHeroes, style: textTheme.titleSmall),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.person_remove_outlined),
+                        tooltip: s.forgetAHero,
+                        onPressed: () => _pickForgotten(past),
+                      ),
+                    ],
+                  ),
                   Wrap(
                     spacing: 8,
                     runSpacing: 4,
                     children: [
                       // The most recent; suggestions search them all.
                       for (final name in past.take(_recentChips))
-                        InputChip(
+                        ActionChip(
                           avatar: CatAvatar(
                             look: CatLook.forIndex(_heroes.catOf(name)!),
                             size: 24,
                           ),
                           label: Text(name),
                           onPressed: () => _addToParty(name),
-                          // Forgets the hero for good, unlike removing them
-                          // from the party below.
-                          onDeleted: () => _forget(name),
-                          deleteButtonTooltipMessage: s.forgetHero(name),
                         ),
                     ],
                   ),
@@ -992,123 +1239,12 @@ class _ScorePageState extends State<ScorePage> {
                 if (_party.length > 1) _orderHint(s, textTheme),
               ],
             ),
-            footer: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: 16),
-                _gameField(s),
-                const SizedBox(height: 20),
-                // A chosen game needs no settings, only a reminder of them.
-                if (_chosen case final game? when !_editing)
-                  Column(
-                    children: [
-                      Text(
-                        s.gameRules(
-                          lowestWins: game.goal == Goal.lowest,
-                          target: game.target,
-                          rounds: game.rounds,
-                          categories: categories,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 4),
-                      // The categories are all there is to count.
-                      if (categories == 0)
-                        TextButton.icon(
-                          icon: const Icon(Icons.edit),
-                          label: Text(
-                            game is OwnGame ? s.editOrDeleteGame : s.editGame,
-                          ),
-                          onPressed: () => setState(() => _editing = true),
-                        ),
-                    ],
-                  )
-                else ...[
-                  if (_chosen is! KnownGame) ...[
-                    _gameNameField(s),
-                    const SizedBox(height: 20),
-                  ],
-                  SegmentedButton<Goal>(
-                    // The same corners at any height: fully round ones cut
-                    // large text on several lines.
-                    style: const ButtonStyle(
-                      shape: WidgetStatePropertyAll(
-                        RoundedRectangleBorder(
-                          borderRadius: BorderRadius.all(Radius.circular(20)),
-                        ),
-                      ),
-                    ),
-                    segments: [
-                      ButtonSegment(
-                        value: Goal.highest,
-                        icon: const Icon(Icons.arrow_upward),
-                        label: _goalLabel(s.highestWins),
-                      ),
-                      ButtonSegment(
-                        value: Goal.lowest,
-                        icon: const Icon(Icons.arrow_downward),
-                        label: _goalLabel(s.lowestWins),
-                      ),
-                    ],
-                    selected: {_goal},
-                    onSelectionChanged: (goal) =>
-                        setState(() => _goal = goal.single),
+            footer: roomy
+                ? null
+                : Padding(
+                    padding: const EdgeInsets.only(top: 24),
+                    child: _beginButton(s),
                   ),
-                  const SizedBox(height: 20),
-                  TextField(
-                    controller: _target,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    decoration: InputDecoration(
-                      labelText: s.endsAt,
-                      hintText: s.noLimit,
-                      prefixIcon: const Icon(Icons.flag),
-                      border: const OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _rounds,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    decoration: InputDecoration(
-                      labelText: s.roundsLimit,
-                      hintText: s.noLimit,
-                      prefixIcon: const Icon(Icons.repeat),
-                      border: const OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(s.roundAtOnce),
-                    value: _fullRounds,
-                    onChanged: (on) => setState(() => _fullRounds = on),
-                  ),
-                  if (_chosen case final OwnGame game) ...[
-                    const SizedBox(height: 8),
-                    Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        TextButton.icon(
-                          icon: const Icon(Icons.delete_outline),
-                          label: Text(s.deleteGame),
-                          onPressed: () => _deleteOwnGame(game),
-                        ),
-                        OutlinedButton.icon(
-                          icon: const Icon(Icons.check),
-                          label: Text(s.saveGame),
-                          onPressed: _saveChanges,
-                        ),
-                      ],
-                    ),
-                  ],
-                ],
-                if (!roomy) ...[const SizedBox(height: 24), _beginButton(s)],
-              ],
-            ),
             children: [
               for (final (i, p) in _party.indexed)
                 // Hold a card to drag it: a plain drag scrolls, and holding the
@@ -2212,7 +2348,7 @@ class _HeroNameField extends StatelessWidget {
             : controller.clearComposing(),
         onSubmitted: onName,
       ),
-      optionsViewBuilder: (context, onSelected, options) => Align(
+      optionsViewBuilder: (context, onSelected, _) => Align(
         alignment: Alignment.topLeft,
         child: Material(
           color: const Color(0xFF2A1B3D),
@@ -2224,7 +2360,9 @@ class _HeroNameField extends StatelessWidget {
               padding: EdgeInsets.zero,
               shrinkWrap: true,
               children: [
-                for (final choice in options)
+                // Not the options: they are kept until the text changes,
+                // even once their hero is forgotten.
+                for (final choice in _choices(controller.text))
                   ListTile(
                     leading: CatAvatar(
                       look: CatLook.forIndex(

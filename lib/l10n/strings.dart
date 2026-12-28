@@ -107,9 +107,12 @@ abstract class Strings {
   String get dragHandle;
   String get pastHeroes;
   String get sameParty;
+  String playAgain(String game);
+  String get orNewQuest;
   String get game;
   String get anyGame;
   String get editGame;
+  String get fewerSettings;
   String get editOrDeleteGame;
 
   /// How a known game is scored, in one line.
@@ -167,7 +170,7 @@ abstract class Strings {
   String clearRound(String name);
   String changeSign(String name);
   String newHero(String name);
-  String forgetHero(String name);
+  String get forgetAHero;
   String forgotten(String name);
   String morePoint(String name, [int step = 1]);
   String lessPoint(String name, [int step = 1]);
@@ -393,9 +396,9 @@ class EnglishStrings extends Strings {
   @override
   String get partyTitle => 'Summon the party';
   @override
-  String get heroName => 'Hero name';
+  String get heroName => 'Player name';
   @override
-  String get addHero => 'Add hero';
+  String get addHero => 'Add player';
   @override
   String removeHero(String name) => 'Remove $name';
   @override
@@ -413,11 +416,17 @@ class EnglishStrings extends Strings {
   @override
   String get sameParty => 'Same party as last time';
   @override
+  String playAgain(String game) => 'Play $game again';
+  @override
+  String get orNewQuest => 'Or a new quest';
+  @override
   String get game => 'Game';
   @override
-  String get anyGame => 'Any game';
+  String get anyGame => 'Another game';
   @override
   String get editGame => 'Edit';
+  @override
+  String get fewerSettings => 'Fewer settings';
   @override
   String get editOrDeleteGame => 'Edit or delete';
   @override
@@ -504,7 +513,7 @@ class EnglishStrings extends Strings {
   @override
   String newHero(String name) => 'New hero: $name';
   @override
-  String forgetHero(String name) => 'Forget $name';
+  String get forgetAHero => 'Forget a hero';
   @override
   String forgotten(String name) => '$name forgotten';
   @override
@@ -800,9 +809,9 @@ class FrenchStrings extends Strings {
   @override
   String get partyTitle => 'Invoquez la troupe';
   @override
-  String get heroName => 'Nom du héros';
+  String get heroName => 'Nom du joueur';
   @override
-  String get addHero => 'Ajouter un héros';
+  String get addHero => 'Ajouter un joueur';
   @override
   String removeHero(String name) => 'Retirer $name';
   @override
@@ -821,11 +830,17 @@ class FrenchStrings extends Strings {
   @override
   String get sameParty => 'La même troupe que la dernière fois';
   @override
+  String playAgain(String game) => 'Rejouer à $game';
+  @override
+  String get orNewQuest => 'Ou une nouvelle quête';
+  @override
   String get game => 'Jeu';
   @override
-  String get anyGame => 'N\'importe quel jeu';
+  String get anyGame => 'Autre jeu';
   @override
   String get editGame => 'Modifier';
+  @override
+  String get fewerSettings => 'Moins de réglages';
   @override
   String get editOrDeleteGame => 'Modifier ou supprimer';
   @override
@@ -917,7 +932,7 @@ class FrenchStrings extends Strings {
   @override
   String newHero(String name) => 'Nouveau héros\u00A0: $name';
   @override
-  String forgetHero(String name) => 'Oublier $name';
+  String get forgetAHero => 'Oublier un héros';
   @override
   String forgotten(String name) => 'Héros oublié\u00A0: $name';
   @override

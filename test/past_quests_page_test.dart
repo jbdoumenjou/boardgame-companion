@@ -98,11 +98,14 @@ void main() {
     var now = DateTime(2026, 12, 26, 23, 50);
     await open(tester, store, now: () => now);
     for (final name in ['Léa', 'Tom']) {
-      await tester.enterText(find.widgetWithText(TextField, 'Hero name'), name);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Player name'),
+        name,
+      );
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
     }
-    await tap(tester, find.text('Any game'));
+    await tap(tester, find.text('Another game'));
     await tap(tester, find.text('Skyjo').last);
     await tap(tester, find.text('Begin the quest'));
 
@@ -298,7 +301,7 @@ void main() {
       OwnGames([const OwnGame(name: 'Tarrot')]).toJson(),
     );
     await open(tester, store);
-    await tap(tester, find.text('Any game'));
+    await tap(tester, find.text('Another game'));
     await tap(tester, find.text('Tarrot').last);
     await tap(tester, find.text('Edit or delete'));
     await tester.enterText(

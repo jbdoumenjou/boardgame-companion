@@ -443,6 +443,9 @@ void main() {
     expect(back.of(KnownGame.skyjo), ['Léa', 'Ann']);
     expect(back.of(null), ['Hugo']);
     expect(back.of(KnownGame.sixNimmt), isEmpty);
+    expect(back.isLast(KnownGame.skyjo), isTrue);
+    expect(back.isLast(KnownGame.sixNimmt), isFalse);
+    expect(LastParties().isLast(KnownGame.skyjo), isFalse);
   });
 
   group('OwnGames', () {
@@ -541,6 +544,13 @@ void main() {
     expect(parties.of(renamed), isEmpty);
     parties.restore(gone);
     expect(parties.of(renamed), ['Léa']);
+
+    // None of this is playing: the last game stays the last.
+    parties.remember(ScoreGame(players: [Player(name: 'Léa', cat: 0)]));
+    parties
+      ..rename(renamed, skyjo)
+      ..restore(parties.forgetGame(skyjo));
+    expect(parties.isLast(skyjo), isFalse);
   });
 
   group('Heroes', () {
