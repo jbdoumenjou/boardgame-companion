@@ -1146,6 +1146,7 @@ void main() {
       'Belote',
       '— Built-in games —',
       '6 nimmt!',
+      '7 Wonders',
       'Skyjo',
     ]);
     // The same name says that it replaces the game, and keeps it as written.
@@ -1210,7 +1211,12 @@ void main() {
 
     await delete();
     await reopen(tester, store);
-    expect(await listed(tester, 'Any game'), ['Any game', '6 nimmt!', 'Skyjo']);
+    expect(await listed(tester, 'Any game'), [
+      'Any game',
+      '6 nimmt!',
+      '7 Wonders',
+      'Skyjo',
+    ]);
   });
 
   testWidgets('an own game is deleted while editing it, and brought back', (
@@ -1340,6 +1346,7 @@ void main() {
       'Skyjo',
       '— Built-in games —',
       '6 nimmt!',
+      '7 Wonders',
       'Skyjo',
     ]);
     // Only the players' own can be deleted.
@@ -1420,7 +1427,12 @@ void main() {
 
   testWidgets('unreadable own games are left out', (tester) async {
     await open(tester, MemoryStore({ScorePage.gamesKey: '[{"name": 3}]'}));
-    expect(await listed(tester, 'Any game'), ['Any game', '6 nimmt!', 'Skyjo']);
+    expect(await listed(tester, 'Any game'), [
+      'Any game',
+      '6 nimmt!',
+      '7 Wonders',
+      'Skyjo',
+    ]);
   });
 
   testWidgets('every screen has readable text, and buttons easy to tap', (

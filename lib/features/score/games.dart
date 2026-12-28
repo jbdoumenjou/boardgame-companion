@@ -14,23 +14,50 @@ sealed class GameRules {
   bool get fullRounds;
 }
 
+/// What points are counted for at the end of a game, in the order they are
+/// asked for. A quest saves them by their place: moving one here mixes up the
+/// saved ones.
+enum ScoreCategory {
+  military,
+  treasury,
+  wonder,
+  civilian,
+  science,
+  commerce,
+  guilds,
+}
+
 /// Games whose scoring is known. Their names are in `Strings.gameName`. A
 /// quest is saved with the enum's name: renaming one here makes its saved
 /// quest open as any game.
 enum KnownGame implements GameRules {
   sixNimmt(goal: Goal.lowest, target: 66, fullRounds: true),
+  sevenWonders(
+    goal: Goal.highest,
+    fullRounds: true,
+    categories: ScoreCategory.values,
+  ),
   skyjo(goal: Goal.lowest, target: 100, fullRounds: true);
 
-  const KnownGame({required this.goal, this.target, this.fullRounds = false});
+  const KnownGame({
+    required this.goal,
+    this.target,
+    this.fullRounds = false,
+    this.categories = const [],
+  });
 
   @override
   final Goal goal;
   @override
   final int? target;
   @override
-  int? get rounds => null;
+  int? get rounds => categories.isEmpty ? null : categories.length;
   @override
   final bool fullRounds;
+
+  /// For a game scored once, at its end: each one is a round, filed for
+  /// everyone at once. Empty for any other game.
+  final List<ScoreCategory> categories;
 }
 
 /// A game the players named, to find its settings again.

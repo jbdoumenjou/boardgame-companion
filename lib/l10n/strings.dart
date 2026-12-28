@@ -113,13 +113,22 @@ abstract class Strings {
   String get editOrDeleteGame;
 
   /// How a known game is scored, in one line.
-  String gameRules({required bool lowestWins, int? target, int? rounds}) => [
+  String gameRules({
+    required bool lowestWins,
+    int? target,
+    int? rounds,
+    int categories = 0,
+  }) => [
     lowestWins ? this.lowestWins : highestWins,
     if (target != null) endsAtScore(target),
-    if (rounds != null) roundCount(rounds),
+    if (categories > 0)
+      categoryCount(categories)
+    else if (rounds != null)
+      roundCount(rounds),
   ].join(' · ');
   String endsAtScore(int target);
   String roundCount(int n);
+  String categoryCount(int n);
   String get ownGameName;
   String get ownGameHint;
   String get renameGame;
@@ -180,6 +189,22 @@ abstract class Strings {
   String roundEnded(int n);
   String get scoreSheet;
   String get sheetTotal;
+
+  // A game scored by categories
+  String categoryName(ScoreCategory category);
+
+  /// How the points of [category] are counted.
+  String categoryHint(ScoreCategory category);
+  String continueWith(String category);
+  String nextCategory(String category);
+  String get seeSheet;
+  String get correctHint;
+  String stepOf(int n, int total);
+
+  /// A row of the sheet for a screen reader: "Science, Léa 13, Tom 21".
+  /// Without [points], it is still to be counted.
+  String sheetRow(String name, List<(String hero, int points)> points) =>
+      [name, for (final (hero, n) in points) '$hero $n'].join(', ');
   String get roundsLimit;
   String roundOf(int n, int total);
   String get lastRound;
@@ -398,6 +423,8 @@ class EnglishStrings extends Strings {
   @override
   String roundCount(int n) => n == 1 ? '1 round' : '$n rounds';
   @override
+  String categoryCount(int n) => '$n categories';
+  @override
   String get ownGameName => 'Name of the game (optional)';
   @override
   String get ownGameHint => 'With a name, it will be in the list next time';
@@ -422,6 +449,7 @@ class EnglishStrings extends Strings {
   @override
   String gameName(KnownGame game) => switch (game) {
     KnownGame.sixNimmt => '6 nimmt!',
+    KnownGame.sevenWonders => '7 Wonders',
     KnownGame.skyjo => 'Skyjo',
   };
   @override
@@ -520,6 +548,40 @@ class EnglishStrings extends Strings {
   String get scoreSheet => 'Score sheet';
   @override
   String get sheetTotal => 'Total';
+  @override
+  String categoryName(ScoreCategory category) => switch (category) {
+    ScoreCategory.military => 'Military',
+    ScoreCategory.treasury => 'Treasury',
+    ScoreCategory.wonder => 'Wonder',
+    ScoreCategory.civilian => 'Civilian',
+    ScoreCategory.science => 'Science',
+    ScoreCategory.commerce => 'Commerce',
+    ScoreCategory.guilds => 'Guilds',
+  };
+  @override
+  String categoryHint(ScoreCategory category) => switch (category) {
+    ScoreCategory.military =>
+      'Victory tokens, minus 1 per defeat. Can be negative.',
+    ScoreCategory.treasury => '1 point for every 3 coins.',
+    ScoreCategory.wonder => 'Points of the stages built.',
+    ScoreCategory.civilian => 'Blue cards.',
+    ScoreCategory.science =>
+      'All your science symbols, on Wonder stages too. For each kind, their '
+          'number squared: 1, 4, 9, 16, 25… Each set of 3 different '
+          'symbols: 7 points.',
+    ScoreCategory.commerce => 'Yellow cards.',
+    ScoreCategory.guilds => 'Purple cards.',
+  };
+  @override
+  String continueWith(String category) => 'Continue: $category';
+  @override
+  String nextCategory(String category) => 'Next: $category';
+  @override
+  String get seeSheet => 'See the sheet';
+  @override
+  String get correctHint => 'Tap a row to correct it';
+  @override
+  String stepOf(int n, int total) => '$n of $total';
   @override
   String get roundsLimit => 'Number of rounds (optional)';
   @override
@@ -765,6 +827,8 @@ class FrenchStrings extends Strings {
   @override
   String roundCount(int n) => n == 1 ? '1 manche' : '$n manches';
   @override
+  String categoryCount(int n) => '$n catégories';
+  @override
   String get ownGameName => 'Nom du jeu (facultatif)';
   @override
   String get ownGameHint =>
@@ -790,6 +854,7 @@ class FrenchStrings extends Strings {
   @override
   String gameName(KnownGame game) => switch (game) {
     KnownGame.sixNimmt => '6 qui prend\u00A0!',
+    KnownGame.sevenWonders => '7 Wonders',
     KnownGame.skyjo => 'Skyjo',
   };
   @override
@@ -896,6 +961,40 @@ class FrenchStrings extends Strings {
   String get scoreSheet => 'Feuille de score';
   @override
   String get sheetTotal => 'Total';
+  @override
+  String categoryName(ScoreCategory category) => switch (category) {
+    ScoreCategory.military => 'Conflits',
+    ScoreCategory.treasury => 'Trésor',
+    ScoreCategory.wonder => 'Merveille',
+    ScoreCategory.civilian => 'Civils',
+    ScoreCategory.science => 'Sciences',
+    ScoreCategory.commerce => 'Commerce',
+    ScoreCategory.guilds => 'Guildes',
+  };
+  @override
+  String categoryHint(ScoreCategory category) => switch (category) {
+    ScoreCategory.military =>
+      'Jetons victoire, moins 1 par défaite. Peut être négatif.',
+    ScoreCategory.treasury => '1 point pour 3 pièces.',
+    ScoreCategory.wonder => 'Points des étapes construites.',
+    ScoreCategory.civilian => 'Cartes bleues.',
+    ScoreCategory.science =>
+      'Tous vos symboles scientifiques, étapes de la merveille comprises. '
+          'Pour chaque sorte, leur nombre au carré\u00A0: 1, 4, 9, 16, 25… '
+          'Chaque groupe de 3 symboles différents\u00A0: 7 points.',
+    ScoreCategory.commerce => 'Cartes jaunes.',
+    ScoreCategory.guilds => 'Cartes violettes.',
+  };
+  @override
+  String continueWith(String category) => 'Continuer\u00A0: $category';
+  @override
+  String nextCategory(String category) => 'Suivant\u00A0: $category';
+  @override
+  String get seeSheet => 'Voir la feuille';
+  @override
+  String get correctHint => 'Touchez une ligne pour la corriger';
+  @override
+  String stepOf(int n, int total) => '$n sur $total';
   @override
   String get roundsLimit => 'Nombre de manches (facultatif)';
   @override

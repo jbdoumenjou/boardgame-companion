@@ -302,6 +302,49 @@ void main() {
       expect(game.history, isEmpty);
     });
 
+    test('a filed round is corrected in its place, after JSON too', () {
+      final g = game([0, 0])
+        ..fileRound([1, 2])
+        ..fileRound([0, 0])
+        ..fileRound([-3, 4]);
+      ScoreGame.fromJson(g.toJson()).correctRound(1, [5, 5]);
+      expect(g.sheet.first, [1, 2], reason: 'another game');
+      g
+        ..correctRound(1, [10, 0])
+        ..correctRound(3, [0, 1]);
+      final copy = ScoreGame.fromJson(g.toJson());
+      for (final g in [g, copy]) {
+        expect(g.sheet, [
+          [10, 0],
+          [0, 0],
+          [0, 1],
+        ]);
+        expect([for (final p in g.players) p.score], [10, 1]);
+        expect(g.round, 4);
+      }
+      // Undone one by one, as they were filed.
+      for (var i = 0; i < 3; i++) {
+        g.undo();
+      }
+      expect(g.history, isEmpty);
+      expect([for (final p in g.players) p.score], [0, 0]);
+    });
+
+    test('7 Wonders ends after its 7 categories', () {
+      final g = ScoreGame(
+        players: [Player(name: 'Léa', cat: 0)],
+        known: KnownGame.sevenWonders,
+        rounds: KnownGame.sevenWonders.rounds,
+      );
+      expect(g.categories, ScoreCategory.values);
+      for (var i = 0; i < 7; i++) {
+        expect(g.roundsOver, isFalse);
+        g.fileRound([1]);
+      }
+      expect(g.roundsOver, isTrue);
+      expect(game([0]).categories, isEmpty);
+    });
+
     test('a late player made 0 in earlier rounds', () {
       final g = game([0])
         ..add(0, 7)
