@@ -156,6 +156,55 @@ void main() {
     });
   }
 
+  for (final (size, scale, keyboard) in const [
+    (Size(360, 640), 1.0, 290.0),
+    (Size(360, 640), 2.0, 290.0),
+    (Size(780, 360), 1.0, 200.0),
+  ]) {
+    testWidgets('names suggested cover nothing in use: '
+        '${size.width}×${size.height}, text at $scale', (tester) async {
+      final heroes = Heroes();
+      for (final (i, name) in ['Groot', 'Greg', 'Grandpa', 'Gros'].indexed) {
+        heroes.remember(name, i);
+      }
+      final store = MemoryStore({ScorePage.heroesKey: heroes.toJson()});
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await open(tester, store);
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+      await tester.pumpAndSettle();
+      await tester.showKeyboard(heroField);
+      await tester.enterText(heroField, 'gr');
+      await tester.pumpAndSettle();
+
+      // Between the field and the button, or the keyboard.
+      final names = find.byType(ListView);
+      final button = find.widgetWithText(FilledButton, 'Begin the quest');
+      final pinned = button.evaluate().isNotEmpty;
+      final list = tester.getRect(names);
+      expect(list.top, greaterThanOrEqualTo(tester.getRect(heroField).bottom));
+      expect(
+        list.bottom,
+        lessThanOrEqualTo(
+          pinned ? tester.getRect(button).top : size.height - keyboard,
+        ),
+      );
+
+      // The last one is reached by scrolling.
+      final last = find.textContaining('New hero: gr', findRichText: true);
+      await tester.dragUntilVisible(last, names, const Offset(0, -40));
+      await tester.pumpAndSettle();
+      expect(last.hitTestable(), findsOneWidget);
+      if (!pinned) return;
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.text('Round 1'), findsOneWidget);
+      expect(saved(store).players.single.name, 'gr');
+    });
+  }
+
   testWidgets('a phone on its side keeps room to type a name', (tester) async {
     await open(tester, MemoryStore());
     tester.view.physicalSize = const Size(780, 360);

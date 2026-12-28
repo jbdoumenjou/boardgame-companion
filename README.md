@@ -51,8 +51,8 @@ iPhones and other phones: see the install guide in
     handle in front of a hero, or hold their card anywhere but the ✕ and
     drag it, to put the party in table order. Tap the handle to move them
     up or down.
-    "Begin the quest" stays at the bottom of the screen, and takes a name
-    still in the field.
+    "Begin the quest" stays at the bottom of the screen where there is room,
+    and takes a name still in the field.
   - **Score:** −10 −5 −1 +1 +5 +10 under each hero; hold one to repeat.
     Tap a score for any amount.
   - **Undo:** the bar under the screen, or the ↶ button, takes it back.
