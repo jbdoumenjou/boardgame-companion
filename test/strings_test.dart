@@ -155,6 +155,7 @@ List<String> everyText(Strings s) => [
   s.lastRound,
   s.thisRound(15),
   s.clearRound('Léa'),
+  s.changeSign('Léa'),
   s.newHero('Léa'),
   s.forgetHero('Léa'),
   s.forgotten('Léa'),

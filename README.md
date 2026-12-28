@@ -77,6 +77,8 @@ iPhones and other phones: see the install guide in
     takes everyone's points in table order; an empty field counts 0. Undo
     takes the whole round back, and keeps what you typed so you can
     correct it. Or use the buttons under each hero, then "Next round".
+    An iPhone's number keyboard has no minus sign: there, ± in each field
+    puts one.
   - **End:** optional, a goal or a number of rounds, whichever comes
     first. When the lowest wins, the goal is the limit. A game whose
     points are entered round by round ends with the round in which a hero

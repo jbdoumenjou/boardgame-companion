@@ -165,6 +165,7 @@ abstract class Strings {
   });
   String thisRound(int points);
   String clearRound(String name);
+  String changeSign(String name);
   String newHero(String name);
   String forgetHero(String name);
   String forgotten(String name);
@@ -498,6 +499,8 @@ class EnglishStrings extends Strings {
   String thisRound(int points) => '${points > 0 ? '+' : ''}$points this round';
   @override
   String clearRound(String name) => 'Clear the points of $name this round';
+  @override
+  String changeSign(String name) => 'Plus or minus for $name';
   @override
   String newHero(String name) => 'New hero: $name';
   @override
@@ -909,6 +912,8 @@ class FrenchStrings extends Strings {
   @override
   String clearRound(String name) =>
       'Effacer les points de $name pour cette manche';
+  @override
+  String changeSign(String name) => 'Plus ou moins pour $name';
   @override
   String newHero(String name) => 'Nouveau héros\u00A0: $name';
   @override
