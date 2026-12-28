@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:boardgame_companion/features/score/games.dart';
 import 'package:boardgame_companion/features/score/past_quests.dart';
 import 'package:boardgame_companion/features/score/score_game.dart';
@@ -145,5 +147,26 @@ void main() {
     ]);
     expect(back.all.last.ownName, 'Belote');
     expect(wins(back.all), ['Léa 1/2', 'Tom 1/2']);
+  });
+
+  test('an unreadable quest is left out, and kept as it was', () {
+    final saved = jsonDecode(PastQuests([skyjo, belote, any]).toJson()) as List;
+    final odd = [
+      {...saved[1] as Map<String, dynamic>, 'goal': 'teams'},
+      'not a quest',
+    ];
+    final past = PastQuests.fromJson(jsonEncode([saved[0], ...odd, saved[2]]));
+    expect(past.all, hasLength(2));
+    expect(wins(past.all), ['Arya 1/1', 'Léa 1/2', 'Tom 0/2']);
+
+    // Also once a quest is added to a copy, and after another trip.
+    final next = PastQuests.fromJson(
+      (PastQuests.copy(past)..add(belote)).toJson(),
+    );
+    expect([for (final q in next.all) q.ownName], ['Belote', null, null]);
+    expect(past.all, hasLength(2));
+    final written = jsonDecode(next.toJson()) as List;
+    expect(written, hasLength(5));
+    expect(written.sublist(3), odd);
   });
 }

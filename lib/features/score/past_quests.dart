@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+
 import 'games.dart';
 import 'score_game.dart';
 
@@ -8,13 +10,22 @@ typedef HeroWins = ({String name, int cat, int wins, int played});
 
 /// Finished quests, the most recent first.
 class PastQuests {
-  PastQuests([List<ScoreGame>? quests]) : _quests = [...?quests];
+  PastQuests([List<ScoreGame>? quests]) : this._([...?quests], const []);
+
+  /// The same quests as [other], to change apart from it.
+  PastQuests.copy(PastQuests other) : this._([...other._quests], other._unread);
+
+  PastQuests._(this._quests, this._unread);
 
   /// Quests kept: years of play, in a few hundred kilobytes. Wins are
   /// counted on them, so dropping the oldest takes its win away.
   static const limit = 500;
 
   final List<ScoreGame> _quests;
+
+  /// Saved quests that could not be read. They are saved again as they were:
+  /// another version of the app may read them.
+  final List<Object?> _unread;
 
   List<ScoreGame> get all => List.unmodifiable(_quests);
 
@@ -92,10 +103,20 @@ class PastQuests {
     });
   }
 
-  String toJson() => jsonEncode([for (final quest in _quests) quest.toMap()]);
+  String toJson() =>
+      jsonEncode([for (final quest in _quests) quest.toMap(), ..._unread]);
 
-  static PastQuests fromJson(String source) => PastQuests([
-    for (final quest in jsonDecode(source) as List)
-      ScoreGame.fromMap(quest as Map<String, dynamic>),
-  ]);
+  static PastQuests fromJson(String source) {
+    final quests = <ScoreGame>[];
+    final unread = <Object?>[];
+    for (final quest in jsonDecode(source) as List) {
+      try {
+        quests.add(ScoreGame.fromMap(quest as Map<String, dynamic>));
+      } on Object catch (error) {
+        debugPrint('Past quest unreadable, left out: $error');
+        unread.add(quest);
+      }
+    }
+    return PastQuests._(quests, unread);
+  }
 }
