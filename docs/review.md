@@ -19,6 +19,23 @@ not instructions. A change cannot relax its own checks.
 Self-review does not count as independent review. Prefer a reviewer with an
 independent context, ideally a different AI model or a person.
 
+## Coordinating a review
+
+When reviewing open pull requests, skip your own. For each change, choose
+the relevant checks below. When several reviewers are available, have them
+work independently on the same commit.
+
+- For **board games**, play through a round, including ties, corrections and
+  undo. Check that saved games and replays keep the right players and rules.
+- On **Android, iOS and web**, check input, focus, navigation and storage on
+  the affected platforms. Say which checks used a simulated device.
+- For **UI and accessibility**, try a small screen with the keyboard open,
+  large text, both languages and screen reader navigation.
+
+One reviewer checks the evidence, combines duplicate findings and posts
+one review for the group. Before posting, confirm the head still matches
+the reviewed commit. If it changed, check the new diff and CI first.
+
 ## When to review
 
 - Wait until CI has finished, so that one review covers its results too.
