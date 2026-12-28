@@ -26,11 +26,11 @@ void main() {
 
     // Three heroes of past quests, and a new one.
     for (final name in ['Arya', 'Saori', 'Olivia']) {
-      await tester.tap(find.widgetWithText(InputChip, name));
+      await tester.tap(find.widgetWithText(ActionChip, name));
       await tester.pumpAndSettle();
       await gif.shot(60);
     }
-    final field = find.widgetWithText(TextField, 'Hero name');
+    final field = find.widgetWithText(TextField, 'Player name');
     await tester.enterText(field, 'Tom');
     await tester.pumpAndSettle();
     await gif.shot(80);
@@ -54,6 +54,9 @@ void main() {
     await tester.pumpAndSettle();
     await gif.shot(100);
 
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+    await gif.shot(80);
     await tester.enterText(
       find.widgetWithText(TextField, 'Number of rounds (optional)'),
       '3',

@@ -127,11 +127,14 @@ void main() {
   testWidgets('7 Wonders: from the list to the records', (tester) async {
     final store = await open(tester);
     for (final name in ['Léa', 'Tom']) {
-      await tester.enterText(find.widgetWithText(TextField, 'Hero name'), name);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Player name'),
+        name,
+      );
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pump();
     }
-    await tap(tester, find.text('Any game'));
+    await tap(tester, find.text('Another game'));
     await tester.tap(find.text('7 Wonders').last);
     await tester.pumpAndSettle();
     expect(find.text('Highest wins · 7 categories'), findsOneWidget);
@@ -310,10 +313,10 @@ void main() {
       game: wonders(['Léa', 'Tom'], all.sublist(0, 2)),
     );
     await tap(tester, find.byIcon(Icons.more_vert));
-    await tap(tester, find.text('Add hero'));
+    await tap(tester, find.text('Add player'));
     await tester.enterText(find.byType(TextField), 'Ann');
     // Before the suggestions cover it.
-    await tester.tap(button('Add hero'));
+    await tester.tap(button('Add player'));
     await tester.pumpAndSettle();
     expect(row(tester, 'Military'), 'Military, Léa 10, Tom -3, Ann 0');
     await tap(tester, find.bySemanticsLabel(RegExp('^Military')));

@@ -43,14 +43,17 @@ iPhones and other phones: see the install guide in
 </p>
 
 - **Scores**: keep the score of any game in the Hall of Legends.
-  - **Party:** type each name; every hero gets a cat warrior, among 660.
-    One field finds or makes a hero: past heroes are suggested as you
-    type ("lea" finds Léa, with the same cat), then "+ New hero". The ✕
-    on a past hero's chip forgets them. "Same party as last time" brings
-    back everyone from the last quest of the chosen game. Drag the
-    handle in front of a hero, or hold their card anywhere but the ✕ and
-    drag it, to put the party in table order. Tap the handle to move them
-    up or down.
+  - **Play again:** the card on top plays the last game again in one tap,
+    with the same party and the game's current settings. It is there for a
+    game with a name, until someone joins a new party.
+  - **Party:** choose the game, then type each name; every hero gets a cat
+    warrior, among 660. One field finds or makes a hero: past heroes are
+    suggested as you type ("lea" finds Léa, with the same cat), then
+    "+ New hero". The button beside "Heroes of past quests" forgets one.
+    "Same party as last time" brings back everyone from the last quest of
+    the chosen game. Drag the handle in front of a hero, or hold their card
+    anywhere but the ✕ and drag it, to put the party in table order. Tap
+    the handle to move them up or down.
     "Begin the quest" stays at the bottom of the screen where there is room,
     and takes a name still in the field.
   - **Score:** −10 −5 −1 +1 +5 +10 under each hero; hold one to repeat.
@@ -63,7 +66,7 @@ iPhones and other phones: see the install guide in
     whole round, so you can go round the table, then move to their rank as
     the round ends. Highest or lowest wins.
   - **Game:** choose Skyjo, 6 nimmt! or 7 Wonders and its scoring is
-    set, or any game to set it yourself.
+    set. For another game, tap "Edit" to set it yourself.
   - **7 Wonders:** counted once, at the end, on a sheet with its 7
     categories. Type everyone's points for one, then "Next", with a
     reminder of how each is counted. The totals follow, and tapping a row

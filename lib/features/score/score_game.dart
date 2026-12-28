@@ -332,7 +332,7 @@ class LastParties {
   LastParties([Map<String, List<String>>? names]) : _names = {...?names};
 
   /// By the name of the [KnownGame], of the [OwnGame] after [_own], or
-  /// [_any].
+  /// [_any]. The game played last comes last.
   final Map<String, List<String>> _names;
 
   static const _any = 'any';
@@ -347,43 +347,48 @@ class LastParties {
   /// The last party of [game], null being any game; empty if none.
   List<String> of(GameRules? game) => _names[_key(game)] ?? const [];
 
-  void remember(ScoreGame game) =>
-      _names[switch (game.ownName) {
-        final name? => '$_own$name',
-        null => _key(game.known),
-      }] = [
-        for (final p in game.players) p.name,
-      ];
+  /// Whether [game] is the one played last.
+  bool isLast(GameRules game) => _names.keys.lastOrNull == _key(game);
 
-  /// Follows a game whose name changed.
-  void rename(OwnGame from, OwnGame to) {
-    final party = _names.remove(_key(from));
-    if (party != null) _names[_key(to)] = party;
-  }
-
-  /// Forgets the party of [game]. Returns it for [restore].
-  Map<String, List<String>> forgetGame(OwnGame game) {
-    final party = _names.remove(_key(game));
-    return {_key(game): ?party};
-  }
-
-  /// Takes the hero [name] out of every party. Returns those parties as
-  /// they were, for [restore].
-  Map<String, List<String>> forget(String name) {
-    final before = {
-      for (final MapEntry(:key, :value) in _names.entries)
-        if (value.contains(name)) key: value,
+  void remember(ScoreGame game) {
+    final key = switch (game.ownName) {
+      final name? => '$_own$name',
+      null => _key(game.known),
     };
-    for (final MapEntry(:key, :value) in before.entries) {
-      _names[key] = [
-        for (final other in value)
-          if (other != name) other,
-      ];
-    }
+    _names.remove(key);
+    _names[key] = [for (final p in game.players) p.name];
+  }
+
+  /// Follows a game whose name changed, in its place.
+  void rename(OwnGame from, OwnGame to) => restore({
+    for (final MapEntry(:key, :value) in _names.entries)
+      key == _key(from) ? _key(to) : key: value,
+  });
+
+  /// Forgets the party of [game]. Returns all of them as they were, for
+  /// [restore].
+  Map<String, List<String>> forgetGame(OwnGame game) {
+    final before = {..._names};
+    _names.remove(_key(game));
     return before;
   }
 
-  void restore(Map<String, List<String>> before) => _names.addAll(before);
+  /// Takes the hero [name] out of every party. Returns all of them as they
+  /// were, for [restore].
+  Map<String, List<String>> forget(String name) {
+    final before = {..._names};
+    _names.updateAll(
+      (_, party) => [
+        for (final other in party)
+          if (other != name) other,
+      ],
+    );
+    return before;
+  }
+
+  void restore(Map<String, List<String>> before) => _names
+    ..clear()
+    ..addAll(before);
 
   String toJson() => jsonEncode(_names);
 
