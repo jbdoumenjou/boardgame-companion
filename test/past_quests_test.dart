@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:boardgame_companion/features/score/games.dart';
 import 'package:boardgame_companion/features/score/past_quests.dart';
 import 'package:boardgame_companion/features/score/score_game.dart';
@@ -145,5 +147,71 @@ void main() {
     ]);
     expect(back.all.last.ownName, 'Belote');
     expect(wins(back.all), ['Léa 1/2', 'Tom 1/2']);
+  });
+
+  group('unreadable quests', () {
+    late List<dynamic> saved;
+    late List<Object?> odd;
+
+    setUp(() {
+      saved = jsonDecode(PastQuests([skyjo, belote, any]).toJson()) as List;
+      odd = [
+        {...saved[1] as Map<String, dynamic>, 'goal': 'teams'},
+        'not a quest',
+      ];
+    });
+
+    test('are left out, and kept as they were in their place', () {
+      final source = jsonEncode([odd[0], saved[0], odd[1], saved[2]]);
+      final past = PastQuests.fromJson(source);
+      expect(past.all, hasLength(2));
+      expect(wins(past.all), ['Arya 1/1', 'Léa 1/2', 'Tom 0/2']);
+      expect(past.toJson(), source);
+
+      // Also once a quest is added to a copy, and after another trip.
+      final next = PastQuests.fromJson(
+        (PastQuests.copy(past)..add(belote)).toJson(),
+      );
+      expect([for (final q in next.all) q.ownName], ['Belote', null, null]);
+      expect(past.toJson(), source);
+      expect(jsonDecode(next.toJson()), [
+        saved[1],
+        ...jsonDecode(source) as List,
+      ]);
+
+      // And around a quest deleted, then brought back.
+      final last = past.all.last;
+      final place = past.delete(last);
+      expect(past.toJson(), jsonEncode([odd[0], saved[0], odd[1]]));
+      past.restore(last, place);
+      expect(past.toJson(), source);
+    });
+
+    test('are kept too when the whole text is damaged', () {
+      final whole = jsonEncode(saved);
+      final cut = whole.substring(0, whole.length - 9);
+      for (final (source, kept) in [
+        (cut, cut),
+        ('{"version":2}', {'version': 2}),
+      ]) {
+        final past = PastQuests.fromJson(source);
+        expect(past.all, isEmpty);
+        final next = PastQuests.fromJson((past..add(belote)).toJson());
+        expect(next.all.single.ownName, 'Belote');
+        expect(jsonDecode(next.toJson()), [saved[1], kept]);
+      }
+    });
+
+    test('count in the limit, the oldest quest going first', () {
+      final past = PastQuests.fromJson(
+        jsonEncode([
+          odd[0],
+          for (var i = 1; i < PastQuests.limit; i++) saved[0],
+        ]),
+      )..add(belote);
+      final written = jsonDecode(past.toJson()) as List;
+      expect(written, hasLength(PastQuests.limit));
+      expect(written.take(2), [saved[1], odd[0]]);
+    });
   });
 }

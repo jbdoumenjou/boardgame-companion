@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:boardgame_companion/features/score/games.dart';
 import 'package:boardgame_companion/features/score/past_quests.dart';
 import 'package:boardgame_companion/features/score/score_game.dart';
@@ -318,6 +320,36 @@ void main() {
       findsOneWidget,
     );
     await expectAccessible(tester, 'no past quests');
+  });
+
+  testWidgets('an unreadable past quest does not take the others away', (
+    tester,
+  ) async {
+    final quests = [
+      for (final hero in ['Léa', 'Tom']) quest({hero: 12, 'Arya': 30}),
+    ];
+    final past = jsonDecode(PastQuests(quests).toJson()) as List;
+    final odd = {...past[1] as Map<String, dynamic>}..remove('players');
+    final store = MemoryStore({
+      ScorePage.pastKey: jsonEncode([past[0], odd]),
+      ScorePage.gameKey: quest({
+        'Léa': 12,
+        'Hugo': 100,
+      }, known: KnownGame.skyjo).toJson(),
+    });
+    await open(tester, store);
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('New party'));
+    await tap(tester, find.text('Records'));
+    expect(find.text('Skyjo'), findsWidgets);
+    expect(find.textContaining('Arya 30'), findsOneWidget);
+
+    // Deleting another quest keeps it too.
+    await tap(tester, find.textContaining('Arya 30'));
+    await tap(tester, find.text('Delete this quest'));
+    final written = jsonDecode(store.read(ScorePage.pastKey)!) as List;
+    expect(written, hasLength(2));
+    expect(written.last, odd);
   });
 
   group('no room to keep a finished quest:', () {
