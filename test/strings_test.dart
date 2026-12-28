@@ -108,6 +108,7 @@ List<String> everyText(Strings s) => [
   s.highestWins,
   s.lowestWins,
   s.beginQuest,
+  s.addPlayer,
   s.hallTitle,
   s.undo,
   s.endQuest,

@@ -90,8 +90,8 @@ class _ScorePageState extends State<ScorePage> {
   /// mistake, or the round undone to correct it.
   final _typed = <int, String>{};
 
-  /// Height of the undo bar: it covers the end of the Hall, which scrolls
-  /// that much further.
+  /// Height of the undo bar: it covers the end of the Hall or of the
+  /// settings, which scroll that much further.
   var _barHeight = 0.0;
 
   /// Whether a finished quest is being kept, before the next screen.
@@ -177,8 +177,8 @@ class _ScorePageState extends State<ScorePage> {
     );
   }
 
-  /// See [showUndoBar]. On the party screen, a bar may cover the button that
-  /// begins the quest: it [leaves].
+  /// See [showUndoBar]. On the party screen, a bar may cover the end of the
+  /// settings: it [leaves].
   void _showUndoBar(
     String text, {
     required VoidCallback onUndo,
@@ -263,6 +263,7 @@ class _ScorePageState extends State<ScorePage> {
   void _saveChanges() {
     // Undoing what came before could bring back what this replaces.
     _messenger.currentState!.removeCurrentSnackBar();
+    _barHeight = 0;
     _choose(_keepOwnGame(played: false));
   }
 
@@ -286,6 +287,8 @@ class _ScorePageState extends State<ScorePage> {
   }
 
   void _begin() {
+    // A name still in the field joins, as if added.
+    _addToParty(_name.text);
     for (final p in _party) {
       _heroes.remember(p.name, p.cat);
     }
@@ -833,9 +836,47 @@ class _ScorePageState extends State<ScorePage> {
     );
   }
 
+  /// Begins the quest, or says what it waits for.
+  Widget _beginButton(Strings s) => ValueListenableBuilder(
+    valueListenable: _name,
+    builder: (context, name, _) {
+      final ready = _party.isNotEmpty || name.text.trim().isNotEmpty;
+      return ConstrainedBox(
+        // Grows with large text instead of cutting it.
+        constraints: const BoxConstraints(
+          minHeight: 56,
+          minWidth: double.infinity,
+        ),
+        child: FilledButton.icon(
+          // Disabled, it is still to be read.
+          style: FilledButton.styleFrom(
+            disabledForegroundColor: Colors.white70,
+          ),
+          icon: Icon(ready ? Icons.auto_awesome : Icons.person_add_alt_1),
+          label: Text(
+            ready ? s.beginQuest : s.addPlayer,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontFamily: 'serif',
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          onPressed: ready ? _begin : null,
+        ),
+      );
+    },
+  );
+
   Widget _partyView(BuildContext context) {
     final s = Strings.of(context);
     final textTheme = Theme.of(context).textTheme;
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    // The button that begins stays in sight, above the keyboard. Where that
+    // would leave no room to type a name, it comes after the settings.
+    final roomy =
+        MediaQuery.heightOf(context) - keyboard >=
+        MediaQuery.textScalerOf(context).scale(320);
     final past = [
       for (final name in _heroes.names)
         if (!_party.any((p) => p.name == name)) name,
@@ -862,10 +903,23 @@ class _ScorePageState extends State<ScorePage> {
           const SizedBox(width: 8),
         ],
       ),
+      bottomNavigationBar: roomy
+          ? DecoratedBox(
+              decoration: const BoxDecoration(
+                border: Border(top: BorderSide(color: Colors.white24)),
+              ),
+              child: SafeArea(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(16, 12, 16, 12 + keyboard),
+                  child: _beginButton(s),
+                ),
+              ),
+            )
+          : null,
       body: SafeArea(
         // The order of the party is the order round the table.
         child: ReorderableListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(16).copyWith(bottom: 16 + _barHeight),
           buildDefaultDragHandles: false,
           onReorderItem: _move,
           proxyDecorator: (card, _, _) => _heldCard(card),
@@ -1050,23 +1104,7 @@ class _ScorePageState extends State<ScorePage> {
                   ),
                 ],
               ],
-              const SizedBox(height: 24),
-              ConstrainedBox(
-                // Grows with large text instead of cutting it.
-                constraints: const BoxConstraints(minHeight: 56),
-                child: FilledButton.icon(
-                  icon: const Icon(Icons.auto_awesome),
-                  label: Text(
-                    s.beginQuest,
-                    style: const TextStyle(
-                      fontFamily: 'serif',
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  onPressed: _party.isEmpty ? null : _begin,
-                ),
-              ),
+              if (!roomy) ...[const SizedBox(height: 24), _beginButton(s)],
             ],
           ),
           children: [
@@ -2162,7 +2200,11 @@ class _HeroNameField extends StatelessWidget {
         textCapitalization: TextCapitalization.words,
         textInputAction: TextInputAction.done,
         decoration: decoration,
-        // Done adds what was typed: a known hero if it names one.
+        // Done adds what was typed: a known hero if it names one. The keyboard
+        // stays for the next name, until Done with none.
+        onEditingComplete: () => controller.text.trim().isEmpty
+            ? focusNode.unfocus()
+            : controller.clearComposing(),
         onSubmitted: onName,
       ),
       optionsViewBuilder: (context, onSelected, options) => Align(

@@ -82,6 +82,100 @@ void main() {
     expect(find.text('Hugo'), findsNothing);
   });
 
+  testWidgets('names are typed one after the other, the last joins as is', (
+    tester,
+  ) async {
+    final store = MemoryStore();
+    await open(tester, store);
+    final waits = find.widgetWithText(FilledButton, 'Add a player');
+    expect(tester.widget<FilledButton>(waits).onPressed, isNull);
+    await tester.enterText(heroField, '  ');
+    await tester.pump();
+    expect(waits, findsOneWidget);
+
+    // The keyboard stays from one name to the next.
+    await addHero(tester, 'Léa');
+    expect(tester.testTextInput.isVisible, isTrue);
+    tester.testTextInput.enterText('Tom');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(find.byTooltip('Remove Tom'), findsOneWidget);
+
+    // Done with no name closes it.
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(tester.testTextInput.isVisible, isFalse);
+
+    // A name typed but not added is not lost.
+    await tester.enterText(heroField, 'Arya');
+    await tester.pump();
+    await tester.tap(find.text('Begin the quest'));
+    await tester.pumpAndSettle();
+    expect(
+      [for (final p in saved(store).players) p.name],
+      ['Léa', 'Tom', 'Arya'],
+    );
+  });
+
+  testWidgets('a single name is enough to begin', (tester) async {
+    final store = MemoryStore();
+    await open(tester, store);
+    await tester.enterText(heroField, 'Léa');
+    await tester.pump();
+    await tester.tap(find.text('Begin the quest'));
+    await tester.pumpAndSettle();
+    expect(saved(store).players.single.name, 'Léa');
+  });
+
+  for (final (size, scale, keyboard) in const [
+    (Size(360, 640), 1.0, 0.0),
+    (Size(360, 640), 1.0, 290.0),
+    (Size(360, 640), 2.0, 0.0),
+    (Size(780, 360), 1.0, 0.0),
+  ]) {
+    testWidgets('beginning needs no scrolling: ${size.width}×${size.height}, '
+        'text at $scale, keyboard of $keyboard', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await open(tester, MemoryStore());
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      for (final name in ['Léa', 'Tom', 'Arya', 'Saori']) {
+        await addHero(tester, name);
+      }
+      tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+      await tester.pumpAndSettle();
+      final button = tester.getRect(
+        find.widgetWithText(FilledButton, 'Begin the quest'),
+      );
+      expect(button.bottom, lessThanOrEqualTo(size.height - keyboard));
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('Begin the quest'));
+      await tester.pumpAndSettle();
+      expect(find.text('Round 1'), findsOneWidget);
+    });
+  }
+
+  testWidgets('a phone on its side keeps room to type a name', (tester) async {
+    await open(tester, MemoryStore());
+    tester.view.physicalSize = const Size(780, 360);
+    tester.view.devicePixelRatio = 1;
+    tester.view.viewInsets = const FakeViewPadding(bottom: 200);
+    await tester.pumpAndSettle();
+    await tester.showKeyboard(heroField);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(heroField).bottom, lessThanOrEqualTo(160));
+    // The button comes after the settings.
+    await addHero(tester, 'Léa');
+    await tester.scrollUntilVisible(
+      find.text('Begin the quest'),
+      50,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await begin(tester, []);
+    expect(find.text('Round 1'), findsOneWidget);
+  });
+
   testWidgets('heroes move up and down without dragging', (tester) async {
     await open(tester, MemoryStore());
     final names = ['Arya', 'Léa', 'Tom'];

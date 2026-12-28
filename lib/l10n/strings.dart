@@ -144,6 +144,7 @@ abstract class Strings {
   String get highestWins;
   String get lowestWins;
   String get beginQuest;
+  String get addPlayer;
   String get hallTitle;
   String get undo;
   String get endQuest;
@@ -458,6 +459,8 @@ class EnglishStrings extends Strings {
   String get lowestWins => 'Lowest wins';
   @override
   String get beginQuest => 'Begin the quest';
+  @override
+  String get addPlayer => 'Add a player';
   @override
   String get hallTitle => 'Hall of Legends';
   @override
@@ -863,6 +866,8 @@ class FrenchStrings extends Strings {
   String get lowestWins => 'Le plus bas gagne';
   @override
   String get beginQuest => 'Commencer la quête';
+  @override
+  String get addPlayer => 'Ajoutez un joueur';
   @override
   String get hallTitle => 'Salle des légendes';
   @override

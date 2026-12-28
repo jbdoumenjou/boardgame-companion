@@ -369,7 +369,7 @@ void main() {
       await finish(tester);
       await tap(tester, find.text('New party'));
       await tap(tester, find.text('Leave anyway'));
-      expect(find.text('Begin the quest'), findsOneWidget);
+      expect(find.text('Summon the party'), findsOneWidget);
       expect(store.disk, isNot(contains(ScorePage.gameKey)));
       // In the records until the app closes.
       await open(tester, store);
