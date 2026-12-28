@@ -149,6 +149,12 @@ class ScoreGame {
     return points;
   }
 
+  /// Whether anyone has points in the round being played. Points given and
+  /// taken back leave none, only changes to undo.
+  bool get roundScored =>
+      [for (var i = 0; i < players.length; i++) roundPoints(i)]
+          .any((points) => points != 0);
+
   /// Files the current round; it needs at least one change.
   void endRound() {
     if (roundStarted) _history.add(roundEnd);
