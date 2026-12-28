@@ -777,7 +777,7 @@ void main() {
     await tester.tap(end);
     await tester.pumpAndSettle();
     expect(scores(), [21, -2, 0]);
-  });
+  }, variant: TargetPlatformVariant.mobile());
 
   testWidgets('a round waits for a negative score to be finished', (
     tester,

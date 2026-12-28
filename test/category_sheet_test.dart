@@ -84,6 +84,46 @@ Future<void> type(WidgetTester tester, List<int> points) async {
 }
 
 void main() {
+  testWidgets('an iPhone, without a minus key, has a button for it', (
+    tester,
+  ) async {
+    final store = await open(tester, game: wonders(['Léa', 'Tom']));
+    await tap(tester, button('Enter the points'));
+    final sign = find.byTooltip('Plus or minus for Tom');
+    await expectAccessible(tester, 'plus or minus');
+
+    // Before the digits, as on paper, with the keyboard ready for them.
+    await tester.tap(sign);
+    await tester.pump();
+    expect(find.widgetWithText(TextField, '-'), findsOneWidget);
+    expect(
+      tester.widget<FilledButton>(button('Next: Treasury')).onPressed,
+      isNull,
+    );
+    tester.testTextInput.enterText('-3');
+    await tester.pump();
+
+    // Or after them, and back.
+    await tester.tap(sign);
+    await tester.pump();
+    expect(find.widgetWithText(TextField, '-3'), findsNothing);
+    await tester.tap(sign);
+    await tester.pump();
+    await tap(tester, button('Next: Treasury'));
+    expect(saved(store).sheet, [
+      [0, -3],
+    ]);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  testWidgets('an Android phone has a minus key, and no button', (
+    tester,
+  ) async {
+    await open(tester, game: wonders(['Léa', 'Tom']));
+    await tap(tester, button('Enter the points'));
+    expect(field('Tom'), findsOneWidget);
+    expect(find.byTooltip('Plus or minus for Tom'), findsNothing);
+  });
+
   testWidgets('7 Wonders: from the list to the records', (tester) async {
     final store = await open(tester);
     for (final name in ['Léa', 'Tom']) {
