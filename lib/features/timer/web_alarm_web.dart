@@ -21,7 +21,6 @@ class _BrowserAlarm implements WebAlarm {
     _awake = on;
     if (on) {
       _wake();
-      _sound();
     } else {
       _lock?.release();
       _lock = null;
@@ -59,7 +58,8 @@ class _BrowserAlarm implements WebAlarm {
 
   /// The sound, woken if the browser put it to sleep, and its ring loaded
   /// ahead: once, unless it failed, so the next start tries again.
-  void _sound() {
+  @override
+  void prepareRing() {
     final audio = _audio ??= web.AudioContext();
     if (audio.state == 'suspended') audio.resume();
     if (_ring == null && !_loading) _load(audio);

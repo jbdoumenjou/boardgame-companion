@@ -19,6 +19,9 @@ class FakeAlarm implements WebAlarm {
   void keepAwake(bool on) => log.add('keepAwake $on');
 
   @override
+  void prepareRing() => log.add('prepareRing');
+
+  @override
   Future<void> ring() async => log.add('ring');
 }
 
@@ -496,7 +499,7 @@ void main() {
       await openWeb(tester);
       await tester.tap(find.text('Start'));
       await wait(tester, 10);
-      expect(alarm.log, ['keepAwake true']);
+      expect(alarm.log, ['keepAwake true', 'prepareRing']);
       await tester.tap(find.text('Pause'));
       await tester.pump();
       expect(alarm.log.last, 'keepAwake false');
@@ -506,8 +509,10 @@ void main() {
       expect(find.text("Time's up!"), findsOneWidget);
       expect(alarm.log, [
         'keepAwake true',
+        'prepareRing',
         'keepAwake false',
         'keepAwake true',
+        'prepareRing',
         'keepAwake false',
         'ring',
       ]);
@@ -520,7 +525,7 @@ void main() {
       await tester.tap(find.text('Start'));
       await wait(tester, 1);
       await tester.pumpWidget(const SizedBox());
-      expect(alarm.log, ['keepAwake true', 'keepAwake false']);
+      expect(alarm.log, ['keepAwake true', 'prepareRing', 'keepAwake false']);
     });
   });
 }

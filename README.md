@@ -97,6 +97,8 @@ iPhones and other phones: see the install guide in
     them. The victory screen says "3rd win at Skyjo".
   - **Large text** and **saved** games: a game survives the phone closing
     the app.
+  - The screen stays on during a quest, where the phone allows it, until
+    10 minutes go by without a touch.
 
 <p align="center">
   <img src="docs/images/scores.gif" alt="Arya, Saori and Olivia are picked from past heroes, and Tom is made with + New hero, then dragged to second place at the table, for 3 rounds. In the Hall of Legends, points are added round the table: the crown follows the leader while the rows keep their place, and Next round slides them to their rank. A second round, the score sheet, the last round, then Arya triumphs, with a first win" width="300">

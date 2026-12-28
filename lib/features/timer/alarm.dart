@@ -3,14 +3,18 @@ import 'package:flutter/services.dart';
 import 'web_alarm.dart';
 
 /// What Flutter cannot do alone: play the timer's music and ring, and
-/// keep the screen on while the sand runs. Answered by MainActivity on
-/// Android; on the web, the browser rings and keeps the screen on, with
-/// no music; elsewhere, nothing.
+/// keep the screen on while the sand runs or a quest is scored. Answered
+/// by MainActivity on Android; on the web, the browser rings and keeps the
+/// screen on, with no music; elsewhere, nothing.
 class Alarm {
   static const channel = MethodChannel('boardgame_companion/alarm');
 
   /// The browser's side on the web, null elsewhere; tests replace it.
   static WebAlarm? web = webAlarm();
+
+  /// Readies [ring] on the web, from the tap that starts the sand. Android
+  /// needs nothing.
+  static void prepareRing() => web?.prepareRing();
 
   /// A snail phone ringing, "purupurupuru… gacha!": the time is up.
   static Future<void> ring() async {
