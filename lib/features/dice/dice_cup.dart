@@ -42,6 +42,23 @@ class DiceCup {
     _clear();
   }
 
+  /// The dice as players write them: "3d20".
+  String get notation => '${_count}d$_sides';
+
+  /// Takes the dice of a [notation]. Anything else changes nothing.
+  void take(String notation) {
+    final dice = RegExp(r'^(\d{1,3})d(\d{1,3})$').firstMatch(notation);
+    if (dice == null) return;
+    final [count, sides] = [
+      for (final i in [1, 2]) int.parse(dice[i]!),
+    ];
+    if (count < minCount || count > maxCount) return;
+    if (!sidesOptions.contains(sides)) return;
+    _count = count;
+    _sides = sides;
+    _clear();
+  }
+
   /// The face of each die, in a stable order; empty until the first roll.
   List<int> get values => List.unmodifiable(_values);
   bool get hasRolled => _values.isNotEmpty;

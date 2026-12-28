@@ -36,6 +36,7 @@ iPhones and other phones: see the install guide in
     in Yahtzee.
   - **Turns:** a badge counts the rolls; the ↻ button starts a new turn.
   - **Dice pools:** with 3 dice or more, a count per face.
+  - The number and kind of dice are kept for the next time.
   - **Help:** the ? button explains it all in a few lines.
 
 <p align="center">
@@ -104,7 +105,7 @@ iPhones and other phones: see the install guide in
 
 - **Sand timer**: a turn timer for Pictionary, Time's Up or Boggle.
   - Pick 30 s, 1, 2, 3 or 5 minutes, then tap the hourglass or the big
-    button to start or pause.
+    button to start or pause. The duration is kept for the next time.
   - A snail phone with a cat's face sits on the glass, and tiny cats
     tumble through the neck with the sand. The glass turns red for the
     last 5 seconds. Then the snail rings, "purupurupuru… gacha!", and

@@ -114,4 +114,30 @@ void main() {
       ..sides = 8;
     expect(cup.rolls, 0);
   });
+
+  test('takes the dice of a notation, and nothing else', () {
+    final cup = DiceCup(random: Random(6))..roll();
+    expect(cup.notation, '2d6');
+
+    // Too few, too many, no such die, no notation: the roll stays too.
+    for (final text in [
+      '',
+      '0d6',
+      '21d6',
+      '3d7',
+      '3d',
+      'd6',
+      '3d6 ',
+      '9999d6',
+    ]) {
+      cup.take(text);
+      expect(cup.notation, '2d6', reason: '"$text"');
+      expect(cup.hasRolled, isTrue, reason: '"$text"');
+    }
+
+    cup.take('20d100');
+    expect((cup.count, cup.sides), (20, 100));
+    expect(cup.notation, '20d100');
+    expect(cup.hasRolled, isFalse);
+  });
 }

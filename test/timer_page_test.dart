@@ -407,6 +407,38 @@ void main() {
     expect(calls.where((c) => c.startsWith('music ')), isNotEmpty);
   });
 
+  testWidgets('comes back with the duration last chosen', (tester) async {
+    final store = MemoryStore();
+    Future<void> visit() async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(localized(const TimerPage(), store: store));
+    }
+
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.6;
+    addTearDown(tester.view.reset);
+    await visit();
+    expect(find.text('1:00'), findsOneWidget);
+    await tester.tap(find.text('3 min'));
+    await tester.pump();
+
+    await visit();
+    expect(find.text('3:00'), findsOneWidget);
+    expect(
+      tester
+          .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, '3 min'))
+          .selected,
+      isTrue,
+    );
+
+    // Unreadable, or no longer offered: the usual minute.
+    for (final seconds in ['soon', '45']) {
+      await store.write(TimerPage.secondsKey, seconds);
+      await visit();
+      expect(find.text('1:00'), findsOneWidget, reason: seconds);
+    }
+  });
+
   testWidgets('the music can be turned off, and stays off', (tester) async {
     final store = MemoryStore();
     tester.view.physicalSize = const Size(1080, 2400);

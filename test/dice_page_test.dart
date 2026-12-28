@@ -8,6 +8,8 @@ import 'package:boardgame_companion/features/dice/die_face.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:boardgame_companion/shared/store.dart';
+
 import 'helpers.dart';
 
 void main() {
@@ -136,6 +138,40 @@ void main() {
     for (final label in dieLabels(tester)) {
       expect(valueOf(label), inInclusiveRange(1, 20));
     }
+  });
+
+  testWidgets('comes back with the dice last chosen', (tester) async {
+    final store = MemoryStore();
+    Future<void> visit() async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(
+        localized(DicePage(random: Random(42)), store: store),
+      );
+    }
+
+    ChoiceChip chip(String label) =>
+        tester.widget(find.widgetWithText(ChoiceChip, label));
+
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.6;
+    addTearDown(tester.view.reset);
+    await visit();
+    await tester.tap(find.byTooltip('More dice'));
+    await tester.pump();
+    await tester.tap(find.text('d20'));
+    await tester.pump();
+
+    await visit();
+    expect(find.text('3 dice'), findsOneWidget);
+    expect(chip('d20').selected, isTrue);
+    await roll(tester);
+    expect(dieLabels(tester), hasLength(3));
+
+    // Unreadable: the usual dice.
+    await store.write(DicePage.diceKey, '99d7');
+    await visit();
+    expect(find.text('2 dice'), findsOneWidget);
+    expect(chip('d6').selected, isTrue);
   });
 
   testWidgets('a single die is shown alone, without total or holding', (
