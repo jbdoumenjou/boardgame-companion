@@ -1301,6 +1301,40 @@ void main() {
     expect([for (final p in game.players) p.cat], cats);
   });
 
+  testWidgets('a forgotten hero leaves the names suggested', (tester) async {
+    final heroes = Heroes()
+      ..remember('Mamie', 7)
+      ..remember('Tom', 3);
+    final store = MemoryStore({ScorePage.heroesKey: heroes.toJson()});
+    await open(tester, store);
+    final suggestion = find.widgetWithText(ListTile, 'Mamie');
+    final asNew = find.textContaining('New hero: Mamie', findRichText: true);
+    Future<void> leaveField() async {
+      FocusManager.instance.primaryFocus!.unfocus();
+      await tester.pumpAndSettle();
+    }
+
+    await tester.enterText(heroField, 'Mamie');
+    await tester.pumpAndSettle();
+    expect(suggestion, findsOneWidget);
+    await leaveField();
+
+    // The text is the same, but it names nobody known any more.
+    await forget(tester, 'Mamie');
+    await tester.showKeyboard(heroField);
+    await tester.pumpAndSettle();
+    expect(suggestion, findsNothing);
+    expect(asNew, findsOneWidget);
+    await leaveField();
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    await tester.showKeyboard(heroField);
+    await tester.pumpAndSettle();
+    expect(suggestion, findsOneWidget);
+    expect(asNew, findsNothing);
+  });
+
   testWidgets('a forgotten game or party is not played again', (tester) async {
     final store = MemoryStore();
     await open(tester, store);

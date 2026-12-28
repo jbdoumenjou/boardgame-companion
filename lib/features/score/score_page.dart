@@ -2348,7 +2348,7 @@ class _HeroNameField extends StatelessWidget {
             : controller.clearComposing(),
         onSubmitted: onName,
       ),
-      optionsViewBuilder: (context, onSelected, options) => Align(
+      optionsViewBuilder: (context, onSelected, _) => Align(
         alignment: Alignment.topLeft,
         child: Material(
           color: const Color(0xFF2A1B3D),
@@ -2360,7 +2360,9 @@ class _HeroNameField extends StatelessWidget {
               padding: EdgeInsets.zero,
               shrinkWrap: true,
               children: [
-                for (final choice in options)
+                // Not the options: they are kept until the text changes,
+                // even once their hero is forgotten.
+                for (final choice in _choices(controller.text))
                   ListTile(
                     leading: CatAvatar(
                       look: CatLook.forIndex(

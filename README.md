@@ -44,8 +44,9 @@ iPhones and other phones: see the install guide in
 
 - **Scores**: keep the score of any game in the Hall of Legends.
   - **Play again:** the card on top plays the last game again in one tap,
-    with the same party and the game's current settings. It is there for a
-    game with a name, until someone joins a new party.
+    with the same party. Skyjo and the like start with their usual settings,
+    a game of your own with its saved ones. The card is there for a game
+    with a name, until someone joins a new party.
   - **Party:** choose the game, then type each name; every hero gets a cat
     warrior, among 660. One field finds or makes a hero: past heroes are
     suggested as you type ("lea" finds Léa, with the same cat), then
