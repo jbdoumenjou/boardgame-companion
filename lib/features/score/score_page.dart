@@ -16,6 +16,7 @@ import 'past_quests_page.dart';
 import 'points_fields.dart';
 import 'score_game.dart';
 import 'score_sheet.dart';
+import 'stays_awake.dart';
 import 'undo_bar.dart';
 
 /// Keeps the score of any game: gather a party of cat heroes, then add and
@@ -674,8 +675,11 @@ class _ScorePageState extends State<ScorePage> {
             final game = _game;
             if (game == null) return _partyView(context);
             if (game.finished) return _victoryView(context, game);
-            if (game.categories.isNotEmpty) return _sheetView(context, game);
-            return _hallView(context, game);
+            return StaysAwake(
+              child: game.categories.isNotEmpty
+                  ? _sheetView(context, game)
+                  : _hallView(context, game),
+            );
           },
         ),
       ),

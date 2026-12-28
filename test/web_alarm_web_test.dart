@@ -131,6 +131,7 @@ void main() {
     expect(locks, ['request screen']);
     alarm.keepAwake(false);
     expect(locks, ['request screen', 'release']);
+    expect(fetched, isEmpty, reason: 'the ring is for the sand timer');
   });
 
   test('stopped before the browser answers, the screen sleeps', () async {
@@ -157,11 +158,11 @@ void main() {
 
   test('rings ring.wav, loaded once, as soon as the sand starts', () async {
     final alarm = webAlarm()!;
-    alarm.keepAwake(true);
+    alarm.prepareRing();
     expect(fetched, ['ring.wav'], reason: 'ready by the end');
     await settle();
     await alarm.ring();
-    alarm.keepAwake(true);
+    alarm.prepareRing();
     await alarm.ring();
     expect(fetched, ['ring.wav']);
     expect(played, 2);
@@ -170,7 +171,7 @@ void main() {
   test('without ring.wav, rings silently', () async {
     answers = [Future.value(missing())];
     final alarm = webAlarm()!;
-    alarm.keepAwake(true);
+    alarm.prepareRing();
     await settle();
     await alarm.ring();
     expect(played, 0);
@@ -185,14 +186,14 @@ void main() {
   test('a failed download is tried again at the next start', () async {
     answers = [Future.value(missing())];
     final alarm = webAlarm()!;
-    alarm.keepAwake(true);
+    alarm.prepareRing();
     await settle();
     await alarm.ring();
     await settle();
     expect(played, 0);
     expect(fetched, ['ring.wav'], reason: 'not again when the time is up');
 
-    alarm.keepAwake(true);
+    alarm.prepareRing();
     await settle();
     await alarm.ring();
     expect(fetched, ['ring.wav', 'ring.wav']);
@@ -203,10 +204,10 @@ void main() {
     final slow = Completer<web.Response>();
     answers = [slow.future];
     final alarm = webAlarm()!;
-    alarm.keepAwake(true);
+    alarm.prepareRing();
     await alarm.ring();
     // The next turn starts, then the sound arrives.
-    alarm.keepAwake(true);
+    alarm.prepareRing();
     slow.complete(web.Response(wav().toJS));
     await settle();
     expect(played, 0, reason: 'not in the next turn');

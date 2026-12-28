@@ -129,6 +129,7 @@ class _TimerPageState extends State<TimerPage> with TickerProviderStateMixin {
         ..stop()
         ..start();
       Alarm.keepAwake(true);
+      Alarm.prepareRing();
       if (_music) Alarm.music(_timer.tempo);
     }
     HapticFeedback.mediumImpact();

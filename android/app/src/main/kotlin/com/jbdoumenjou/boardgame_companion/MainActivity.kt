@@ -38,7 +38,7 @@ class MainActivity : FlutterActivity() {
                 }
             }
 
-        // The sand timer's sounds and screen lock, see lib/features/timer/alarm.dart.
+        // The sand timer's sounds, and the screen lock, see lib/features/timer/alarm.dart.
         MethodChannel(messenger, "boardgame_companion/alarm")
             .setMethodCallHandler { call, result ->
                 try {
