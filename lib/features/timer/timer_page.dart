@@ -32,12 +32,15 @@ class TimerPage extends StatefulWidget {
   /// Where the music choice is kept: "off" once turned off.
   static const musicKey = 'timer_music';
 
+  /// Where the duration last chosen is kept, in seconds.
+  static const secondsKey = 'timer_seconds';
+
   @override
   State<TimerPage> createState() => _TimerPageState();
 }
 
 class _TimerPageState extends State<TimerPage> with TickerProviderStateMixin {
-  final _timer = SandTimer(const Duration(minutes: 1));
+  late final _timer = SandTimer(Duration(seconds: _savedSeconds ?? 60));
   late final Ticker _ticker = createTicker(_tick);
   late final AnimationController _flash = AnimationController(
     vsync: this,
@@ -51,6 +54,12 @@ class _TimerPageState extends State<TimerPage> with TickerProviderStateMixin {
   int? _lastSecond;
   late final Store _store = StoreScope.of(context);
   late bool _music = widget.music && _store.read(TimerPage.musicKey) != 'off';
+
+  /// The duration last chosen; null if none, or no longer offered.
+  int? get _savedSeconds {
+    final seconds = int.tryParse(_store.read(TimerPage.secondsKey) ?? '');
+    return SandTimer.presets.contains(seconds) ? seconds : null;
+  }
 
   // Hidden (another app, the home screen, the screen locked): the sand
   // waits, as nobody would hear the ring. Back, a tap resumes it. Not on
@@ -155,6 +164,7 @@ class _TimerPageState extends State<TimerPage> with TickerProviderStateMixin {
     _flash.reset();
     _ringing.reset();
     setState(() => _timer.total = Duration(seconds: seconds));
+    _store.tryWrite(TimerPage.secondsKey, '$seconds');
   }
 
   @override

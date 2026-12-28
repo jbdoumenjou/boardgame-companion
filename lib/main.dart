@@ -16,7 +16,9 @@ const storeKeys = {
   LanguageSetting.key,
   ...ScorePage.keys,
   TimerPage.musicKey,
+  TimerPage.secondsKey,
   DicePage.soundKey,
+  DicePage.diceKey,
   FirstPlayerPage.orderKey,
 };
 

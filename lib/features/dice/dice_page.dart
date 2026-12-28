@@ -24,12 +24,16 @@ class DicePage extends StatefulWidget {
   /// Whether the dice rattle aloud in the cup: 'on' (default) or 'off'.
   static const soundKey = 'dice_sound';
 
+  /// The dice last chosen, as a [DiceCup.notation].
+  static const diceKey = 'dice_chosen';
+
   @override
   State<DicePage> createState() => _DicePageState();
 }
 
 class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
-  late final DiceCup _cup = DiceCup(random: widget.random ?? Random.secure());
+  late final DiceCup _cup = DiceCup(random: widget.random ?? Random.secure())
+    ..take(_store.read(DicePage.diceKey) ?? '');
   late final AnimationController _shake =
       AnimationController(vsync: this, duration: rollDuration)
         ..addListener(() => setState(() {}))
@@ -157,9 +161,14 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
     HapticFeedback.mediumImpact();
   }
 
-  void _setCount(int count) => _clearTable(() => _cup.count = count);
+  void _setCount(int count) => _choose(() => _cup.count = count);
 
-  void _setSides(int sides) => _clearTable(() => _cup.sides = sides);
+  void _setSides(int sides) => _choose(() => _cup.sides = sides);
+
+  void _choose(void Function() change) {
+    _clearTable(change);
+    _store.tryWrite(DicePage.diceKey, _cup.notation);
+  }
 
   void _reset() {
     _clearTable(_cup.reset);
