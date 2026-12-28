@@ -316,7 +316,7 @@ class _ScorePageState extends State<ScorePage> {
     if (played.history.isEmpty) return _open(next);
     _messenger.currentState!.removeCurrentSnackBar();
     played.finishedAt ??= widget.now();
-    final past = PastQuests(_pastQuests.all)..add(played);
+    final past = PastQuests.copy(_pastQuests)..add(played);
     setState(() => _leaving = true);
     final kept = await _store.tryWrite(ScorePage.pastKey, past.toJson());
     // The phone's storage reads back even what it failed to write.
@@ -1358,7 +1358,7 @@ class _ScorePageState extends State<ScorePage> {
   String _winCount(Strings s, ScoreGame game, String winner) {
     final name = s.questGame(game);
     // As the records will be once it is kept: the oldest quest may go.
-    final past = PastQuests(_pastQuests.all)..add(game);
+    final past = PastQuests.copy(_pastQuests)..add(game);
     final wins = PastQuests.wins(past.of(name == null ? null : game));
     final hero = wins.firstWhere((h) => Heroes.same(h.name, winner));
     return s.nthWin(hero.wins, name);
