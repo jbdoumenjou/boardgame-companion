@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
 
 import '../timer/alarm.dart';
@@ -30,22 +31,17 @@ class _StaysAwakeState extends State<StaysAwake> {
   void initState() {
     super.initState();
     _lifecycle = AppLifecycleListener(onHide: _sleep, onShow: _wake);
-    // Every touch in the app, those on a sheet above the screen too.
+    // Every touch in the app, those on a sheet above the screen too. A screen
+    // reader's taps are no touches: they come as actions.
     GestureBinding.instance.pointerRouter.addGlobalRoute(_touched);
-    _wake();
-  }
-
-  /// The screen changed. A screen reader's taps are no touches, but they
-  /// lead here.
-  @override
-  void didUpdateWidget(StaysAwake oldWidget) {
-    super.didUpdateWidget(oldWidget);
+    SemanticsBinding.instance.addSemanticsActionListener(_acted);
     _wake();
   }
 
   @override
   void dispose() {
     GestureBinding.instance.pointerRouter.removeGlobalRoute(_touched);
+    SemanticsBinding.instance.removeSemanticsActionListener(_acted);
     _lifecycle.dispose();
     _sleep();
     super.dispose();
@@ -54,6 +50,8 @@ class _StaysAwakeState extends State<StaysAwake> {
   void _touched(PointerEvent event) {
     if (event is PointerDownEvent) _wake();
   }
+
+  void _acted(SemanticsActionEvent _) => _wake();
 
   void _wake() {
     if (_patience == null) Alarm.keepAwake(true);

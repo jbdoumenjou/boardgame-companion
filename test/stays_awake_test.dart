@@ -1,4 +1,4 @@
-import 'dart:ui' show SemanticsAction;
+import 'dart:ui' show SemanticsAction, SemanticsActionEvent;
 
 import 'package:boardgame_companion/features/score/games.dart';
 import 'package:boardgame_companion/features/score/score_game.dart';
@@ -131,12 +131,21 @@ void main() {
     final semantics = tester.ensureSemantics();
     await open(tester, quest());
     await tester.pump(nearly);
-    final plus = find.semantics.byAction(SemanticsAction.tap).evaluate();
-    final five = plus.firstWhere((node) => node.label.contains('5'));
-    five.owner!.performAction(five.id, SemanticsAction.tap);
+    final five = find.semantics
+        .byAction(SemanticsAction.tap)
+        .evaluate()
+        .firstWhere((node) => node.label == '+5');
+    tester.platformDispatcher.onSemanticsActionEvent!(
+      SemanticsActionEvent(
+        type: SemanticsAction.tap,
+        viewId: tester.view.viewId,
+        nodeId: five.id,
+      ),
+    );
     await tester.pump();
     await tester.pump(nearly);
     expect(alarm.log, [true]);
+    expect(find.bySemanticsLabel(RegExp('Arya, 5 points')), findsOneWidget);
     semantics.dispose();
   });
 
@@ -154,6 +163,32 @@ void main() {
     expect(alarm.log, [true, false]);
     become([AppLifecycleState.inactive, AppLifecycleState.resumed]);
     expect(alarm.log, [true, false, true]);
+  });
+
+  testWidgets('a new layout is no touch', (tester) async {
+    await open(tester, quest());
+    await tester.pump(StaysAwake.patience);
+    tester.view.physicalSize = const Size(1100, 2400);
+    await tester.pumpAndSettle();
+    expect(alarm.log, [true, false]);
+  });
+
+  testWidgets('a new layout while hidden changes nothing', (tester) async {
+    await open(tester, quest());
+    void become(AppLifecycleState state) =>
+        tester.binding.handleAppLifecycleStateChanged(state);
+    addTearDown(tester.binding.resetInternalState);
+
+    become(AppLifecycleState.inactive);
+    become(AppLifecycleState.hidden);
+    tester.view.physicalSize = const Size(1000, 2200);
+    await tester.pump();
+    expect(alarm.log, [true, false]);
+
+    become(AppLifecycleState.inactive);
+    become(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(alarm.log, [true, false, true], reason: 'asked once');
   });
 
   testWidgets('on Android, it goes through the phone', (tester) async {
