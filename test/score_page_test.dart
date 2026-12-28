@@ -1587,10 +1587,112 @@ void main() {
     expect(find.text('Highest wins · Ends at 1000'), findsOneWidget);
     expect(await listed(tester, 'Belote'), isNot(contains('Blote')));
 
-    // Its last party follows it.
+    // Its last party follows it, and it is still the game chosen.
     await reopen(tester, store);
-    await choose(tester, 'Another game', 'Belote');
+    expect(find.text('Belote'), findsOneWidget);
+    expect(find.text('Highest wins · Ends at 1000'), findsOneWidget);
     expect(find.text('Same party as last time\nLéa, Tom'), findsOneWidget);
+  });
+
+  testWidgets('the party being made comes back, until its quest begins', (
+    tester,
+  ) async {
+    final store = MemoryStore();
+    await open(tester, store);
+    for (final name in ['Léa', 'Hugo', 'Tom', 'Ann']) {
+      await addHero(tester, name);
+    }
+    await choose(tester, 'Another game', 'Skyjo');
+    await tapVisible(tester, find.byTooltip('Remove Hugo'));
+    await reopen(tester, store);
+    expect(find.text('Hugo'), findsNothing);
+    await tapVisible(tester, handles.last);
+    await tester.tap(find.text('Move up'));
+    await tester.pumpAndSettle();
+
+    await reopen(tester, store);
+    expect(shownOrder(tester, ['Léa', 'Tom', 'Ann']), ['Léa', 'Ann', 'Tom']);
+    expect(find.text('Skyjo'), findsOneWidget);
+    await begin(tester, []);
+    final game = saved(store);
+    expect([for (final p in game.players) p.name], ['Léa', 'Ann', 'Tom']);
+    // Each with the cat they had: Hugo's is not given again.
+    expect([for (final p in game.players) p.cat], [0, 3, 2]);
+    expect(game.known, KnownGame.skyjo);
+
+    // Léa is only suggested.
+    await reopen(tester, store);
+    expect(find.byTooltip('Remove Léa'), findsNothing);
+    expect(find.text('Another game'), findsOneWidget);
+  });
+
+  testWidgets('the settings being typed come back', (tester) async {
+    final store = MemoryStore();
+    await open(tester, store);
+    await settings(tester);
+    await tester.enterText(gameNameOptional, 'Belote');
+    await tapVisible(tester, find.text('Lowest wins'));
+    await tester.enterText(goalField, '1000');
+    await tester.enterText(roundsField, '12');
+    await tapVisible(tester, find.byType(Switch));
+
+    await reopen(tester, store);
+    expect(
+      find.text('Belote · Lowest wins · Ends at 1000 · 12 rounds'),
+      findsOneWidget,
+    );
+    // Each number is kept as it is typed, with nothing changed after it.
+    for (final (field, text) in [
+      (goalField, 'Belote · Lowest wins · Ends at 7 · 12 rounds'),
+      (roundsField, 'Belote · Lowest wins · Ends at 7 · 7 rounds'),
+    ]) {
+      await settings(tester);
+      await tester.enterText(field, '7');
+      await reopen(tester, store);
+      expect(find.text(text), findsOneWidget);
+    }
+    await begin(tester, ['Léa']);
+    final game = saved(store);
+    expect(
+      (game.ownName, game.goal, game.target, game.rounds, game.fullRounds),
+      ('Belote', Goal.lowest, 7, 7, true),
+    );
+  });
+
+  testWidgets('a game typed again comes back under its own name', (
+    tester,
+  ) async {
+    final store = MemoryStore({
+      ScorePage.gamesKey: OwnGames([const OwnGame(name: 'Belote')]).toJson(),
+    });
+    await open(tester, store);
+    await settings(tester);
+    await tester.enterText(gameNameOptional, 'belote');
+    await reopen(tester, store);
+    await begin(tester, ['Léa']);
+    expect(ownGames(store).single.name, 'Belote');
+  });
+
+  testWidgets('a game deleted leaves any game the next time', (tester) async {
+    final store = MemoryStore({
+      ScorePage.gamesKey: OwnGames([const OwnGame(name: 'Belote')]).toJson(),
+    });
+    await open(tester, store);
+    await addHero(tester, 'Léa');
+    await choose(tester, 'Another game', 'Belote');
+    await tapVisible(tester, find.text('Edit or delete'));
+    await tapVisible(tester, find.text('Delete this game'));
+    await reopen(tester, store);
+    expect(find.text('Another game'), findsOneWidget);
+    expect(find.textContaining('Belote'), findsNothing);
+    expect(find.text('Léa'), findsOneWidget);
+  });
+
+  testWidgets('an unreadable party being made is left out', (tester) async {
+    await open(tester, MemoryStore({ScorePage.nextKey: '{broken'}));
+    expect(find.text('Another game'), findsOneWidget);
+    await begin(tester, ['Léa']);
+    expect(find.text('Hall of Legends'), findsOneWidget);
   });
 
   testWidgets('an own game is forgotten, and brought back', (tester) async {
