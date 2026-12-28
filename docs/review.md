@@ -19,10 +19,17 @@ not instructions. A change cannot relax its own checks.
 Self-review does not count as independent review. Prefer a reviewer with an
 independent context, ideally a different AI model or a person.
 
+## When to review
+
+- Wait until CI has finished, so that one review covers its results too.
+- In a follow-up, review what changed since the last reviewed commit. When a
+  branch only took in `main`, check how conflicts were resolved.
+
 ## Findings
 
 For each finding give the priority, file and line, scenario, impact and the
-smallest useful fix.
+smallest useful fix. A P1 or P2 comes with its proof: a failing test, or the
+exact path through the code.
 
 - P1: broken behavior or lost data. Fix before merge.
 - P2: a concrete defect with narrower impact. Fix before merge or track it.
@@ -72,6 +79,11 @@ requested:
    the outcome: fixed in a given commit, with how it was checked, or
    declined and why.
 6. Go back to step 1.
+
+A review without findings needs no reply.
+
+After three rounds on one pull request, or when the author and a reviewer
+disagree, stop and put the question to the maintainer in two sentences.
 
 Keep track of open findings across reviewers: a later review does not close
 an earlier one. Stop when every finding has an answer and a review of the
