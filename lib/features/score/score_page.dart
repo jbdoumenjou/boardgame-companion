@@ -399,7 +399,7 @@ class _ScorePageState extends State<ScorePage> {
       if (last != null) _pops.remove(last.player);
       _typed.clear();
       // Typed at once, the round is typed again to correct it.
-      if (reopened != null && !game.roundStarted) {
+      if (reopened != null && !game.roundScored) {
         _typed.addAll({for (final (i, n) in reopened.indexed) i: '$n'});
       }
     });
@@ -1130,8 +1130,8 @@ class _ScorePageState extends State<ScorePage> {
   /// any time, unless that is the next step. [stacked] for large text.
   Widget _hallButtons(Strings s, ScoreGame game, {required bool stacked}) {
     const size = BoxConstraints(minHeight: 56);
-    // Until points are given with the buttons.
-    final typeRound = game.fullRounds && !game.roundStarted;
+    // Until points are given with the buttons, or once they are taken back.
+    final typeRound = game.fullRounds && !game.roundScored;
     final ends = game.lastRound && !typeRound;
     // The victory screen can resume the quest: no need to ask.
     final end = game.history.isEmpty ? null : () => _finish(true);

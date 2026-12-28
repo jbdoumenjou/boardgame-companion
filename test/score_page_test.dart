@@ -983,6 +983,52 @@ void main() {
     expect(find.widgetWithText(TextField, '5'), findsNothing);
   });
 
+  testWidgets('points taken back with the buttons leave the round to type', (
+    tester,
+  ) async {
+    final store = MemoryStore();
+    await open(tester, store);
+    await choose(tester, 'Any game', 'Skyjo');
+    await begin(tester, ['Léa', 'Hugo']);
+    final enter = find.text('Enter the points');
+    List<int> scores() => [for (final p in saved(store).players) p.score];
+    Future<void> tapTip(String tip) async {
+      await tester.tap(find.byTooltip(tip));
+      await tester.pumpAndSettle();
+    }
+
+    // With the opposite button, or the ✕ of the round's points.
+    await tapTip('5 points more for Léa');
+    expect(enter, findsNothing);
+    await tapTip('5 points less for Léa');
+    expect(enter, findsOneWidget);
+    await tapTip('One point more for Hugo');
+    await tapTip('Clear the points of Hugo this round');
+    expect(enter, findsOneWidget);
+
+    // Taking them back can be undone too.
+    await tapTip('Undo');
+    expect(scores(), [0, 1]);
+    expect(enter, findsNothing);
+    await tapTip('Undo');
+
+    await tester.tap(enter);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Hugo'), '30');
+    await tester.pump();
+    await tester.tap(find.text('End the round'));
+    await tester.pumpAndSettle();
+    expect(find.text('Round 2'), findsOneWidget);
+    expect(scores(), [0, 30]);
+
+    // Undone, the round is ready to be corrected.
+    await tapTip('Undo');
+    expect(scores(), [0, 0]);
+    await tester.tap(enter);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, '30'), findsOneWidget);
+  });
+
   testWidgets('undoing past a typed round leaves its points behind', (
     tester,
   ) async {
