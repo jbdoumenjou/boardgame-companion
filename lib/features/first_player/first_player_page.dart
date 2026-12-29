@@ -52,6 +52,9 @@ class _FirstPlayerPageState extends State<FirstPlayerPage>
   late final AnimationController _reveal = AnimationController(
     vsync: this,
     duration: _revealDuration,
+    // With animations removed, the result shows at once, but keeps the time
+    // to be read.
+    animationBehavior: AnimationBehavior.preserve,
   )..addListener(_onReveal);
 
   bool _cats = false;
@@ -66,6 +69,9 @@ class _FirstPlayerPageState extends State<FirstPlayerPage>
 
   /// How long the picked player, or the battle, takes to show.
   Duration _showTime = _revealDuration;
+
+  /// How much of [_showTime] is skipped: all of it with animations removed.
+  Duration _skipped = Duration.zero;
 
   Duration _time = Duration.zero;
   Duration? _countdownStart;
@@ -119,18 +125,25 @@ class _FirstPlayerPageState extends State<FirstPlayerPage>
         final b? => {for (final f in _round.fingers) f.id: b.placeOf(f.id)},
         null => {for (final (i, f) in _round.drawOrder().indexed) f.id: i + 1},
       };
-      _hits = 0;
+      _showTime = _battle?.duration ?? _revealDuration;
+      _skipped = MediaQuery.disableAnimationsOf(context)
+          ? _showTime
+          : Duration.zero;
+      _hits = _battle?.hitsAt(_skipped) ?? 0;
       _countdownStart = null;
     });
     HapticFeedback.heavyImpact();
-    _showTime = _battle?.duration ?? _revealDuration;
     _reveal.duration =
-        _showTime + (_order ? CatBattle.orderDuration : Duration.zero);
+        _showTime -
+        _skipped +
+        (_order ? CatBattle.orderDuration : Duration.zero);
     _reveal.forward(from: 0);
   }
 
-  /// Time since the pick.
-  Duration get _elapsed => _reveal.duration! * _reveal.value;
+  /// Time since the pick, with what was skipped; zero before it.
+  Duration get _elapsed => _round.isPicked
+      ? _skipped + _reveal.duration! * _reveal.value
+      : Duration.zero;
 
   /// Whether the result still has to show in full: the end of the battle,
   /// and the time to read the turn order.
@@ -214,7 +227,10 @@ class _FirstPlayerPageState extends State<FirstPlayerPage>
   }
 
   RoundPainter get _painter {
-    final time = _time.inMicroseconds / Duration.microsecondsPerSecond;
+    // With animations removed, only the countdown moves.
+    final time = MediaQuery.disableAnimationsOf(context)
+        ? 0.0
+        : _time.inMicroseconds / Duration.microsecondsPerSecond;
     final fingers = _round.fingers.toList();
     final fontFamily = Theme.of(context).textTheme.bodyMedium?.fontFamily;
     if (_cats) {

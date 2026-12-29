@@ -116,6 +116,11 @@ class _TimerPageState extends State<TimerPage> with TickerProviderStateMixin {
     _quiet();
     Alarm.ring();
     HapticFeedback.heavyImpact();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      // Lit at once, and the snail has picked up.
+      _ringing.value = 1;
+      return;
+    }
     // Pulses a few times, then stays lit.
     _flash.repeat(reverse: true, count: 6);
     _ringing.forward(from: 0);
@@ -301,6 +306,7 @@ class _TimerPageState extends State<TimerPage> with TickerProviderStateMixin {
                   Duration.microsecondsPerSecond,
               total: _timer.total.inSeconds.toDouble(),
               running: _timer.running,
+              still: MediaQuery.disableAnimationsOf(context),
               warning: _warning,
               flash: _timer.done ? max(_flash.value, 0.3) : 0,
               ringing: _timer.done

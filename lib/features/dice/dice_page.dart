@@ -94,7 +94,7 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
   static const rollDuration = Duration(milliseconds: 900);
 
   /// Results are only shown once the dice have landed.
-  bool get _rolling => _shake.isAnimating;
+  bool get _rolling => _shake.isAnimating || _inCup;
 
   @override
   void initState() {
@@ -121,6 +121,10 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
     if (_inCup) return;
     _inCup = true;
     _cast();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _shake.value = 0;
+      return;
+    }
     _shake.repeat(
       min: 0,
       max: _cupSwing,
@@ -703,7 +707,11 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
               : Offset.zero,
           child: Transform.scale(
             scale: striking && look == DieLook.best ? 1 + 0.3 * sin(pi * s) : 1,
-            child: face,
+            // In the cup with animations removed, a die is out of sight: one
+            // that does not tumble would look like a result.
+            child: tumbling && !_shake.isAnimating
+                ? SizedBox.square(dimension: _dieSize)
+                : face,
           ),
         ),
       ),

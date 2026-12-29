@@ -46,6 +46,59 @@ List<String> readAloud() => [
     node.label,
 ];
 
+/// The phone's setting that removes animations, until the end of the test.
+void removeAnimations(WidgetTester tester, {bool on = true}) {
+  tester.platformDispatcher.accessibilityFeaturesTestValue =
+      FakeAccessibilityFeatures(disableAnimations: on);
+  addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+}
+
+/// What the only [T] on the screen draws, one text per call: two frames that
+/// look the same give the same list.
+List<String> drawn<T extends CustomPainter>(WidgetTester tester) {
+  final found = find.byWidgetPredicate(
+    (w) => w is CustomPaint && w.painter is T,
+  );
+  return drawnBy(
+    tester.widget<CustomPaint>(found).painter!,
+    tester.getSize(found),
+  );
+}
+
+/// What [painter] draws, like [drawn].
+List<String> drawnBy(CustomPainter painter, Size size) {
+  final canvas = TestRecordingCanvas();
+  painter.paint(canvas, size);
+  return [
+    for (final RecordedInvocation(:invocation) in canvas.invocations)
+      [
+        invocation.memberName,
+        for (final argument in invocation.positionalArguments)
+          switch (argument) {
+            Path() => argument.getBounds(),
+            Paint() => (argument.color, argument.strokeWidth),
+            _ => argument,
+          },
+      ].join(' '),
+  ];
+}
+
+/// The phone's vibrations from now on.
+List<String> vibrations(WidgetTester tester) {
+  final felt = <String>[];
+  final messenger = tester.binding.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+    if (call.method == 'HapticFeedback.vibrate') {
+      felt.add('${call.arguments}'.split('.').last);
+    }
+    return null;
+  });
+  addTearDown(
+    () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+  );
+  return felt;
+}
+
 /// [_store], refusing like the phone's storage any key that is not in
 /// [storeKeys].
 class _PhoneStore extends Store {

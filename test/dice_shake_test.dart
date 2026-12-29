@@ -393,6 +393,73 @@ void main() {
     });
   });
 
+  group('with animations removed', () {
+    /// The faces in sight on the table.
+    List<int> faces(WidgetTester tester) => [
+      // Not the one that explains a critical, below them.
+      for (final e in find.byType(DieFace).evaluate().take(2))
+        (e.widget as DieFace).value,
+    ];
+
+    testWidgets('the dice wait out of sight in the cup, then land', (
+      tester,
+    ) async {
+      removeAnimations(tester);
+      final felt = vibrations(tester);
+      await open(tester);
+      await shake(tester);
+      final kept = faces(tester).first;
+      await tester.tap(find.byType(DieFace).first);
+      await tester.pump();
+      calls.clear();
+      felt.clear();
+
+      await feel(tester, 'jolt');
+      expect(felt, ['mediumImpact']);
+      final tray = drawn<ArcaneTrayPainter>(tester);
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 90));
+        await feel(tester, 'jolt');
+        expect(faces(tester), [kept], reason: 'on the table, as kept');
+        expect(drawn<ArcaneTrayPainter>(tester), tray);
+        expect(find.text('?'), findsOneWidget);
+        expect(readAloud(), ['Rolling']);
+        expect(rollButton(tester).onPressed, isNull);
+      }
+      expect(calls, List.filled(6, 'rattle true'));
+
+      await feel(tester, 'still');
+      await tester.pump(const Duration(milliseconds: 100));
+      final landed = faces(tester);
+      expect(landed, hasLength(2));
+      final total = landed.first + landed.last;
+      expect(find.text('?'), findsNothing);
+      expect(readAloud(), ['Total $total']);
+      expect(find.text('Roll 2'), findsOneWidget);
+      expect(felt, hasLength(2));
+      expect(rollButton(tester).onPressed, isNotNull);
+      await tester.pumpAndSettle();
+    });
+
+    for (final on in [true, false]) {
+      testWidgets('turned ${on ? 'on' : 'off'} during a shake', (tester) async {
+        removeAnimations(tester, on: !on);
+        await open(tester);
+        await feel(tester, 'jolt');
+        removeAnimations(tester, on: on);
+        await tester.pump(const Duration(milliseconds: 200));
+        await feel(tester, 'jolt');
+        expect(find.text('?'), findsOneWidget);
+        await feel(tester, 'still');
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.text('?'), findsNothing);
+        expect(faces(tester), hasLength(2));
+        await shake(tester);
+        expect(find.text('Roll 2'), findsOneWidget);
+      });
+    }
+  });
+
   testWidgets('a shake behind the help sheet does nothing', (tester) async {
     await open(tester);
     await shake(tester);
