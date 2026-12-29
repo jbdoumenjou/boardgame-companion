@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/services.dart';
@@ -33,7 +34,17 @@ class ScorePage extends StatefulWidget {
   static const partiesKey = 'score_parties';
   static const gamesKey = 'score_games';
   static const pastKey = 'score_past';
-  static const keys = {gameKey, heroesKey, partiesKey, gamesKey, pastKey};
+
+  /// The quest being prepared: its party and its game, until it begins.
+  static const nextKey = 'score_next';
+  static const keys = {
+    gameKey,
+    heroesKey,
+    partiesKey,
+    gamesKey,
+    pastKey,
+    nextKey,
+  };
 
   /// Amounts every hero's buttons add, and take away.
   static const amounts = [1, 5, 10];
@@ -66,6 +77,9 @@ class _ScorePageState extends State<ScorePage> {
     ScoreGame.fromJson,
     'Saved game',
   );
+
+  /// Whether the quest being prepared was looked for in the storage.
+  var _nextRead = false;
 
   // Gathering the party.
   final _party = <Player>[];
@@ -100,10 +114,9 @@ class _ScorePageState extends State<ScorePage> {
 
   /// What was saved under [key]; null if nothing, or unreadable.
   T? _read<T>(String key, T Function(String json) parse, String what) {
-    final json = _store.read(key);
-    if (json == null) return null;
     try {
-      return parse(json);
+      final json = _store.read(key);
+      return json == null ? null : parse(json);
     } on Object catch (error) {
       debugPrint('$what unreadable, starting over: $error');
       return null;
@@ -119,6 +132,8 @@ class _ScorePageState extends State<ScorePage> {
     if (game != null && game.finished && _pastQuests.takeBack(game)) {
       _savePastQuests();
     }
+    if (!_nextRead && game == null) _readNext();
+    _nextRead = true;
   }
 
   @override
@@ -143,6 +158,52 @@ class _ScorePageState extends State<ScorePage> {
 
   // Party
 
+  /// Makes a [change] to the quest being prepared, and saves it.
+  void _prepare(VoidCallback change) {
+    setState(change);
+    _saveNext();
+  }
+
+  void _saveNext() {
+    // Begun: it is saved as the quest itself.
+    if (_game != null) return;
+    final chosen = _chosen;
+    final next = ScoreGame(
+      players: _party,
+      goal: _goal,
+      target: _positive(_target),
+      rounds: _positive(_rounds),
+      known: chosen is KnownGame ? chosen : null,
+      // As typed so far: a space may be waiting for the next word.
+      ownName: chosen is OwnGame ? chosen.name : _gameName.text,
+      fullRounds: _fullRounds,
+    );
+    final json = jsonEncode({...next.toMap(), 'picked': chosen is OwnGame});
+    unawaited(_store.tryWrite(ScorePage.nextKey, json));
+  }
+
+  void _readNext() {
+    final saved = _read(ScorePage.nextKey, (json) {
+      final map = jsonDecode(json) as Map<String, dynamic>;
+      return (next: ScoreGame.fromMap(map), picked: map['picked'] as bool);
+    }, 'Next quest');
+    if (saved == null) return;
+    final (:next, :picked) = saved;
+    _party.addAll(next.players);
+    final name = next.ownName ?? '';
+    // A name typed so far may only look like a game in the list.
+    final own = picked ? _ownGames.named(name) : null;
+    // Its game is gone from the list: only the party is left.
+    if (picked && own == null) return;
+    _chosen = next.known ?? own;
+    // The list has the last word on the name of its game.
+    _gameName.text = own?.name ?? name;
+    _goal = next.goal;
+    _target.text = '${next.target ?? ''}';
+    _rounds.text = '${next.rounds ?? ''}';
+    _fullRounds = next.fullRounds;
+  }
+
   void _addToParty(String raw) {
     // A known hero comes back under their own name: "lea" is Léa.
     final name = _heroes.known(raw) ?? raw.trim();
@@ -151,7 +212,7 @@ class _ScorePageState extends State<ScorePage> {
       return;
     }
     final taken = {for (final p in _party) p.cat};
-    setState(() {
+    _prepare(() {
       _party.add(Player(name: name, cat: _heroes.catFor(name, taken)));
       _name.clear();
     });
@@ -234,7 +295,7 @@ class _ScorePageState extends State<ScorePage> {
       unawaited(_store.tryWrite(ScorePage.pastKey, _pastQuests.toJson()));
 
   /// Fills in the settings of [game], or clears them for any game.
-  void _choose(GameRules? game) => setState(() {
+  void _choose(GameRules? game) => _prepare(() {
     _chosen = game;
     _editing = false;
     _gameName.text = game is OwnGame ? game.name : '';
@@ -397,6 +458,11 @@ class _ScorePageState extends State<ScorePage> {
       _typed.clear();
     });
     _save();
+    if (game == null) {
+      _saveNext();
+    } else {
+      unawaited(_store.tryRemove(ScorePage.nextKey));
+    }
   }
 
   // Hall
@@ -687,7 +753,7 @@ class _ScorePageState extends State<ScorePage> {
   }
 
   void _move(int from, int to) =>
-      setState(() => _party.insert(to, _party.removeAt(from)));
+      _prepare(() => _party.insert(to, _party.removeAt(from)));
 
   /// The handle of a hero: drag it, or tap it to move without dragging.
   Widget _moveMenu(Strings s, int i) {
@@ -777,7 +843,7 @@ class _ScorePageState extends State<ScorePage> {
           trailing: IconButton(
             icon: const Icon(Icons.close),
             tooltip: s.removeHero(p.name),
-            onPressed: () => setState(() => _party.remove(p)),
+            onPressed: () => _prepare(() => _party.remove(p)),
           ),
         ),
       ),
@@ -876,7 +942,7 @@ class _ScorePageState extends State<ScorePage> {
       textCapitalization: TextCapitalization.sentences,
       inputFormatters: [LengthLimitingTextInputFormatter(40)],
       // The line below tells what the name does.
-      onChanged: (_) => setState(() {}),
+      onChanged: (_) => _prepare(() {}),
       decoration: InputDecoration(
         labelText: chosen == null ? s.ownGameName : s.renameGame,
         helperText: twin != null && twin != chosen
@@ -956,11 +1022,12 @@ class _ScorePageState extends State<ScorePage> {
         ),
       ],
       selected: {_goal},
-      onSelectionChanged: (goal) => setState(() => _goal = goal.single),
+      onSelectionChanged: (goal) => _prepare(() => _goal = goal.single),
     ),
     const SizedBox(height: 20),
     TextField(
       controller: _target,
+      onChanged: (_) => _saveNext(),
       keyboardType: TextInputType.number,
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
       decoration: InputDecoration(
@@ -973,6 +1040,7 @@ class _ScorePageState extends State<ScorePage> {
     const SizedBox(height: 12),
     TextField(
       controller: _rounds,
+      onChanged: (_) => _saveNext(),
       keyboardType: TextInputType.number,
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
       decoration: InputDecoration(
@@ -987,7 +1055,7 @@ class _ScorePageState extends State<ScorePage> {
       contentPadding: EdgeInsets.zero,
       title: Text(s.roundAtOnce),
       value: _fullRounds,
-      onChanged: (on) => setState(() => _fullRounds = on),
+      onChanged: (on) => _prepare(() => _fullRounds = on),
     ),
     const SizedBox(height: 8),
     if (_chosen case final OwnGame game)

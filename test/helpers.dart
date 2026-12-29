@@ -80,3 +80,14 @@ class FullStore extends MemoryStore {
   Future<void> remove(String key) async =>
       throw PlatformException(code: 'full');
 }
+
+/// A store whose [unreadable] key holds something else than a text.
+class UnreadableStore extends MemoryStore {
+  UnreadableStore(this.unreadable);
+
+  final String unreadable;
+
+  @override
+  String? read(String key) =>
+      key == unreadable ? throw TypeError() : super.read(key);
+}
