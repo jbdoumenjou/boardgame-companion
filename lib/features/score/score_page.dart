@@ -102,8 +102,8 @@ class _ScorePageState extends State<ScorePage> {
   var _popId = 0;
 
   /// Points typed for the round, by hero: kept when the sheet is closed by
-  /// mistake, or the round undone to correct it.
-  final _typed = <int, String>{};
+  /// mistake, the round undone to correct it, or the app closed.
+  late final _typed = _readTyped();
 
   /// Height of the undo bar: it covers the end of the Hall or of the
   /// settings, which scroll that much further.
@@ -152,8 +152,26 @@ class _ScorePageState extends State<ScorePage> {
       unawaited(_store.tryRemove(ScorePage.gameKey));
     } else {
       game.finishedAt = game.finished ? game.finishedAt ?? widget.now() : null;
-      unawaited(_store.tryWrite(ScorePage.gameKey, game.toJson()));
+      // Saved with their quest, so they never end up in another one.
+      final json = jsonEncode({
+        ...game.toMap(),
+        'typed': [
+          for (var i = 0; i < game.players.length; i++) _typed[i] ?? '',
+        ],
+      });
+      unawaited(_store.tryWrite(ScorePage.gameKey, json));
     }
+  }
+
+  /// Read apart from the quest, which opens even if they cannot be read.
+  Map<int, String> _readTyped() {
+    final typed = _read(ScorePage.gameKey, (json) {
+      final map = jsonDecode(json) as Map<String, dynamic>;
+      // Quests saved before they were kept have none.
+      return [for (final text in map['typed'] as List? ?? []) text as String];
+    }, 'Typed points');
+    final heroes = _game?.players.length ?? 0;
+    return {...?typed?.take(heroes).toList().asMap()};
   }
 
   // Party
@@ -589,8 +607,10 @@ class _ScorePageState extends State<ScorePage> {
       useSafeArea: true,
       showDragHandle: true,
       backgroundColor: const Color(0xFF221533),
-      builder: (context) =>
-          _themed(context, _RoundEntry(game: game, typed: _typed)),
+      builder: (context) => _themed(
+        context,
+        _RoundEntry(game: game, typed: _typed, onTyped: _save),
+      ),
     );
     if (filed ?? false) {
       _endRound(PointsFields.points(_typed, game.players.length));
@@ -617,6 +637,7 @@ class _ScorePageState extends State<ScorePage> {
           typed: category < sheet.length
               ? {for (final (i, n) in sheet[category].indexed) i: '$n'}
               : _typed,
+          onTyped: _save,
           onFile: _fileCategory,
         ),
       ),
@@ -2151,13 +2172,18 @@ class _ScorePadState extends State<_ScorePad> {
   }
 }
 
-/// Everyone's points for the round, in table order, kept in [typed]. Pops
-/// true to file them.
+/// Everyone's points for the round, in table order, kept in [typed], with
+/// [onTyped] called at each change. Pops true to file them.
 class _RoundEntry extends StatefulWidget {
-  const _RoundEntry({required this.game, required this.typed});
+  const _RoundEntry({
+    required this.game,
+    required this.typed,
+    required this.onTyped,
+  });
 
   final ScoreGame game;
   final Map<int, String> typed;
+  final VoidCallback onTyped;
 
   @override
   State<_RoundEntry> createState() => _RoundEntryState();
@@ -2187,7 +2213,10 @@ class _RoundEntryState extends State<_RoundEntry> {
             PointsFields(
               players: widget.game.players,
               typed: widget.typed,
-              onChanged: () => setState(() {}),
+              onChanged: () {
+                setState(() {});
+                widget.onTyped();
+              },
               onDone: _file,
             ),
             const SizedBox(height: 16),

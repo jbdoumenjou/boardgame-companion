@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:boardgame_companion/features/score/games.dart';
+import 'package:boardgame_companion/features/score/past_quests.dart';
 import 'package:boardgame_companion/features/score/score_game.dart';
 import 'package:boardgame_companion/features/score/score_page.dart';
 import 'package:boardgame_companion/shared/store.dart';
@@ -1113,6 +1116,162 @@ void main() {
     expect([for (final p in saved(store).players) p.score], [0, 0]);
   });
 
+  Future<void> tapVisible(WidgetTester tester, Finder finder) async {
+    await tester.ensureVisible(finder);
+    await tester.pump();
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
+  }
+
+  /// Skyjo with Léa and Hugo, a round typed: 12 and 5.
+  ScoreGame skyjo() => ScoreGame(
+    players: [
+      Player(name: 'Léa', cat: 0),
+      Player(name: 'Hugo', cat: 1),
+    ],
+    goal: Goal.lowest,
+    target: 100,
+    known: KnownGame.skyjo,
+  )..fileRound([12, 5]);
+
+  /// Closes the app as it is, then opens the score page again.
+  Future<void> restart(WidgetTester tester, Store store) async {
+    await tester.pumpWidget(const SizedBox());
+    await open(tester, store);
+    await tester.pumpAndSettle();
+  }
+
+  /// Opens the round sheet, and reads what is in its fields.
+  Future<List<String>> typed(WidgetTester tester) async {
+    await tester.tap(find.text('Enter the points'));
+    await tester.pumpAndSettle();
+    return [
+      for (final f in tester.widgetList<TextField>(find.byType(TextField)))
+        f.controller!.text,
+    ];
+  }
+
+  Future<void> closeSheet(WidgetTester tester) async {
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('points being typed come back after the app closes', (
+    tester,
+  ) async {
+    final store = MemoryStore({ScorePage.gameKey: skyjo().toJson()});
+    await open(tester, store);
+    expect(await typed(tester), ['', '']);
+    await tester.enterText(find.widgetWithText(TextField, 'Léa'), '30');
+    // A number still being typed.
+    await tester.enterText(find.widgetWithText(TextField, 'Hugo'), '-');
+
+    // The app closes with the sheet open.
+    await restart(tester, store);
+    expect(saved(store).players[0].score, 12);
+    expect(await typed(tester), ['30', '-']);
+    await tester.enterText(find.widgetWithText(TextField, 'Hugo'), '-2');
+    await closeSheet(tester);
+
+    // A hero who joins comes last, without points.
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add player'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Tom');
+    await tester.tap(find.widgetWithText(FilledButton, 'Add player'));
+    await tester.pumpAndSettle();
+    await restart(tester, store);
+    expect(await typed(tester), ['30', '-2', '']);
+
+    // Filed, they are not asked for again.
+    await tester.tap(find.text('End the round'));
+    await tester.pumpAndSettle();
+    await restart(tester, store);
+    expect([for (final p in saved(store).players) p.score], [42, 3, 0]);
+    expect(await typed(tester), ['', '', '']);
+  });
+
+  testWidgets('a round undone keeps its points after the app closes', (
+    tester,
+  ) async {
+    final store = MemoryStore({ScorePage.gameKey: skyjo().toJson()});
+    await open(tester, store);
+    await tester.tap(find.byTooltip('Undo'));
+    await tester.pumpAndSettle();
+    await restart(tester, store);
+    expect(find.text('Round 1'), findsOneWidget);
+    expect(saved(store).sheet, isEmpty);
+    expect(await typed(tester), ['12', '5']);
+  });
+
+  testWidgets('points typed are dropped once given with the buttons', (
+    tester,
+  ) async {
+    final store = MemoryStore({ScorePage.gameKey: skyjo().toJson()});
+    await open(tester, store);
+    await typed(tester);
+    await tester.enterText(find.widgetWithText(TextField, 'Léa'), '30');
+    await closeSheet(tester);
+    await tester.tap(find.byTooltip('One point more for Léa'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('One point less for Léa'));
+    await tester.pumpAndSettle();
+    await restart(tester, store);
+    expect(await typed(tester), ['', '']);
+  });
+
+  testWidgets('points typed wait for a quest ended to be resumed', (
+    tester,
+  ) async {
+    final store = MemoryStore({ScorePage.gameKey: skyjo().toJson()});
+    await open(tester, store);
+    await typed(tester);
+    await tester.enterText(find.widgetWithText(TextField, 'Léa'), '30');
+    await closeSheet(tester);
+    await tester.tap(find.text('End'));
+    await tester.pumpAndSettle();
+    // The app closed once the quest was in the records, not off the screen.
+    final past = PastQuests([saved(store)]);
+    await store.write(ScorePage.pastKey, past.toJson());
+    await restart(tester, store);
+    expect(find.text('Hugo triumphs!'), findsOneWidget);
+    expect(store.read(ScorePage.pastKey), '[]');
+    await tapVisible(tester, find.text('Resume the quest'));
+    expect(await typed(tester), ['30', '']);
+    await closeSheet(tester);
+
+    // A rematch starts without them.
+    await tester.tap(find.text('End'));
+    await tester.pumpAndSettle();
+    await tapVisible(tester, find.text('Rematch'));
+    await restart(tester, store);
+    expect(await typed(tester), ['', '']);
+    expect(store.read(ScorePage.pastKey), isNot(contains('typed')));
+  });
+
+  for (final (what, points, shown) in [
+    ('from an earlier version', null, ['', '']),
+    ('for more heroes', ['30', '4', '-'], ['30', '4']),
+    ('for fewer heroes', ['30'], ['30', '']),
+    ('that are no texts', [30, 4], ['', '']),
+    ('that are no list', 'thirty', ['', '']),
+  ]) {
+    testWidgets('a quest opens with points typed $what', (tester) async {
+      final store = MemoryStore({
+        ScorePage.gameKey: jsonEncode({...skyjo().toMap(), 'typed': ?points}),
+      });
+      await open(tester, store);
+      expect(find.text('Round 2'), findsOneWidget);
+      expect(await typed(tester), shown);
+      await tester.enterText(find.widgetWithText(TextField, 'Hugo'), '8');
+      await tester.pump();
+      await tester.tap(find.text('End the round'));
+      await tester.pumpAndSettle();
+      expect(saved(store).players[1].score, 13);
+    });
+  }
+
   testWidgets('the round sheet fits a big party, large text and a keyboard', (
     tester,
   ) async {
@@ -1171,13 +1330,6 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await store.remove(ScorePage.gameKey);
     await open(tester, store);
-  }
-
-  Future<void> tapVisible(WidgetTester tester, Finder finder) async {
-    await tester.ensureVisible(finder);
-    await tester.pump();
-    await tester.tap(finder);
-    await tester.pumpAndSettle();
   }
 
   testWidgets('the last party of each game comes back in one tap', (
