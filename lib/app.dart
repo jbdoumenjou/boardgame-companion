@@ -47,6 +47,15 @@ class BoardgameCompanionApp extends StatelessWidget {
           seedColor: Colors.deepPurple,
           brightness: Brightness.dark,
         ),
+        // Not Android's default, which follows the finger as it swipes back:
+        // when it misses the end of a swipe, the home screen ignores every
+        // touch.
+        pageTransitionsTheme: PageTransitionsTheme(
+          builders: {
+            ...const PageTransitionsTheme().builders,
+            TargetPlatform.android: const FadeForwardsPageTransitionsBuilder(),
+          },
+        ),
       ),
       home: HomePage(language: language, version: version),
     );
