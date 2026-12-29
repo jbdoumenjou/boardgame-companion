@@ -226,6 +226,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(TextField), findsNothing);
     expect(saved(store).sheet, hasLength(2));
+    await tester.pumpWidget(const SizedBox());
+    await open(tester, store: store);
 
     // Correcting another row leaves them alone.
     await tap(tester, find.bySemanticsLabel(RegExp('^Military')));
@@ -243,6 +245,15 @@ void main() {
     await open(tester, store: store);
     expect(row(tester, 'Military'), 'Military, Léa 1, Tom 2');
     expect(button('Continue: Wonder'), findsOneWidget);
+    await tap(tester, button('Continue: Wonder'));
+    expect(find.widgetWithText(TextField, '10'), findsOneWidget);
+
+    // Counted, they are not in the next category.
+    await tap(tester, button('Next: Civilian'));
+    await tester.pumpWidget(const SizedBox());
+    await open(tester, store: store);
+    await tap(tester, button('Continue: Civilian'));
+    expect(find.widgetWithText(TextField, '10'), findsNothing);
   });
 
   testWidgets('what to count is written in light on dark', (tester) async {

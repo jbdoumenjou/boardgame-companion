@@ -99,8 +99,9 @@ iPhones and other phones: see the install guide in
     counts no win. The last 500 quests are kept, and wins are counted on
     them. The victory screen says "3rd win at Skyjo".
   - **Large text** and **saved** games: a game survives the phone closing
-    the app. So does the party being made, with its game and settings: go
-    and pick the first player, then come back.
+    the app, with the points being typed for a round. So does the party
+    being made, with its game and settings: go and pick the first player,
+    then come back.
   - The screen stays on during a quest, where the phone allows it, until
     10 minutes go by without a touch.
 

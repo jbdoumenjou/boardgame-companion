@@ -200,6 +200,7 @@ class CategoryEntry extends StatefulWidget {
     required this.game,
     required this.category,
     required this.typed,
+    required this.onTyped,
     required this.onFile,
   });
 
@@ -210,6 +211,9 @@ class CategoryEntry extends StatefulWidget {
 
   /// What is typed, by hero: [onFile] empties it for the next category.
   final Map<int, String> typed;
+
+  /// Called each time [typed] changes.
+  final VoidCallback onTyped;
 
   /// Files everyone's points for a category.
   final void Function(int category, List<int> points) onFile;
@@ -285,7 +289,10 @@ class _CategoryEntryState extends State<CategoryEntry> {
             PointsFields(
               players: widget.game.players,
               typed: widget.typed,
-              onChanged: () => setState(() {}),
+              onChanged: () {
+                setState(() {});
+                widget.onTyped();
+              },
               onDone: _file,
             ),
             const SizedBox(height: 16),
