@@ -38,6 +38,47 @@ void main() {
     expect(find.text('Every player puts a finger on the screen'), findsNothing);
   });
 
+  testWidgets('home answers after a swipe back whose end was missed', (
+    tester,
+  ) async {
+    Future<void> swipe(String step, [double? progress]) =>
+        tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+          SystemChannels.backGesture.name,
+          SystemChannels.backGesture.codec.encodeMethodCall(
+            MethodCall(
+              step,
+              progress == null
+                  ? null
+                  : {
+                      'touchOffset': [5.0, 300.0],
+                      'progress': progress,
+                      'swipeEdge': 0,
+                    },
+            ),
+          ),
+          (_) {},
+        );
+
+    await tester.pumpWidget(app());
+    await tester.ensureVisible(find.text('Scores'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Scores'));
+    await tester.pumpAndSettle();
+    // Android starts a swipe and never ends it, then a whole one.
+    await swipe('startBackGesture', 0);
+    await swipe('startBackGesture', 0);
+    await swipe('updateBackGestureProgress', 0.4);
+    await swipe('commitBackGesture');
+    await tester.pumpAndSettle();
+    expect(find.text('Summon the party'), findsNothing);
+
+    await tester.ensureVisible(find.text('Dice'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dice'));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose your dice, then tap Roll'), findsOneWidget);
+  });
+
   testWidgets('opens the dice tool', (tester) async {
     await tester.pumpWidget(app());
     await tester.tap(find.text('Dice'));
