@@ -1728,6 +1728,25 @@ void main() {
     expect(ownGames(store), isEmpty);
   });
 
+  testWidgets('a game picked comes back under its name in the list', (
+    tester,
+  ) async {
+    final store = MemoryStore({
+      ScorePage.gamesKey: OwnGames([const OwnGame(name: 'Belote')]).toJson(),
+    });
+    await open(tester, store);
+    await choose(tester, 'Another game', 'Belote');
+    // The list was saved with its new name, but not the party being made.
+    await store.write(
+      ScorePage.gamesKey,
+      OwnGames([const OwnGame(name: 'BELOTE')]).toJson(),
+    );
+    await reopen(tester, store);
+    await begin(tester, ['Léa']);
+    expect(ownGames(store).single.name, 'BELOTE');
+    expect(saved(store).ownName, 'BELOTE');
+  });
+
   testWidgets('a name left between two words keeps its space', (tester) async {
     final store = MemoryStore();
     await open(tester, store);

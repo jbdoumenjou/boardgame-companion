@@ -192,10 +192,12 @@ class _ScorePageState extends State<ScorePage> {
     _party.addAll(next.players);
     final name = next.ownName ?? '';
     // A name typed so far may only look like a game in the list.
-    _chosen = next.known ?? (picked ? _ownGames.named(name) : null);
+    final own = picked ? _ownGames.named(name) : null;
     // Its game is gone from the list: only the party is left.
-    if (picked && _chosen == null) return;
-    _gameName.text = name;
+    if (picked && own == null) return;
+    _chosen = next.known ?? own;
+    // The list has the last word on the name of its game.
+    _gameName.text = own?.name ?? name;
     _goal = next.goal;
     _target.text = '${next.target ?? ''}';
     _rounds.text = '${next.rounds ?? ''}';
