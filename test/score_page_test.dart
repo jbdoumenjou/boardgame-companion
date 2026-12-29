@@ -1673,6 +1673,26 @@ void main() {
     expect(ownGames(store).single.name, 'Belote');
   });
 
+  testWidgets('a name left half typed renames no game', (tester) async {
+    final store = MemoryStore({
+      ScorePage.gamesKey: OwnGames([const OwnGame(name: 'Belote')]).toJson(),
+      ScorePage.partiesKey: '{"own:Belote":["Tom"]}',
+    });
+    await open(tester, store);
+    await settings(tester);
+    // On the way to Belote Junior.
+    await tester.enterText(gameNameOptional, 'Belote');
+    await reopen(tester, store);
+    await settings(tester);
+    await tester.enterText(gameNameOptional, 'Belote Junior');
+    await begin(tester, ['Léa']);
+    expect(
+      [for (final g in ownGames(store)) g.name],
+      ['Belote Junior', 'Belote'],
+    );
+    expect(store.read(ScorePage.partiesKey), contains('"own:Belote":["Tom"]'));
+  });
+
   testWidgets('a game deleted leaves any game the next time', (tester) async {
     final store = MemoryStore({
       ScorePage.gamesKey: OwnGames([const OwnGame(name: 'Belote')]).toJson(),

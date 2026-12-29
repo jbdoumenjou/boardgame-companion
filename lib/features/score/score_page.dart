@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/services.dart';
@@ -182,18 +183,22 @@ class _ScorePageState extends State<ScorePage> {
           : typed,
       fullRounds: _fullRounds,
     );
-    unawaited(_store.tryWrite(ScorePage.nextKey, next.toJson()));
+    final json = jsonEncode({...next.toMap(), 'picked': chosen is OwnGame});
+    unawaited(_store.tryWrite(ScorePage.nextKey, json));
   }
 
   void _readNext() {
-    final next = _read(ScorePage.nextKey, ScoreGame.fromJson, 'Next quest');
-    if (next == null) return;
+    final saved = _read(ScorePage.nextKey, (json) {
+      final map = jsonDecode(json) as Map<String, dynamic>;
+      return (next: ScoreGame.fromMap(map), picked: map['picked'] as bool);
+    }, 'Next quest');
+    if (saved == null) return;
+    final (:next, :picked) = saved;
     _party.addAll(next.players);
     final name = next.ownName ?? '';
-    final own = _ownGames.named(name);
-    _chosen = next.known ?? own;
-    // "belote" is Belote, as when a quest begins.
-    _gameName.text = own?.name ?? name;
+    // A name typed so far may only look like a game in the list.
+    _chosen = next.known ?? (picked ? _ownGames.named(name) : null);
+    _gameName.text = name;
     _goal = next.goal;
     _target.text = '${next.target ?? ''}';
     _rounds.text = '${next.rounds ?? ''}';
