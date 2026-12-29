@@ -79,6 +79,26 @@ void main() {
     expect(find.text('Choose your dice, then tap Roll'), findsOneWidget);
   });
 
+  testWidgets(
+    'a drag from the edge goes back to the home screen',
+    (tester) async {
+      await tester.pumpWidget(app());
+      await tester.ensureVisible(find.text('Scores'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Scores'));
+      await tester.pumpAndSettle();
+      expect(find.text('Summon the party'), findsOneWidget);
+      await tester.dragFrom(const Offset(1, 300), const Offset(700, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Summon the party'), findsNothing);
+      expect(find.text('Dice'), findsOneWidget);
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.iOS,
+      TargetPlatform.macOS,
+    }),
+  );
+
   testWidgets('opens the dice tool', (tester) async {
     await tester.pumpWidget(app());
     await tester.tap(find.text('Dice'));
