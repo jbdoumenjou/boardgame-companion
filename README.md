@@ -87,7 +87,9 @@ iPhones and other phones: see the install guide in
   - **End:** optional, a goal or a number of rounds, whichever comes
     first. When the lowest wins, the goal is the limit. A game whose
     points are entered round by round ends with the round in which a hero
-    reaches it. The Hall shows how the game is won and ends. "End", at the
+    reaches it. That is the default when you type a goal: turn "Points
+    entered at the end of each round" off for a game that stops at once.
+    The Hall shows how the game is won and ends. "End", at the
     bottom of the screen, ends it at any time; the victory screen can
     resume it.
   - **Records:** each hero's wins, then the past quests, for all games or
