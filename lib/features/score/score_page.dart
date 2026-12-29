@@ -114,10 +114,9 @@ class _ScorePageState extends State<ScorePage> {
 
   /// What was saved under [key]; null if nothing, or unreadable.
   T? _read<T>(String key, T Function(String json) parse, String what) {
-    final json = _store.read(key);
-    if (json == null) return null;
     try {
-      return parse(json);
+      final json = _store.read(key);
+      return json == null ? null : parse(json);
     } on Object catch (error) {
       debugPrint('$what unreadable, starting over: $error');
       return null;
@@ -169,18 +168,14 @@ class _ScorePageState extends State<ScorePage> {
     // Begun: it is saved as the quest itself.
     if (_game != null) return;
     final chosen = _chosen;
-    final typed = _gameName.text.trim();
     final next = ScoreGame(
       players: _party,
       goal: _goal,
       target: _positive(_target),
       rounds: _positive(_rounds),
       known: chosen is KnownGame ? chosen : null,
-      ownName: chosen is OwnGame
-          ? chosen.name
-          : typed.isEmpty
-          ? null
-          : typed,
+      // As typed so far: a space may be waiting for the next word.
+      ownName: chosen is OwnGame ? chosen.name : _gameName.text,
       fullRounds: _fullRounds,
     );
     final json = jsonEncode({...next.toMap(), 'picked': chosen is OwnGame});
@@ -198,6 +193,8 @@ class _ScorePageState extends State<ScorePage> {
     final name = next.ownName ?? '';
     // A name typed so far may only look like a game in the list.
     _chosen = next.known ?? (picked ? _ownGames.named(name) : null);
+    // Its game is gone from the list: only the party is left.
+    if (picked && _chosen == null) return;
     _gameName.text = name;
     _goal = next.goal;
     _target.text = '${next.target ?? ''}';

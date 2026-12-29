@@ -1708,6 +1708,50 @@ void main() {
     expect(find.text('Léa'), findsOneWidget);
   });
 
+  testWidgets('a game gone from the list is not made again', (tester) async {
+    final store = MemoryStore({
+      ScorePage.gamesKey: OwnGames([
+        const OwnGame(name: 'Belote', goal: Goal.lowest, target: 1000),
+      ]).toJson(),
+    });
+    await open(tester, store);
+    await addHero(tester, 'Léa');
+    await choose(tester, 'Another game', 'Belote');
+    // The list was saved without it, but not the party being made.
+    await store.write(ScorePage.gamesKey, OwnGames().toJson());
+    await reopen(tester, store);
+    expect(find.text('Another game'), findsOneWidget);
+    await begin(tester, []);
+    final game = saved(store);
+    expect(game.players.single.name, 'Léa');
+    expect((game.ownName, game.goal, game.target), (null, Goal.highest, null));
+    expect(ownGames(store), isEmpty);
+  });
+
+  testWidgets('a name left between two words keeps its space', (tester) async {
+    final store = MemoryStore();
+    await open(tester, store);
+    await settings(tester);
+    await tester.enterText(gameNameOptional, 'Belote ');
+    await reopen(tester, store);
+    await settings(tester);
+    expect(
+      tester.widget<TextField>(gameNameOptional).controller!.text,
+      'Belote ',
+    );
+    await begin(tester, ['Léa']);
+    expect(saved(store).ownName, 'Belote');
+  });
+
+  testWidgets('a party being made that cannot be read is left out', (
+    tester,
+  ) async {
+    await open(tester, UnreadableStore(ScorePage.nextKey));
+    expect(find.text('Another game'), findsOneWidget);
+    await begin(tester, ['Léa']);
+    expect(find.text('Hall of Legends'), findsOneWidget);
+  });
+
   testWidgets('an unreadable party being made is left out', (tester) async {
     await open(tester, MemoryStore({ScorePage.nextKey: '{broken'}));
     expect(find.text('Another game'), findsOneWidget);
