@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:boardgame_companion/features/score/games.dart';
 import 'package:boardgame_companion/features/score/score_game.dart';
 import 'package:boardgame_companion/features/score/score_page.dart';
@@ -1603,6 +1605,48 @@ void main() {
     await retype('300');
     await retype('');
     expect(fullRounds(tester), isTrue);
+  });
+
+  testWidgets('leaving changes nothing to what the switch follows', (
+    tester,
+  ) async {
+    final store = MemoryStore();
+    Future<void> type(String goal) async {
+      await tester.enterText(goalField, goal);
+      await tester.pump();
+    }
+
+    // Nobody touched the switch: it still follows the goal.
+    await open(tester, store);
+    await settings(tester);
+    await type('100');
+    await reopen(tester, store);
+    await settings(tester);
+    expect(fullRounds(tester), isTrue);
+    await type('');
+    expect(fullRounds(tester), isFalse);
+
+    // Turned off by hand, it stays off, even left without a goal.
+    await type('100');
+    await tapVisible(tester, find.byType(Switch));
+    await type('');
+    await reopen(tester, store);
+    await settings(tester);
+    await type('50');
+    expect(fullRounds(tester), isFalse);
+
+    // Saved before the switch followed the goal: it stays as it was with a
+    // goal, and follows the first one typed.
+    for (final (goal, on) in [('50', false), ('', true)]) {
+      await type(goal);
+      final draft = jsonDecode(store.read(ScorePage.nextKey)!) as Map;
+      draft.remove('fullRoundsChosen');
+      await store.write(ScorePage.nextKey, jsonEncode(draft));
+      await reopen(tester, store);
+      await settings(tester);
+      await type('60');
+      expect(fullRounds(tester), on);
+    }
   });
 
   testWidgets('a game keeps its own way to end', (tester) async {

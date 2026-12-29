@@ -182,17 +182,25 @@ class _ScorePageState extends State<ScorePage> {
       ownName: chosen is OwnGame ? chosen.name : _gameName.text,
       fullRounds: _fullRounds,
     );
-    final json = jsonEncode({...next.toMap(), 'picked': chosen is OwnGame});
+    final json = jsonEncode({
+      ...next.toMap(),
+      'picked': chosen is OwnGame,
+      'fullRoundsChosen': _fullRoundsChosen,
+    });
     unawaited(_store.tryWrite(ScorePage.nextKey, json));
   }
 
   void _readNext() {
     final saved = _read(ScorePage.nextKey, (json) {
       final map = jsonDecode(json) as Map<String, dynamic>;
-      return (next: ScoreGame.fromMap(map), picked: map['picked'] as bool);
+      return (
+        next: ScoreGame.fromMap(map),
+        picked: map['picked'] as bool,
+        fullRoundsChosen: map['fullRoundsChosen'] as bool?,
+      );
     }, 'Next quest');
     if (saved == null) return;
-    final (:next, :picked) = saved;
+    final (:next, :picked, :fullRoundsChosen) = saved;
     _party.addAll(next.players);
     final name = next.ownName ?? '';
     // A name typed so far may only look like a game in the list.
@@ -206,7 +214,9 @@ class _ScorePageState extends State<ScorePage> {
     _target.text = '${next.target ?? ''}';
     _rounds.text = '${next.rounds ?? ''}';
     _fullRounds = next.fullRounds;
-    _fullRoundsChosen = next.fullRounds || next.target != null;
+    // Null if saved before the switch followed the goal.
+    _fullRoundsChosen =
+        fullRoundsChosen ?? (next.fullRounds || next.target != null);
   }
 
   void _addToParty(String raw) {
