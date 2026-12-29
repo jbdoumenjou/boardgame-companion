@@ -446,10 +446,19 @@ void main() {
         removeAnimations(tester, on: !on);
         await open(tester);
         await feel(tester, 'jolt');
-        removeAnimations(tester, on: on);
         await tester.pump(const Duration(milliseconds: 200));
-        await feel(tester, 'jolt');
-        expect(find.text('?'), findsOneWidget);
+        removeAnimations(tester, on: on);
+        await tester.pump();
+        final tray = drawn<ArcaneTrayPainter>(tester);
+        for (var i = 0; i < 3; i++) {
+          // Out of sight either way: turned off, until the next shake.
+          expect(faces(tester), isEmpty);
+          expect(drawn<ArcaneTrayPainter>(tester), tray);
+          expect(find.text('?'), findsOneWidget);
+          expect(rollButton(tester).onPressed, isNull);
+          await tester.pump(const Duration(milliseconds: 90));
+          await feel(tester, 'jolt');
+        }
         await feel(tester, 'still');
         await tester.pump(const Duration(seconds: 1));
         expect(find.text('?'), findsNothing);
@@ -459,6 +468,40 @@ void main() {
       });
     }
   });
+
+  for (final (moment, ms) in [('as they roll', 100), ('as they land', 950)]) {
+    testWidgets('animations removed $moment: the dice land at once, and once', (
+      tester,
+    ) async {
+      final felt = vibrations(tester);
+      await open(tester);
+      await tester.tap(find.byIcon(Icons.casino));
+      await tester.pump();
+      await tester.pump(Duration(milliseconds: ms));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      List<DieFace> dice() => [
+        for (final e in find.byType(DieFace).evaluate()) e.widget as DieFace,
+      ];
+      removeAnimations(tester);
+      await tester.pump();
+      expect(find.text('?'), findsNothing);
+      expect(dice(), hasLength(3), reason: 'two dice, and what gold means');
+      expect(dice().map((die) => die.burst), everyElement(0));
+      expect(dice().map((die) => die.angle), everyElement(0));
+      final phone = tester.widget<Transform>(
+        find
+            .ancestor(
+              of: find.byIcon(Icons.vibration),
+              matching: find.byType(Transform),
+            )
+            .first,
+      );
+      expect(phone.transform.storage[1], closeTo(0, 1e-9));
+      await tester.pump(const Duration(seconds: 1));
+      expect(felt, ['mediumImpact', 'heavyImpact']);
+    });
+  }
 
   testWidgets('a shake behind the help sheet does nothing', (tester) async {
     await open(tester);

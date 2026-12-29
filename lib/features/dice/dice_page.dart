@@ -103,6 +103,19 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
     _wiggle.forward();
   }
 
+  /// Animations removed while the dice move: those in the cup go out of sight,
+  /// the others land.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!MediaQuery.disableAnimationsOf(context)) return;
+    if (_inCup) _shake.value = 0;
+    // The landing starts the other two.
+    for (final effect in [_shake, _impact, _wiggle]) {
+      if (effect.isAnimating) effect.value = 1;
+    }
+  }
+
   /// The phone is a dice cup being shaken: the dice are cast as the shake
   /// starts, and tumble, hidden, until it stops.
   bool _inCup = false;

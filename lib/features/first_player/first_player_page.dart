@@ -85,6 +85,17 @@ class _FirstPlayerPageState extends State<FirstPlayerPage>
     _ticker.start();
   }
 
+  /// Animations removed while the result shows: the rest is skipped.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context) &&
+        _round.isPicked &&
+        _elapsed < _showTime) {
+      _show(still: true);
+    }
+  }
+
   @override
   void dispose() {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -126,13 +137,18 @@ class _FirstPlayerPageState extends State<FirstPlayerPage>
         null => {for (final (i, f) in _round.drawOrder().indexed) f.id: i + 1},
       };
       _showTime = _battle?.duration ?? _revealDuration;
-      _skipped = MediaQuery.disableAnimationsOf(context)
-          ? _showTime
-          : Duration.zero;
-      _hits = _battle?.hitsAt(_skipped) ?? 0;
       _countdownStart = null;
     });
     HapticFeedback.heavyImpact();
+    _show(still: MediaQuery.disableAnimationsOf(context));
+  }
+
+  /// Shows the result from its start, or from its end if [still], then
+  /// leaves the time to read the turn order.
+  void _show({required bool still}) {
+    _skipped = still ? _showTime : Duration.zero;
+    // No vibration for the blows skipped.
+    _hits = _battle?.hitsAt(_skipped) ?? 0;
     _reveal.duration =
         _showTime -
         _skipped +

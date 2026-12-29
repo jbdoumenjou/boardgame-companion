@@ -548,15 +548,23 @@ void main() {
     for (final on in [true, false]) {
       testWidgets('turned ${on ? 'on' : 'off'} as it rings', (tester) async {
         removeAnimations(tester, on: !on);
+        final felt = vibrations(tester);
         await open(tester);
         await tester.tap(find.text('30 s'));
         await tester.tap(find.text('Start'));
         await wait(tester, 30);
         await tester.pump(const Duration(milliseconds: 400));
+        felt.clear();
         removeAnimations(tester, on: on);
-        await wait(tester, 4);
-        expect(glass(tester).flash, 0.3);
-        expect(glass(tester).ringing, greaterThan(HourglassPainter.pickUp));
+        await tester.pump();
+        // Settled at once, or already.
+        for (var i = 0; i < 16; i++) {
+          expect(glass(tester).flash, 0.3);
+          expect(glass(tester).ringing, greaterThan(HourglassPainter.pickUp));
+          await tester.pump(const Duration(milliseconds: 250));
+        }
+        expect(calls.where((c) => c == 'ring'), hasLength(1));
+        expect(felt, isEmpty);
         await tester.tap(find.text('Again'));
         await wait(tester, 1);
         expect(find.text('0:29'), findsOneWidget);
