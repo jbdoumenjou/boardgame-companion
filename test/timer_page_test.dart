@@ -514,6 +514,66 @@ void main() {
     await tester.pump();
   });
 
+  group('with animations removed', () {
+    HourglassPainter glass(WidgetTester tester) => tester
+        .widgetList<CustomPaint>(find.byType(CustomPaint))
+        .map((w) => w.painter)
+        .whereType<HourglassPainter>()
+        .single;
+
+    testWidgets('the end is lit at once, without a pulse', (tester) async {
+      removeAnimations(tester);
+      final felt = vibrations(tester);
+      await open(tester);
+      expect(glass(tester).still, isTrue);
+      await tester.tap(find.text('30 s'));
+      await tester.tap(find.text('Start'));
+      await wait(tester, 29);
+      expect(calls, isNot(contains('ring')));
+      felt.clear();
+
+      await wait(tester, 1);
+      expect(readAloud(), ["Time's up!"]);
+      expect(calls.where((c) => c == 'ring'), hasLength(1));
+      expect(felt, ['heavyImpact']);
+      expect(glass(tester).flash, greaterThan(0));
+      expect(glass(tester).ringing, greaterThan(HourglassPainter.pickUp));
+      final lit = drawn<HourglassPainter>(tester);
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(drawn<HourglassPainter>(tester), lit);
+      }
+    });
+
+    for (final on in [true, false]) {
+      testWidgets('turned ${on ? 'on' : 'off'} as it rings', (tester) async {
+        removeAnimations(tester, on: !on);
+        final felt = vibrations(tester);
+        await open(tester);
+        await tester.tap(find.text('30 s'));
+        await tester.tap(find.text('Start'));
+        await wait(tester, 30);
+        await tester.pump(const Duration(milliseconds: 400));
+        felt.clear();
+        removeAnimations(tester, on: on);
+        await tester.pump();
+        // Settled at once, or already.
+        for (var i = 0; i < 16; i++) {
+          expect(glass(tester).flash, 0.3);
+          expect(glass(tester).ringing, greaterThan(HourglassPainter.pickUp));
+          await tester.pump(const Duration(milliseconds: 250));
+        }
+        expect(calls.where((c) => c == 'ring'), hasLength(1));
+        expect(felt, isEmpty);
+        await tester.tap(find.text('Again'));
+        await wait(tester, 1);
+        expect(find.text('0:29'), findsOneWidget);
+        await tester.tap(find.text('Pause'));
+        await tester.pump();
+      });
+    }
+  });
+
   group('on the web', () {
     late FakeAlarm alarm;
 

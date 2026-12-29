@@ -94,13 +94,26 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
   static const rollDuration = Duration(milliseconds: 900);
 
   /// Results are only shown once the dice have landed.
-  bool get _rolling => _shake.isAnimating;
+  bool get _rolling => _shake.isAnimating || _inCup;
 
   @override
   void initState() {
     super.initState();
     Shake.listen(onJolt: _jolt, onStill: _still).then(_shaking);
     _wiggle.forward();
+  }
+
+  /// Animations removed while the dice move: those in the cup go out of sight,
+  /// the others land.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!MediaQuery.disableAnimationsOf(context)) return;
+    if (_inCup) _shake.value = 0;
+    // The landing starts the other two.
+    for (final effect in [_shake, _impact, _wiggle]) {
+      if (effect.isAnimating) effect.value = 1;
+    }
   }
 
   /// The phone is a dice cup being shaken: the dice are cast as the shake
@@ -121,6 +134,10 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
     if (_inCup) return;
     _inCup = true;
     _cast();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _shake.value = 0;
+      return;
+    }
     _shake.repeat(
       min: 0,
       max: _cupSwing,
@@ -703,7 +720,11 @@ class _DicePageState extends State<DicePage> with TickerProviderStateMixin {
               : Offset.zero,
           child: Transform.scale(
             scale: striking && look == DieLook.best ? 1 + 0.3 * sin(pi * s) : 1,
-            child: face,
+            // In the cup with animations removed, a die is out of sight: one
+            // that does not tumble would look like a result.
+            child: tumbling && !_shake.isAnimating
+                ? SizedBox.square(dimension: _dieSize)
+                : face,
           ),
         ),
       ),

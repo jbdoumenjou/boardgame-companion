@@ -298,6 +298,170 @@ void main() {
     });
   });
 
+  group('with animations removed', () {
+    RoundPainter painter(WidgetTester tester) => tester
+        .widgetList<CustomPaint>(find.byType(CustomPaint))
+        .map((w) => w.painter)
+        .whereType<RoundPainter>()
+        .single;
+
+    /// Whether the result shows in full: the winner, or the end of the fight.
+    bool shown(WidgetTester tester) => switch (painter(tester)) {
+      final CatPainter p =>
+        p.battle != null && p.battleTime >= p.battle!.duration,
+      final PickerPainter p => p.winner != null && p.reveal == 1,
+      _ => false,
+    };
+
+    testWidgets('turned on while the order is read, it adds no wait', (
+      tester,
+    ) async {
+      await openPicker(tester);
+      await tester.tap(find.byTooltip('Turn order'));
+      await tester.pump();
+      final a = await tester.startGesture(const Offset(100, 200));
+      final b = await tester.startGesture(const Offset(300, 400));
+      await tester.pump(const Duration(milliseconds: 2100));
+      await a.up();
+      await b.up();
+      await tester.pump(const Duration(milliseconds: 1200));
+      removeAnimations(tester);
+      await tester.pump();
+      expect(find.text('Touch the screen for a new round'), findsNothing);
+      await tester.pump(const Duration(milliseconds: 1100));
+      expect(find.text('Touch the screen for a new round'), findsOneWidget);
+    });
+
+    for (final cats in [false, true]) {
+      testWidgets('nothing moves but the countdown, then the winner shows at '
+          'once, cats: $cats', (tester) async {
+        removeAnimations(tester);
+        final felt = vibrations(tester);
+        await openPicker(tester);
+        if (cats) await tester.tap(find.byTooltip('Cat battle'));
+        await tester.pump();
+        final a = await tester.startGesture(const Offset(100, 200), pointer: 1);
+        await tester.pump(_frame);
+        final alone = drawn<RoundPainter>(tester);
+        await tester.pump(_frame);
+        expect(drawn<RoundPainter>(tester), alone);
+
+        final fingers = [
+          a,
+          for (var i = 2; i <= 6; i++)
+            await tester.startGesture(Offset(60.0 * i, 80.0 * i), pointer: i),
+        ];
+        await tester.pump(_frame);
+        final before = drawn<RoundPainter>(tester);
+        await tester.pump(const Duration(seconds: 1));
+        final after = drawn<RoundPainter>(tester);
+        bool ring(String call) => call.contains('drawArc');
+        expect(after.where(ring), isNot(before.where(ring)));
+        expect(
+          after.where((call) => !ring(call)),
+          before.where((call) => !ring(call)),
+        );
+        expect(readAloud(), ['6 players, picking soon']);
+        felt.clear();
+
+        await tester.pump(const Duration(milliseconds: 950));
+        expect(shown(tester), isTrue);
+        expect(readAloud(), ['First player picked']);
+        final picked = drawn<RoundPainter>(tester);
+        await tester.pump(_frame);
+        expect(drawn<RoundPainter>(tester), picked);
+        // The pick alone, without the blows of a fight nobody sees.
+        expect(felt, ['heavyImpact']);
+        for (final f in fingers) {
+          await f.up();
+        }
+        await tester.pump();
+        expect(find.text('Touch the screen for a new round'), findsOneWidget);
+      });
+
+      testWidgets('the turn order still has its time to be read, '
+          'cats: $cats', (tester) async {
+        removeAnimations(tester);
+        await openPicker(tester);
+        if (cats) await tester.tap(find.byTooltip('Cat battle'));
+        await tester.tap(find.byTooltip('Turn order'));
+        await tester.pump();
+        final fingers = [
+          for (var i = 1; i <= 3; i++)
+            await tester.startGesture(Offset(100.0 * i, 300), pointer: i),
+        ];
+        await tester.pump(const Duration(milliseconds: 2100));
+        expect(shown(tester), isTrue);
+        final order = places(tester);
+        expect(order.values, unorderedEquals([1, 2, 3]));
+        for (final f in fingers) {
+          await f.up();
+        }
+
+        // A touch by mistake does not clear it.
+        await tester.pump(const Duration(seconds: 1));
+        final early = await tester.startGesture(const Offset(200, 500));
+        await early.up();
+        await tester.pump();
+        expect(places(tester), order);
+        expect(readAloud(), ['Turn order picked']);
+
+        await tester.pump(CatBattle.orderDuration);
+        expect(find.text('Touch the screen for a new round'), findsOneWidget);
+        // The next round shows nothing of this one.
+        final next = await tester.startGesture(
+          const Offset(200, 500),
+          pointer: 1,
+        );
+        await tester.pump(_frame);
+        expect(shown(tester), isFalse);
+        if (painter(tester) case final PickerPainter p) expect(p.reveal, 0);
+        if (cats) expect(places(tester), isEmpty);
+        await next.up();
+      });
+
+      for (final on in [true, false]) {
+        testWidgets('turned ${on ? 'on' : 'off'} during a round, '
+            'cats: $cats', (tester) async {
+          removeAnimations(tester, on: !on);
+          final felt = vibrations(tester);
+          await openPicker(tester);
+          if (cats) await tester.tap(find.byTooltip('Cat battle'));
+          await tester.tap(find.byTooltip('Turn order'));
+          await tester.pump();
+          final a = await tester.startGesture(const Offset(100, 200));
+          final b = await tester.startGesture(const Offset(300, 400));
+          await tester.pump(const Duration(milliseconds: 2100));
+          await tester.pump(_frame);
+          expect(shown(tester), !on);
+          felt.clear();
+          removeAnimations(tester, on: on);
+          await tester.pump();
+          // On, the rest is skipped; off, the result stays.
+          expect(shown(tester), isTrue);
+          expect(readAloud(), ['Turn order picked']);
+          await a.up();
+          await b.up();
+          final order = places(tester);
+          final result = drawn<RoundPainter>(tester);
+          await tester.pump(const Duration(milliseconds: 1300));
+          if (on) expect(drawn<RoundPainter>(tester), result);
+          final early = await tester.startGesture(const Offset(200, 500));
+          await early.up();
+          await tester.pump();
+          expect(places(tester), order, reason: 'still time to read it');
+          expect(felt, isEmpty);
+          for (var i = 0; i < 80; i++) {
+            await tester.pump(_frame);
+          }
+          expect(shown(tester), isTrue);
+          expect(places(tester).values, unorderedEquals([1, 2]));
+          expect(find.text('Touch the screen for a new round'), findsOneWidget);
+        });
+      }
+    }
+  });
+
   testWidgets('has readable text, and buttons easy to tap', (tester) async {
     Future<void> check(String screen) async {
       await expectAccessible(tester, screen);

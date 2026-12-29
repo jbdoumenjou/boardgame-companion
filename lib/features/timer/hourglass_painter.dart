@@ -18,6 +18,7 @@ class HourglassPainter extends CustomPainter {
     required this.spent,
     required this.total,
     required this.running,
+    this.still = false,
     this.warning = false,
     this.flash = 0,
     this.ringing,
@@ -27,6 +28,9 @@ class HourglassPainter extends CustomPainter {
   final double spent;
   final double total;
   final bool running;
+
+  /// With animations removed: only the sand moves.
+  final bool still;
   final bool warning;
   final double flash;
 
@@ -197,7 +201,9 @@ class HourglassPainter extends CustomPainter {
         w * (0.28 + 0.15 * col + (row.isOdd ? 0.07 : 0)),
         bottom - size * (0.55 + 0.8 * row),
       );
-      final t = ((spent - dropAt) / min(fall, every)).clamp(0.0, 1.0);
+      final t = still
+          ? 1.0
+          : ((spent - dropAt) / min(fall, every)).clamp(0.0, 1.0);
       final at = Offset.lerp(
         Offset(w / 2, mid),
         rest,
@@ -209,6 +215,9 @@ class HourglassPainter extends CustomPainter {
     }
   }
 
+  /// What the decoration moves by.
+  double get _beat => still ? 0 : spent;
+
   bool get _ringingNow =>
       ringing != null && rings.any((r) => ringing! >= r.$1 && ringing! < r.$2);
 
@@ -216,7 +225,7 @@ class HourglassPainter extends CustomPainter {
 
   /// A blink now and then, every four seconds of sand, but not while it
   /// rings or smiles.
-  bool get blinking => !_pickedUp && !_ringingNow && spent % 4 > 3.85;
+  bool get blinking => !_pickedUp && !_ringingNow && _beat % 4 > 3.85;
 
   /// The snail phone, lying on the top cap, its cat face to the right:
   /// a body, a shell with a dial, a receiver on a curly cord, and a cat's
@@ -227,7 +236,7 @@ class HourglassPainter extends CustomPainter {
     final shake = _ringingNow
         ? sin(ringing! * 70) * w * 0.02
         : warning
-        ? sin(spent * 50) * w * 0.008
+        ? sin(_beat * 50) * w * 0.008
         : 0.0;
     canvas.translate(shake, 0);
 
@@ -452,7 +461,7 @@ class HourglassPainter extends CustomPainter {
     for (final side in [-1.0, 1.0]) {
       final sway = _ringingNow
           ? sin(ringing! * 60 + side) * 0.15
-          : sin(spent * 2.2 + side) * 0.12;
+          : sin(_beat * 2.2 + side) * 0.12;
       final base = face + Offset(side * r * 0.22, -r * 0.8);
       final tip = base + Offset(side * r * 0.3 + sin(sway) * r, -r * 0.9);
       canvas
@@ -679,7 +688,7 @@ class HourglassPainter extends CustomPainter {
       Offset(0.98, 0.08),
     ];
     for (final (i, spot) in spots.indexed) {
-      final twinkle = 0.5 + 0.5 * sin(spent * 3 + i * 2.1);
+      final twinkle = 0.5 + 0.5 * sin(_beat * 3 + i * 2.1);
       final r = w * 0.03 * (0.6 + 0.6 * twinkle);
       final c = Offset(spot.dx * w, spot.dy * h);
       final star = Path();
@@ -706,6 +715,7 @@ class HourglassPainter extends CustomPainter {
       old.spent != spent ||
       old.total != total ||
       old.running != running ||
+      old.still != still ||
       old.warning != warning ||
       old.flash != flash ||
       old.ringing != ringing;

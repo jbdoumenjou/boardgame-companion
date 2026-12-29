@@ -133,6 +133,10 @@ choice.
 With a screen reader, like TalkBack on Android, the app reads out the dice
 once they land, that a first player is picked, and the end of the timer.
 
+With the phone's animations removed, the picked player shows at once, without
+the cats' fight; the dice wait out of sight until the shake ends; and only the
+sand moves in the timer, which still rings and vibrates.
+
 ## Install on Android
 
 No Play Store needed. Takes two minutes, on any phone with Android 7 or newer.

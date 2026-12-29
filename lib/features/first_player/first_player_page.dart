@@ -52,6 +52,9 @@ class _FirstPlayerPageState extends State<FirstPlayerPage>
   late final AnimationController _reveal = AnimationController(
     vsync: this,
     duration: _revealDuration,
+    // With animations removed, the result shows at once, but keeps the time
+    // to be read.
+    animationBehavior: AnimationBehavior.preserve,
   )..addListener(_onReveal);
 
   bool _cats = false;
@@ -67,6 +70,9 @@ class _FirstPlayerPageState extends State<FirstPlayerPage>
   /// How long the picked player, or the battle, takes to show.
   Duration _showTime = _revealDuration;
 
+  /// How much of [_showTime] is skipped: all of it with animations removed.
+  Duration _skipped = Duration.zero;
+
   Duration _time = Duration.zero;
   Duration? _countdownStart;
   Timer? _countdownTimer;
@@ -77,6 +83,17 @@ class _FirstPlayerPageState extends State<FirstPlayerPage>
     // Full screen: no status or navigation bar to touch by mistake.
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     _ticker.start();
+  }
+
+  /// Animations removed while the result shows: the rest is skipped.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context) &&
+        _round.isPicked &&
+        _elapsed < _showTime) {
+      _show(still: true);
+    }
   }
 
   @override
@@ -119,18 +136,30 @@ class _FirstPlayerPageState extends State<FirstPlayerPage>
         final b? => {for (final f in _round.fingers) f.id: b.placeOf(f.id)},
         null => {for (final (i, f) in _round.drawOrder().indexed) f.id: i + 1},
       };
-      _hits = 0;
+      _showTime = _battle?.duration ?? _revealDuration;
       _countdownStart = null;
     });
     HapticFeedback.heavyImpact();
-    _showTime = _battle?.duration ?? _revealDuration;
+    _show(still: MediaQuery.disableAnimationsOf(context));
+  }
+
+  /// Shows the result from its start, or from its end if [still], then
+  /// leaves the time to read the turn order.
+  void _show({required bool still}) {
+    _skipped = still ? _showTime : Duration.zero;
+    // No vibration for the blows skipped.
+    _hits = _battle?.hitsAt(_skipped) ?? 0;
     _reveal.duration =
-        _showTime + (_order ? CatBattle.orderDuration : Duration.zero);
+        _showTime -
+        _skipped +
+        (_order ? CatBattle.orderDuration : Duration.zero);
     _reveal.forward(from: 0);
   }
 
-  /// Time since the pick.
-  Duration get _elapsed => _reveal.duration! * _reveal.value;
+  /// Time since the pick, with what was skipped; zero before it.
+  Duration get _elapsed => _round.isPicked
+      ? _skipped + _reveal.duration! * _reveal.value
+      : Duration.zero;
 
   /// Whether the result still has to show in full: the end of the battle,
   /// and the time to read the turn order.
@@ -214,7 +243,10 @@ class _FirstPlayerPageState extends State<FirstPlayerPage>
   }
 
   RoundPainter get _painter {
-    final time = _time.inMicroseconds / Duration.microsecondsPerSecond;
+    // With animations removed, only the countdown moves.
+    final time = MediaQuery.disableAnimationsOf(context)
+        ? 0.0
+        : _time.inMicroseconds / Duration.microsecondsPerSecond;
     final fingers = _round.fingers.toList();
     final fontFamily = Theme.of(context).textTheme.bodyMedium?.fontFamily;
     if (_cats) {
