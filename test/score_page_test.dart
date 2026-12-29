@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:boardgame_companion/features/score/games.dart';
 import 'package:boardgame_companion/features/score/score_game.dart';
 import 'package:boardgame_companion/features/score/score_page.dart';
@@ -780,6 +782,10 @@ void main() {
       find.widgetWithText(TextField, 'Game ends at (optional)'),
       '3',
     );
+    await tester.pump();
+    // As soon as it is reached, not with its round.
+    await tester.ensureVisible(find.byType(Switch));
+    await tester.tap(find.byType(Switch));
     await begin(tester, []);
     expect(saved(store).target, 3);
     expect(find.byType(LinearProgressIndicator), findsNWidgets(2));
@@ -1498,7 +1504,6 @@ void main() {
     await tester.enterText(goalField, '1000');
     await settings(tester);
     await tester.enterText(roundsField, '12');
-    await tapVisible(tester, find.byType(Switch));
     await begin(tester, ['Léa', 'Tom']);
     // The quest carries its name, and takes a whole round at once.
     expect(find.text('Belote'), findsOneWidget);
@@ -1519,6 +1524,170 @@ void main() {
       ('Belote', Goal.lowest, 1000, 12, true),
     );
     expect(ownGames(store), hasLength(1));
+  });
+
+  bool fullRounds(WidgetTester tester) =>
+      tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value;
+
+  testWidgets('a goal typed lets everyone count the round before the end', (
+    tester,
+  ) async {
+    final store = MemoryStore();
+    await open(tester, store);
+    await settings(tester);
+    await tester.enterText(goalField, '100');
+    await begin(tester, ['Léa', 'Hugo']);
+    Future<void> add(String name, String points) async {
+      await tester.tap(find.byTooltip('Change the score of $name'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), points);
+      await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+      await tester.pumpAndSettle();
+    }
+
+    // Léa reaches it first, but Hugo made more in the same round.
+    await add('Léa', '101');
+    expect(saved(store).finished, isFalse);
+    expect(find.text('Last round!'), findsOneWidget);
+    await add('Hugo', '105');
+    await tester.tap(find.widgetWithText(FilledButton, 'End the quest'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hugo triumphs!'), findsOneWidget);
+  });
+
+  testWidgets('rounds are played to their end when there is a goal', (
+    tester,
+  ) async {
+    await open(tester, MemoryStore());
+    await settings(tester);
+    // A number of rounds alone needs nothing.
+    await tester.enterText(roundsField, '12');
+    await tester.pump();
+    expect(fullRounds(tester), isFalse);
+    for (final (goal, on) in [
+      ('1000', true),
+      ('', false),
+      ('50', true),
+      ('0', false),
+    ]) {
+      await tester.enterText(goalField, goal);
+      await tester.pump();
+      expect(fullRounds(tester), on, reason: 'goal "$goal"');
+    }
+  });
+
+  testWidgets('the switch stays as the players left it', (tester) async {
+    final store = MemoryStore();
+    await open(tester, store);
+    await settings(tester);
+
+    /// Erases the goal, then types another.
+    Future<void> retype(String goal) async {
+      await settings(tester);
+      for (final text in ['', goal]) {
+        await tester.enterText(goalField, text);
+        await tester.pump();
+      }
+    }
+
+    await tester.enterText(goalField, '1000');
+    await tapVisible(tester, find.byType(Switch));
+    await retype('500');
+    expect(fullRounds(tester), isFalse);
+    await reopen(tester, store);
+    await retype('400');
+    expect(fullRounds(tester), isFalse);
+
+    // Turned on by hand, it needs no goal.
+    await tapVisible(tester, find.byType(Switch));
+    await retype('');
+    await reopen(tester, store);
+    await retype('300');
+    await retype('');
+    expect(fullRounds(tester), isTrue);
+  });
+
+  testWidgets('leaving changes nothing to what the switch follows', (
+    tester,
+  ) async {
+    final store = MemoryStore();
+    Future<void> type(String goal) async {
+      await tester.enterText(goalField, goal);
+      await tester.pump();
+    }
+
+    // Nobody touched the switch: it still follows the goal.
+    await open(tester, store);
+    await settings(tester);
+    await type('100');
+    await reopen(tester, store);
+    await settings(tester);
+    expect(fullRounds(tester), isTrue);
+    await type('');
+    expect(fullRounds(tester), isFalse);
+
+    // Turned off by hand, it stays off, even left without a goal.
+    await type('100');
+    await tapVisible(tester, find.byType(Switch));
+    await type('');
+    await reopen(tester, store);
+    await settings(tester);
+    await type('50');
+    expect(fullRounds(tester), isFalse);
+
+    // Saved before the switch followed the goal: it stays as it was with a
+    // goal, and follows the first one typed.
+    for (final (goal, on) in [('50', false), ('', true)]) {
+      await type(goal);
+      final draft = jsonDecode(store.read(ScorePage.nextKey)!) as Map;
+      draft.remove('fullRoundsChosen');
+      await store.write(ScorePage.nextKey, jsonEncode(draft));
+      await reopen(tester, store);
+      await settings(tester);
+      await type('60');
+      expect(fullRounds(tester), on);
+    }
+  });
+
+  testWidgets('a game keeps its own way to end', (tester) async {
+    final games = OwnGames([
+      const OwnGame(name: 'Catan', target: 10),
+      const OwnGame(name: 'Tarot'),
+      const OwnGame(name: 'Uno', fullRounds: true),
+    ]);
+    final store = MemoryStore({ScorePage.gamesKey: games.toJson()});
+    await open(tester, store);
+    // Its goal ends it at once: edited or played again, it still does.
+    await choose(tester, 'Another game', 'Catan');
+    await tapVisible(tester, find.text('Edit or delete'));
+    for (final goal in ['', '12']) {
+      await tester.enterText(goalField, goal);
+      await tester.pump();
+    }
+    expect(fullRounds(tester), isFalse);
+    await begin(tester, ['Léa', 'Hugo']);
+    expect((saved(store).target, saved(store).fullRounds), (12, false));
+    await reopen(tester, store);
+    await tapVisible(tester, find.text('Play Catan again'));
+    expect((saved(store).target, saved(store).fullRounds), (12, false));
+
+    for (final (name, edit, on) in [
+      // These play their rounds to the end, whatever their goal.
+      ('Skyjo', 'Edit', true),
+      ('Uno', 'Edit or delete', true),
+      // This one has no goal, nor the switch on: it follows the goal.
+      ('Tarot', 'Edit or delete', false),
+    ]) {
+      await store.remove(ScorePage.nextKey);
+      await reopen(tester, store);
+      await choose(tester, 'Another game', name);
+      await tapVisible(tester, find.text(edit));
+      for (final (goal, now) in [('50', true), ('', on)]) {
+        await tester.enterText(goalField, goal);
+        await tester.pump();
+        expect(fullRounds(tester), now, reason: '$name, goal "$goal"');
+      }
+    }
   });
 
   testWidgets('without a name, nothing is kept', (tester) async {
@@ -1634,7 +1803,6 @@ void main() {
     await tapVisible(tester, find.text('Lowest wins'));
     await tester.enterText(goalField, '1000');
     await tester.enterText(roundsField, '12');
-    await tapVisible(tester, find.byType(Switch));
 
     await reopen(tester, store);
     expect(
